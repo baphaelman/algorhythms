@@ -98,7 +98,13 @@ function apply(spec: Spec, v: unknown): unknown {
 const pitches = each(roundOther);
 const noteSet = obj({ pitches });
 const ease = obj({ x1: roundOther, y1: roundOther, x2: roundOther, y2: roundOther });
-const glide = obj({ length: roundTime, stagger: roundTime, jitter: roundLevel, ease });
+const glide = obj({
+  length: roundTime,
+  stagger: roundTime,
+  jitter: roundLevel,
+  ease,
+  roll: roundStep,
+});
 const fromTo = obj({ from: roundOther, to: roundOther });
 
 const COMMON: Record<string, Spec> = {

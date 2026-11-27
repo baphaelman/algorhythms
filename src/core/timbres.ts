@@ -228,6 +228,24 @@ export const BUILTIN_TIMBRES: Record<string, Timbre> = {
   },
 };
 
+/**
+ * True for a struck timbre (M13 roll, fades): its strikes are crisp, as `Timbre.articulation`
+ * reads (`crisp`, absent: amount ≥ 0.5; dsp/constants CRISP_AMOUNT).
+ */
+export function isStruck(t: Timbre | undefined): boolean {
+  if (!t) return false;
+  return t.articulation?.crisp ?? (t.articulation?.amount ?? 0) >= 0.5;
+}
+
+/** The definition a timbre name resolves to (a piece's own first), or undefined. */
+export function timbreNamed(
+  name: string,
+  timbres?: Record<string, Timbre> | null,
+): Timbre | undefined {
+  if (timbres && typeof timbres === 'object' && Object.hasOwn(timbres, name)) return timbres[name];
+  return Object.hasOwn(BUILTIN_TIMBRES, name) ? BUILTIN_TIMBRES[name] : undefined;
+}
+
 /** True if `name` is a key of `timbres` (a piece's own presets) or a built-in preset. */
 export function isTimbreName(name: string, timbres?: Record<string, Timbre> | null): boolean {
   if (Object.hasOwn(BUILTIN_TIMBRES, name)) return true;

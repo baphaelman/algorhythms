@@ -152,6 +152,11 @@ export interface Glide {
   order: GlideOrder;
   /** Easing curve of each glide. */
   ease: EaseRef;
+  /**
+   * Roll (M13): while a line glides, its struck timbre re-strikes every `roll` seconds (> 0) at
+   * the gliding pitch, as a marimba roll. Absent or 0: off. Lines under a pulse are left to it.
+   */
+  roll?: Seconds;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -37,7 +37,7 @@ import { harmonyLabel } from '../harmony';
 import { tuneHarmony, type DriverRecord } from './tune-harmony';
 import { mod } from '../math';
 import { inPartScope, partScope, scopeName, type PartScope } from '../parts';
-import { isTimbreName } from '../timbres';
+import { isStruck, isTimbreName, timbreNamed } from '../timbres';
 import {
   nextPulseIndex,
   nextPulseOrder,
@@ -116,6 +116,7 @@ import { Projector } from './project';
 import { EventClass, EventQueue } from './queue';
 import { foldApart, type FoldNote } from './fold-apart';
 import { foldIntoRange, sanitizeRange } from './range';
+import { withRolls } from './roll';
 import { cutRests, REST_ATTACK, REST_RETURN_MIN } from './rests';
 import { collapse, countsLines, expand, type Collapsed, type Expansion } from './lines';
 import { isGlide, Status, VoiceRun, type Birth, type Move, type TimbreEntry } from './voice';
@@ -3246,6 +3247,18 @@ export class Compiler {
       const none = { targeted: [], active: [], births: 0, deaths: 0, dormant: 0 };
       this.diag('info', 'no-effect', `No effect: ${noEffectReason(m, none)}.`, m.id);
     }
+    // M13 roll: the moments that roll, and which timbres are struck.
+    const rolls = new Map<string, number>();
+    this.moments.forEach((m, i) => {
+      const r = this.glides[i]?.roll;
+      if (this.valid[i] && r !== undefined && r > 0) rolls.set(m.id, r);
+    });
+    const struck = new Map<string, boolean>();
+    const isStruckName = (name: string): boolean => {
+      let s = struck.get(name);
+      if (s === undefined) struck.set(name, (s = isStruck(timbreNamed(name, this.piece.timbres))));
+      return s;
+    };
     const voices: CompiledVoice[] = this.voices.map((run) => {
       const def = run.def;
       let lives: Life[] = run.lives.filter((l) => l.died === undefined || l.died > l.born);
@@ -3277,7 +3290,21 @@ export class Compiler {
       };
       if (run.weights.length > 0) cv.weight = run.weights;
       if (run.counts.length > 0) cv.stack = run.counts;
-      if (run.pulse.length > 0) cv.pulse = run.pulse;
+      const tl = timbres[run.index];
+      const pulse =
+        rolls.size > 0
+          ? withRolls(
+              run.pulse,
+              segments,
+              (id) => (id === undefined ? 0 : (rolls.get(id) ?? 0)),
+              (t) => {
+                let name = tl[0]?.preset ?? def.timbre;
+                for (const c of tl) if (c.t <= t) name = c.preset;
+                return isStruckName(name);
+              },
+            )
+          : run.pulse;
+      if (pulse.length > 0) cv.pulse = pulse as PulseRecord[];
       if (run.part !== '') cv.part = run.part;
       return cv;
     });

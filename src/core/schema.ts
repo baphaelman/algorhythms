@@ -142,6 +142,9 @@ export const GlideSchema = z.looseObject({
     .describe('Land on the beat: `at` is when the voices arrive (absent = false).'),
   order: z.enum(GLIDE_ORDERS).default(DEFAULT_GLIDE.order),
   ease: EaseSchema.default(DEFAULT_GLIDE.ease),
+  roll: nonNegative
+    .optional()
+    .describe('Struck timbres re-strike every `roll` s while gliding (0: off).'),
 });
 
 /** A moment's partial glide: merged over the defaults at compile time, so nothing is filled. */
@@ -153,6 +156,7 @@ export const PartialGlideSchema = z.looseObject({
   land: z.boolean().optional(),
   order: z.enum(GLIDE_ORDERS).optional(),
   ease: EaseSchema.optional(),
+  roll: nonNegative.optional(),
 });
 
 export const VoiceSelectorSchema = z.union([

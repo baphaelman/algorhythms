@@ -328,6 +328,11 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               ]
+            },
+            "roll": {
+              "description": "Struck timbres re-strike every `roll` s while gliding (0: off).",
+              "type": "number",
+              "minimum": 0
             }
           },
           "additionalProperties": {}
@@ -748,6 +753,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1214,6 +1223,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1485,6 +1498,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1828,6 +1845,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2101,6 +2122,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2386,6 +2411,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2666,6 +2695,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3024,6 +3057,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3315,6 +3352,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3576,6 +3617,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3912,6 +3957,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4173,6 +4222,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4493,6 +4546,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4843,6 +4900,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -5157,6 +5218,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
