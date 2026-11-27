@@ -738,6 +738,12 @@ export interface Timbre {
    */
   formants?: { hz: number; bw: number; gain: number }[];
   /**
+   * Phases of the table partials (M13): 'low-crest' fits them to this timbre's spectrum so its
+   * crest factor is low (about 3 dB lower for formant voices); 'fixed' is one sequence for every
+   * timbre (before M13). Absent: 'low-crest' with formants, else 'fixed'. Not the additive path.
+   */
+  phase?: 'low-crest' | 'fixed';
+  /**
    * Slow seeded random wander, different per voice: pitch by up to about ±`cents`, changing at
    * roughly `rate` Hz, and optionally amplitude by about ±`amp` (a fraction). Absent = none.
    */

@@ -5450,6 +5450,14 @@ This is the *input* form: fields with defaults are optional here.
               "additionalProperties": {}
             }
           },
+          "phase": {
+            "description": "Partial phases: fitted for a low crest factor, or one fixed sequence (absent: 'low-crest' with formants).",
+            "type": "string",
+            "enum": [
+              "low-crest",
+              "fixed"
+            ]
+          },
           "drift": {
             "description": "Slow seeded random pitch (and amplitude) wander per voice.",
             "type": "object",

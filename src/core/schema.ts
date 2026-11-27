@@ -621,6 +621,12 @@ export const TimbreSchema = z.looseObject({
     .max(8)
     .optional()
     .describe('Fixed-Hz formant resonances applied to the harmonics.'),
+  phase: z
+    .enum(['low-crest', 'fixed'])
+    .optional()
+    .describe(
+      "Partial phases: fitted for a low crest factor, or one fixed sequence (absent: 'low-crest' with formants).",
+    ),
   drift: z
     .looseObject({ cents: nonNegative, rate: nonNegative, amp: nonNegative.optional() })
     .optional()
