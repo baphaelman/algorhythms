@@ -8,6 +8,7 @@
  * are M6 features, used by `bell` and the M6-c presets (`epiano`, `flute`, `marimba`, `brass`).
  */
 
+import { parseVowelName, withVowel } from './syllables';
 import type { Timbre } from './types';
 
 /**
@@ -237,13 +238,18 @@ export function isStruck(t: Timbre | undefined): boolean {
   return t.articulation?.crisp ?? (t.articulation?.amount ?? 0) >= 0.5;
 }
 
-/** The definition a timbre name resolves to (a piece's own first), or undefined. */
+/**
+ * The definition a timbre name resolves to (a piece's own first), or undefined. A compiled vowel
+ * name (`<timbre>~<vowel>`, core/syllables.ts) resolves to its timbre singing that vowel.
+ */
 export function timbreNamed(
   name: string,
   timbres?: Record<string, Timbre> | null,
 ): Timbre | undefined {
   if (timbres && typeof timbres === 'object' && Object.hasOwn(timbres, name)) return timbres[name];
-  return Object.hasOwn(BUILTIN_TIMBRES, name) ? BUILTIN_TIMBRES[name] : undefined;
+  if (Object.hasOwn(BUILTIN_TIMBRES, name)) return BUILTIN_TIMBRES[name];
+  const v = parseVowelName(name);
+  return v ? withVowel(timbreNamed(v.base, timbres), v.vowel) : undefined;
 }
 
 /** True if `name` is a key of `timbres` (a piece's own presets) or a built-in preset. */

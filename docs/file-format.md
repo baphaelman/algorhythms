@@ -4342,6 +4342,17 @@ This is the *input* form: fields with defaults are optional here.
               "strike": {
                 "description": "Each hit re-strikes the timbre's articulation (absent: true).",
                 "type": "boolean"
+              },
+              "syllables": {
+                "description": "Per-hit syllables cycling with the steps: a timbre name, or a vowel on a formant timbre.",
+                "minItems": 1,
+                "maxItems": 256,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
               }
             },
             "required": [

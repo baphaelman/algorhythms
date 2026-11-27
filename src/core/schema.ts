@@ -412,6 +412,14 @@ const MOMENT_SCHEMAS = {
       .boolean()
       .optional()
       .describe("Each hit re-strikes the timbre's articulation (absent: true)."),
+    syllables: z
+      .array(z.string().min(1).max(64))
+      .min(1)
+      .max(256)
+      .optional()
+      .describe(
+        'Per-hit syllables cycling with the steps: a timbre name, or a vowel on a formant timbre.',
+      ),
   }),
   tune: z.looseObject({
     type: z.literal('tune'),

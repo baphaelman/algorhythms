@@ -553,6 +553,11 @@ export interface PulseMoment extends MomentBase {
   restart?: Seconds;
   /** Each hit re-strikes the timbre's articulation. Absent means true. */
   strike?: boolean;
+  /**
+   * M13: per-hit syllables, cycling with the steps (step k takes syllables[k mod length]): each
+   * names a timbre, or on a formant timbre sings its vowel (core/syllables.ts). Absent: none.
+   */
+  syllables?: string[];
 }
 
 /** One note of a tune (revision 9): its pitch, held for `len` seconds; or a rest (revision 10). */
@@ -1387,6 +1392,8 @@ export interface PulseRecord {
    * starts a new note there. Not in the flat layout (the DSP plays it as any striking hit).
    */
   restrike?: true;
+  /** M13: the hit's syllable (`PulseMoment.syllables`); the timbre timeline follows it. */
+  syllable?: string;
 }
 
 /**

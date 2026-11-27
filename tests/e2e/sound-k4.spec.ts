@@ -103,3 +103,54 @@ test('Roll: only for struck sounds; on, interval, strikes compiled, undo', async
   await undo(page);
   expect(((await moment(page, 'iv'))?.glide as Json).roll).toBe(0.25);
 });
+
+test('Syllables: typed per hit, the mapping shown, compiled into the timbre line', async ({
+  page,
+}) => {
+  const pulse = {
+    id: 'pu',
+    type: 'pulse',
+    at: 1,
+    until: 5,
+    step: 0.5,
+    pattern: [1, 0.6],
+    decay: 0.3,
+    floor: 0.4,
+    mode: 'together',
+  };
+  await open(page, 'choir', [pulse]);
+  await select(page, ['pu']);
+  await insp(page).getByTestId('insp-texture-more').locator('summary').click();
+  const field = insp(page).getByTestId('insp-pulse-syllables');
+  await expect(field).toHaveValue('');
+  await field.fill('dm-ba  dm,ba');
+  await expect(insp(page).getByTestId('insp-pulse-syllables-feedback')).toHaveText(
+    'dm → “mm” on choir · ba → “ah” on choir',
+  );
+  await field.press('Enter');
+  await expect
+    .poll(async () => (await moment(page, 'pu'))?.syllables)
+    .toEqual(['dm', 'ba', 'dm', 'ba']);
+  await expect(field).toHaveValue('dm-ba-dm-ba');
+  const presets = await page.evaluate(() =>
+    (
+      window.__algorhythms as unknown as {
+        store: { getState(): { compiled: { voices: { timbre: { preset: string }[] }[] } } };
+      }
+    ).store
+      .getState()
+      .compiled.voices[0].timbre.map((c) => c.preset),
+  );
+  expect(presets).toContain('choir~a');
+  expect(presets).toContain('choir~m');
+  // A timbre glass has no vowels; a syllable naming a timbre switches to it.
+  await open(page, 'glass', [{ ...pulse, syllables: ['organ', 'ba'] }]);
+  await select(page, ['pu']);
+  await insp(page).getByTestId('insp-texture-more').locator('summary').click();
+  await expect(insp(page).getByTestId('insp-pulse-syllables-feedback')).toHaveText(
+    'organ → organ · ba → nothing (glass has no vowels)',
+  );
+  await field.fill('');
+  await field.press('Enter');
+  await expect.poll(async () => (await moment(page, 'pu'))?.syllables).toBeUndefined();
+});

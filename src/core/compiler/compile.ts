@@ -117,6 +117,7 @@ import { EventClass, EventQueue } from './queue';
 import { foldApart, type FoldNote } from './fold-apart';
 import { foldIntoRange, sanitizeRange } from './range';
 import { withRolls } from './roll';
+import { syllableTimeline } from './syllables';
 import { cutRests, REST_ATTACK, REST_RETURN_MIN } from './rests';
 import { collapse, countsLines, expand, type Collapsed, type Expansion } from './lines';
 import { isGlide, Status, VoiceRun, type Birth, type Move, type TimbreEntry } from './voice';
@@ -2442,6 +2443,8 @@ export class Compiler {
         strike: p.strike !== false,
         hit: true,
       };
+      if (p.syllables !== undefined && p.syllables.length > 0)
+        rec.syllable = p.syllables[j % p.syllables.length];
       if (p.mode === 'together' || members.length === 1) {
         for (const v of members) this.voices[v].pulse.push(rec);
       } else {
@@ -3239,7 +3242,11 @@ export class Compiler {
     const applied = new Set<number>();
     const changed = new Set<number>();
     const timbres = this.voices.map((run) =>
-      timbreTimeline(run.def.timbre, run.timbre, applied, changed),
+      syllableTimeline(
+        timbreTimeline(run.def.timbre, run.timbre, applied, changed),
+        run.pulse,
+        this.piece.timbres,
+      ),
     );
     for (const i of [...applied].sort((a, b) => a - b)) {
       if (changed.has(i)) continue;
@@ -3445,6 +3452,15 @@ function pulseProblem(m: PulseMoment): string | null {
     return 'A pulse restart must be > 0 s.';
   if (!m.pattern.every((a) => typeof a === 'number' && Number.isFinite(a)))
     return 'Every accent of a pulse pattern must be a number.';
+  if (
+    m.syllables !== undefined &&
+    !(
+      Array.isArray(m.syllables) &&
+      m.syllables.length > 0 &&
+      m.syllables.every((s) => typeof s === 'string' && s.length > 0)
+    )
+  )
+    return 'Pulse syllables must be a non-empty list of names.';
   if (
     m.mode === 'order' &&
     !(
