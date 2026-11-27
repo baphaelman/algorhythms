@@ -1241,6 +1241,17 @@ export interface LoopRegion {
 /** Tuning system. Only 12-TET ships in v1; Scala is Later. */
 export type TuningSystem = { kind: '12tet' } | { kind: 'scala'; scl: string; kbm?: string };
 
+/**
+ * One line louder (M13): `db` (−24…24) on one line of `part` ('' = voices with no part): its top
+ * or bottom line by pitch, or its note `line` (1-based, the part's voices in pool order). Outside
+ * the level timeline, so level moments don't overwrite it (compiler/line-gain.ts).
+ */
+export interface LineGain {
+  part: string;
+  line: 'top' | 'bottom' | number;
+  db: number;
+}
+
 /** The document the user edits: a few KB of JSON (P4). */
 export interface Piece {
   /** Always 'algorhythms'. */
@@ -1270,6 +1281,8 @@ export interface Piece {
   timbres: Record<string, Timbre>;
   /** Master FX. */
   mix: MixSettings;
+  /** M13: lines made louder or quieter within their part; absent = none. */
+  lineGains?: LineGain[];
   /** End of the piece: `at` absent means last activity + 4 s; `fade` is the closing fade. */
   end: { at?: Seconds; fade: Seconds };
   /** View settings. */
@@ -1445,6 +1458,11 @@ export interface CompiledVoice {
   timbre: TimbreChange[];
   /** Level timeline, sorted; the level is 1 before the first entry. */
   level: LevelChange[];
+  /**
+   * M13 one line louder (`Piece.lineGains`): a second level timeline, read the same way and
+   * multiplied in by the DSP only (not drawn). Absent: 1 throughout.
+   */
+  trim?: LevelChange[];
   /**
    * Weight timeline, sorted (revision 8): the weight is 1 before the first entry. Absent or empty:
    * 1 throughout. Merged lines sum their weights; splits share them out.

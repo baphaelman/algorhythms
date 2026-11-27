@@ -477,6 +477,10 @@ export class VoiceData {
   nLevel = 0;
   /** Level in effect at the start of each level ramp. */
   levelStart: Float64Array = EMPTY_F64;
+  /** Trim records (M13 one line louder; LEVEL_STRIDE) and the trim at each ramp's start. */
+  trims: Float64Array = EMPTY_F64;
+  nTrim = 0;
+  trimStart: Float64Array = EMPTY_F64;
   /** Weight records (revision 8) as ramps sorted by start (core/segment `weightRamps`). */
   weights: Float64Array = EMPTY_F64;
   nWeight = 0;
@@ -634,6 +638,21 @@ export class VoiceData {
       const u = over > 0 ? (L[i * LEVEL_STRIDE + LEVEL_T] - L[o + LEVEL_T]) / over : 1;
       const start = d.levelStart[i - 1];
       d.levelStart[i] = start + (L[o + LEVEL_GAIN] - start) * (u >= 1 ? 1 : u);
+    }
+    d.trims = fv.trims ?? EMPTY_F64;
+    d.nTrim = (d.trims.length / LEVEL_STRIDE) | 0;
+    d.trimStart = new Float64Array(d.nTrim);
+    const T = d.trims;
+    for (let i = 0; i < d.nTrim; i++) {
+      if (i === 0) {
+        d.trimStart[0] = 1;
+        continue;
+      }
+      const o = (i - 1) * LEVEL_STRIDE;
+      const over = T[o + LEVEL_OVER];
+      const u = over > 0 ? (T[i * LEVEL_STRIDE + LEVEL_T] - T[o + LEVEL_T]) / over : 1;
+      const start = d.trimStart[i - 1];
+      d.trimStart[i] = start + (T[o + LEVEL_GAIN] - start) * (u >= 1 ? 1 : u);
     }
     d.pulses = fv.pulses ?? EMPTY_F64;
     d.nPulse = (d.pulses.length / PULSE_STRIDE) | 0;
@@ -1269,6 +1288,7 @@ export class Voice {
   private segCur = 0;
   private lifeCur = -1;
   private levelCur = -1;
+  private trimCur = -1;
   private weightCur = -1;
   private timbreCur = 0;
   private pulseCur = -1;
@@ -1423,6 +1443,7 @@ export class Voice {
     this.segCur = Math.max(0, lastAtOrBefore(d.segs, d.nSeg, SEG_STRIDE, SEG_T0, t));
     this.lifeCur = lastAtOrBefore(d.lives, d.nLife, LIFE_STRIDE, LIFE_BORN, t);
     this.levelCur = lastAtOrBefore(d.levels, d.nLevel, LEVEL_STRIDE, LEVEL_T, t);
+    this.trimCur = lastAtOrBefore(d.trims, d.nTrim, LEVEL_STRIDE, LEVEL_T, t);
     this.weightCur = lastAtOrBefore(d.weights, d.nWeight, RAMP_STRIDE, RAMP_T, t);
     this.timbreCur = Math.max(0, lastAtOrBefore(d.timbres, d.nTimbre, TIMBRE_STRIDE, TIMBRE_T, t));
     this.pulseCur = lastAtOrBefore(d.pulses, d.nPulse, PULSE_STRIDE, PULSE_T, t);
@@ -1586,6 +1607,7 @@ export class Voice {
     this.segCur = v.segCur;
     this.lifeCur = v.lifeCur;
     this.levelCur = v.levelCur;
+    this.trimCur = v.trimCur;
     this.weightCur = v.weightCur;
     this.timbreCur = v.timbreCur;
     this.pulseCur = v.pulseCur;
@@ -1968,6 +1990,20 @@ export class Voice {
           const over = Lv[lo + LEVEL_OVER];
           const u = over > 0 ? (t - Lv[lo + LEVEL_T]) / over : 1;
           level = u >= 1 ? Lv[lo + LEVEL_GAIN] : start + (Lv[lo + LEVEL_GAIN] - start) * u;
+        }
+        // Trim timeline (M13 one line louder), read as the levels, multiplied in.
+        if (d.nTrim > 0) {
+          const Tr = d.trims;
+          let ti = this.trimCur;
+          while (ti + 1 < d.nTrim && Tr[(ti + 1) * LEVEL_STRIDE + LEVEL_T] <= t) ti++;
+          this.trimCur = ti;
+          if (ti >= 0) {
+            const to = ti * LEVEL_STRIDE;
+            const start = d.trimStart[ti];
+            const over = Tr[to + LEVEL_OVER];
+            const u = over > 0 ? (t - Tr[to + LEVEL_T]) / over : 1;
+            level *= u >= 1 ? Tr[to + LEVEL_GAIN] : start + (Tr[to + LEVEL_GAIN] - start) * u;
+          }
         }
 
         // Pulse (revision 9; preparePulses): the record in force and the one its onset rises

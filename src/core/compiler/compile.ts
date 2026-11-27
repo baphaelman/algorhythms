@@ -116,6 +116,7 @@ import { Projector } from './project';
 import { EventClass, EventQueue } from './queue';
 import { foldApart, type FoldNote } from './fold-apart';
 import { foldIntoRange, sanitizeRange } from './range';
+import { lineTrims } from './line-gain';
 import { withRolls } from './roll';
 import { syllableTimeline } from './syllables';
 import { cutRests, REST_ATTACK, REST_RETURN_MIN } from './rests';
@@ -3314,6 +3315,10 @@ export class Compiler {
       if (pulse.length > 0) cv.pulse = pulse as PulseRecord[];
       if (run.part !== '') cv.part = run.part;
       return cv;
+    });
+    const trims = lineTrims(this.piece.voices ?? [], voices, this.piece.lineGains, E);
+    trims.forEach((t, v) => {
+      if (t) voices[v].trim = t;
     });
     let duration = 0;
     for (const v of voices)

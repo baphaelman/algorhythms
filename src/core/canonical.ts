@@ -182,6 +182,7 @@ const PIECE: Spec = obj({
     pick: (m) => (typeof m.type === 'string' && MOMENT_SPECS.get(m.type)) || UNKNOWN_MOMENT,
   }),
   end: obj({ at: roundTime, fade: roundTime }),
+  lineGains: each(obj({ db: roundLevel })),
   camera: obj({
     keys: each(
       obj({

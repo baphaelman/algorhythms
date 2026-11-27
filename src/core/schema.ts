@@ -1118,6 +1118,17 @@ export const PieceSchema = z
     moments: z.array(MomentSchema).default(() => []),
     timbres: z.record(z.string(), TimbreSchema).default(() => ({})),
     mix: MixSchema.prefault({}),
+    lineGains: z
+      .array(
+        z.looseObject({
+          part: z.string(),
+          line: z.union([z.enum(['top', 'bottom']), z.number().int().min(1)]),
+          db: z.number().min(-24).max(24),
+        }),
+      )
+      .max(64)
+      .optional()
+      .describe('One line louder (M13): dB on the top, bottom or n-th note of a part.'),
     end: z
       .looseObject({ at: seconds.optional(), fade: nonNegative.default(DEFAULT_END_FADE) })
       .prefault({}),

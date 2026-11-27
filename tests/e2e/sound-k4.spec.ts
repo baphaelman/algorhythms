@@ -154,3 +154,50 @@ test('Syllables: typed per hit, the mapping shown, compiled into the timbre line
   await field.press('Enter');
   await expect.poll(async () => (await moment(page, 'pu'))?.syllables).toBeUndefined();
 });
+
+test('One line louder: no parts and per part, dB, kept on rename, undo', async ({ page }) => {
+  await open(page, 'organ');
+  const lineGains = () =>
+    page.evaluate(
+      () => (window.__algorhythms as unknown as Hook).store.getState().piece.lineGains ?? null,
+    );
+  await page.getByTestId('voices-toggle').click();
+  const drawer = page.getByTestId('voices-drawer');
+  // No parts: one control in the drawer's header, for every note.
+  const top = drawer.getByTestId('part-louder');
+  await expect(top).toHaveCount(1);
+  await top.selectOption('top');
+  expect(await lineGains()).toEqual([{ part: '', line: 'top', db: 3 }]);
+  const db = drawer.getByTestId('part-louder-db');
+  await db.fill('5');
+  await db.press('Enter');
+  expect(await lineGains()).toEqual([{ part: '', line: 'top', db: 5 }]);
+  const trims = await page.evaluate(
+    () =>
+      (
+        window.__algorhythms as unknown as {
+          store: { getState(): { compiled: { voices: { trim?: unknown[] }[] } } };
+        }
+      ).store
+        .getState()
+        .compiled.voices.filter((v) => v.trim).length,
+  );
+  expect(trims).toBeGreaterThan(0);
+  await top.selectOption('');
+  expect(await lineGains()).toBeNull();
+  await undo(page);
+  expect(await lineGains()).toEqual([{ part: '', line: 'top', db: 5 }]);
+  await undo(page);
+  await undo(page);
+  expect(await lineGains()).toBeNull();
+
+  // With parts: one per part header; a rename carries it.
+  await drawer.getByTestId('new-part').click();
+  const group = drawer.locator('[data-testid="part-group"][data-part="Part 1"]');
+  await group.getByTestId('part-louder').selectOption('bottom');
+  expect(await lineGains()).toEqual([{ part: 'Part 1', line: 'bottom', db: 3 }]);
+  const name = group.getByTestId('part-name');
+  await name.fill('Bass');
+  await name.press('Enter');
+  expect(await lineGains()).toEqual([{ part: 'Bass', line: 'bottom', db: 3 }]);
+});

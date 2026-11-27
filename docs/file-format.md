@@ -5718,6 +5718,46 @@ This is the *input* form: fields with defaults are optional here.
       },
       "additionalProperties": {}
     },
+    "lineGains": {
+      "description": "One line louder (M13): dB on the top, bottom or n-th note of a part.",
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            ]
+          },
+          "db": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 24
+          }
+        },
+        "required": [
+          "part",
+          "line",
+          "db"
+        ],
+        "additionalProperties": {}
+      }
+    },
     "end": {
       "default": {},
       "type": "object",
