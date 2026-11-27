@@ -111,3 +111,41 @@ test('edit a timbre with a slider, undo it, save and load a preset', async ({ pa
   });
   await expect(page.getByText(/Could not load piece\.json/)).toBeVisible();
 });
+
+test('noise-only timbre and harmonic phases (M13 K4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('./?example=tidewater-hymn');
+  await expect(page.getByTestId('play')).toBeVisible();
+  await page.getByTestId('sound-toggle').click();
+  const name = await page.getByTestId('sound-timbre').inputValue();
+  const timbre = async () => (await piece(page)).timbres[name] as Json & { noise?: Json };
+
+  // Tone and centre need noise.
+  if (await page.getByTestId('ts-noise-on').isChecked())
+    await page.getByTestId('ts-noise-on').uncheck();
+  await expect(page.getByTestId('ts-noise-tone')).toBeDisabled();
+  await page.getByTestId('ts-noise-on').check();
+  await page.getByTestId('ts-noise-tone').uncheck();
+  expect((await timbre()).noise?.only).toBe(true);
+  await expect(page.getByTestId('ts-noise-hz')).toHaveCount(0);
+  await page.getByTestId('ts-noise-centre').selectOption('fixed');
+  expect((await timbre()).noise?.hz).toBe(6000);
+  await expect(page.getByTestId('ts-noise-hz-out')).toHaveText('6000 Hz');
+  // The section stays bright with the tone off (only its switch dims it).
+  const opacity = await page
+    .getByTestId('ts-noise-level')
+    .evaluate((el) => getComputedStyle(el).opacity);
+  expect(opacity).toBe('1');
+  await page.getByTestId('ts-noise-centre').selectOption('pitch');
+  expect((await timbre()).noise?.hz).toBeUndefined();
+  await blurAndUndo(page);
+  expect((await timbre()).noise?.hz).toBe(6000);
+
+  // Phases: auto (no formants: fixed), then explicit.
+  await expect(page.getByTestId('ts-phase')).toHaveValue('auto');
+  await expect(page.getByTestId('ts-phase').locator('option').first()).toHaveText('Auto (fixed)');
+  await page.getByTestId('ts-phase').selectOption('low-crest');
+  expect((await timbre()).phase).toBe('low-crest');
+  await page.getByTestId('ts-phase').selectOption('auto');
+  expect((await timbre()).phase).toBeUndefined();
+});

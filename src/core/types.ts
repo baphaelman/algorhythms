@@ -707,9 +707,11 @@ export interface Timbre {
   /**
    * Breath noise (M6): white noise through a band-pass centred on f, of −3 dB width
    * `bandwidth`·f (0 < bandwidth ≤ 8), at `level` (0..4) times the tone's RMS, under the voice's
-   * envelope.
+   * envelope. M13: `hz` (20..20000) centres the band there instead of on f (its width is then
+   * `bandwidth`·hz); `only` turns the tone off (no harmonics), so the timbre is noise alone, at
+   * `level` times a unit sine's RMS (percussion).
    */
-  noise?: { level: number; bandwidth: number };
+  noise?: { level: number; bandwidth: number; hz?: number; only?: boolean };
   /** Spectral tilt in dB/octave, and how strongly the tilt follows pitch. */
   brightness: { tilt: number; track: number };
   /**

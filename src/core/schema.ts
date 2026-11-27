@@ -584,6 +584,15 @@ export const TimbreSchema = z.looseObject({
         .positive()
         .max(8)
         .describe('Band-pass width around f, as a fraction of f (Q = 1/bandwidth).'),
+      hz: z
+        .number()
+        .min(20)
+        .max(20000)
+        .optional()
+        .describe(
+          'Fixed band centre in Hz (absent: the pitch); the width is then a fraction of it.',
+        ),
+      only: z.boolean().optional().describe('Tone off: the timbre is the noise alone.'),
     })
     .optional()
     .describe('Breath noise through a band-pass tracking the pitch.'),

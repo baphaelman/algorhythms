@@ -141,8 +141,12 @@ export interface TimbreParams {
   fmTop: number;
   /** Breath noise (M6): RMS relative to the tone's (unit-sine RMS at middle C); 0 = off. */
   noiseLevel: number;
-  /** Breath noise band-pass −3 dB width as a fraction of f (Q = 1 / bandwidth). */
+  /** Breath noise band-pass −3 dB width as a fraction of its centre (Q = 1 / bandwidth). */
   noiseBandwidth: number;
+  /** Fixed noise centre in Hz, or 0 when it follows the pitch (M13). */
+  noiseHz: number;
+  /** 1 when the tone is off (`noise.only`: zero tables, noise alone), else 0 (M13). */
+  noiseOnly: number;
   /** Inharmonicity (M6): nonzero uses the additive path (`WavetableSet.partialRatio`). */
   stretch: number;
   /**
@@ -239,6 +243,8 @@ function extParams(
   | 'fmTop'
   | 'noiseLevel'
   | 'noiseBandwidth'
+  | 'noiseHz'
+  | 'noiseOnly'
   | 'stretch'
   | 'strikeEnv'
 > {
@@ -262,6 +268,11 @@ function extParams(
     noiseLevel: level,
     noiseBandwidth:
       level > 0 ? Math.min(8, Math.max(0.01, finiteOr(t.noise?.bandwidth ?? 1, 1))) : 1,
+    noiseHz:
+      level > 0 && t.noise?.hz !== undefined
+        ? Math.min(20000, Math.max(20, finiteOr(t.noise.hz, 1000)))
+        : 0,
+    noiseOnly: t.noise?.only === true ? 1 : 0,
     stretch,
     strikeEnv: held < 1 || cleanStrikePartials(t).length > 0 ? 1 : 0,
   };
@@ -501,7 +512,9 @@ function mipAmplitudes(
 }
 
 /** Builds the band-limited mip tables of a timbre for a sample rate. Pure. */
-export function buildWavetables(timbre: Timbre, sampleRate: number): WavetableSet {
+export function buildWavetables(given: Timbre, sampleRate: number): WavetableSet {
+  // Tone off (`noise.only`): no harmonics, so the tables (and partials) are silent.
+  const timbre = given.noise?.only === true ? { ...given, harmonics: [] } : given;
   const formants = cleanFormants(timbre);
   const mipsPerOctave = formants.length > 0 ? FORMANT_MIPS_PER_OCTAVE : 1;
   const mipCount = mipCountFor(mipsPerOctave);

@@ -183,7 +183,9 @@ const X_NZ1 = 1;
 const X_NZ2 = 2;
 const X_NGAIN = 3;
 const X_NBW = 4;
-const X_ROLE = 5;
+/** Noise centre at the last tick when fixed (`noise.hz`), else 0. */
+const X_NHZ = 5;
+const X_ROLE = 6;
 /**
  * Per role: modulator phase, β at the last tick, partial phases, partial amplitudes, struck
  * partial phases and amplitudes.
@@ -2737,6 +2739,9 @@ export class Voice {
     else if (oct > FM_TRACK_MAX_OCT) oct = FM_TRACK_MAX_OCT;
     let noiseLevel = 0;
     let noiseBw = 0;
+    // Level-weighted fixed centres (Hz) and the level share that follows the pitch (M13).
+    let noiseHz = 0;
+    let noiseTrack = 0;
 
     for (let r = 0; r < 4; r++) {
       const g0 = G0[r];
@@ -2833,8 +2838,8 @@ export class Voice {
         sumPartials(sine, mb, mod, pb, np, fm);
         for (let j = 0; j < np; j++)
           xs[xo + XR_PART + pIdx[j]] = pb[PB_HEAD + j * PE_STRIDE + PE_PH];
-      } else {
-        // Wavetable carrier, read at the (modulated) carrier phase.
+      } else if (e === null || e.noiseOnly === 0) {
+        // Wavetable carrier, read at the (modulated) carrier phase (none when the tone is off).
         const tab = this.roleTab[r] as Float32Array;
         const lo = this.roleMip[r] * WAVETABLE_STRIDE;
         const hi = lo + WAVETABLE_STRIDE;
@@ -2931,6 +2936,8 @@ export class Voice {
       if (e !== null && e.noiseLevel > 0) {
         noiseLevel += g1 * e.noiseLevel;
         noiseBw += g1 * e.noiseLevel * e.noiseBandwidth;
+        if (e.noiseHz > 0) noiseHz += g1 * e.noiseLevel * e.noiseHz;
+        else noiseTrack += g1 * e.noiseLevel;
       }
     }
 
@@ -2939,6 +2946,11 @@ export class Voice {
       const bw = noiseLevel > 0 ? noiseBw / noiseLevel : xs[X_NBW];
       xs[X_NBW] = bw;
       let fc = f1;
+      if (noiseHz > 0) {
+        fc = (noiseHz + noiseTrack * f1) / noiseLevel;
+        xs[X_NHZ] = fc;
+      } else if (noiseLevel === 0 && xs[X_NHZ] > 0) fc = xs[X_NHZ];
+      else xs[X_NHZ] = 0;
       if (fc > NOISE_MAX_FRACTION * ctx.sampleRate) fc = NOISE_MAX_FRACTION * ctx.sampleRate;
       else if (!(fc > NOISE_MIN_HZ)) fc = NOISE_MIN_HZ;
       // RBJ band-pass with 0 dB peak, ω = 2π·fc/fs, α = sin ω · bw / 2 (Q = 1/bw). Its white-noise

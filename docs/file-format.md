@@ -5338,6 +5338,16 @@ This is the *input* form: fields with defaults are optional here.
                 "exclusiveMinimum": 0,
                 "maximum": 8,
                 "description": "Band-pass width around f, as a fraction of f (Q = 1/bandwidth)."
+              },
+              "hz": {
+                "description": "Fixed band centre in Hz (absent: the pitch); the width is then a fraction of it.",
+                "type": "number",
+                "minimum": 20,
+                "maximum": 20000
+              },
+              "only": {
+                "description": "Tone off: the timbre is the noise alone.",
+                "type": "boolean"
               }
             },
             "required": [
