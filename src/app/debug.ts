@@ -21,7 +21,8 @@ import { hoverSoundState } from './hover-sound';
 import { encodeShareLink, encodeWatchLink } from './share';
 import { previewStats, scrubPreview } from './ui/export-state';
 import { useWorkspace } from './poster-workspace';
-import { loadPiece, recompileNow, seekTo, setPiece, usePlayer } from './store';
+import { windowRange } from '../render';
+import { loadPiece, recompileNow, seekTo, setPiece, setWindow, usePlayer } from './store';
 
 export interface AlgoRhythmsDebug {
   /** The player store (`getState()`, `setState`, `subscribe`). */
@@ -42,6 +43,11 @@ export interface AlgoRhythmsDebug {
     select: typeof select;
     /** Moves the playhead (the editor layout has no scrubber). */
     seek: typeof seekTo;
+    /**
+     * Zooms to position `x` (0..1, log) between 2 s and the open canvas: the scale of the zoom
+     * slider the view bar had until 2026-12-01.
+     */
+    zoomTo(x: number): void;
   };
   /** `encodeShareLink`, for round-trip tests. */
   encodeShareLink: typeof encodeShareLink;
@@ -127,7 +133,18 @@ export function installDebug(): void {
     exportPreview: previewStats,
     previewSeek: scrubPreview,
     posterWorkspace: useWorkspace,
-    actions: { loadPiece, setPiece, recompileNow, select, seek: seekTo },
+    actions: {
+      loadPiece,
+      setPiece,
+      recompileNow,
+      select,
+      seek: seekTo,
+      zoomTo(x) {
+        const [lo, hi] = windowRange(usePlayer.getState().compiled.duration);
+        const k = Math.min(1, Math.max(0, x));
+        setWindow(Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * k));
+      },
+    },
     encodeShareLink,
     encodeWatchLink,
     editor: { state: useEditor, select, undo, redo },

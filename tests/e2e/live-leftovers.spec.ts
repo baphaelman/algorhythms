@@ -1,7 +1,7 @@
 /**
  * M7 leftovers (PLAN.md §9; docs/build-log.md "M7 leftovers"): Play while live leaves live mode
- * and plays from the playhead in one click (Space does not); Notes-drawer edits while live reach
- * the live voices in place (held notes sound on), a pool change re-enters live mode; opening
+ * and plays from the playhead in one click (Space does not); Lines-drawer edits while live reach
+ * the live voices in place (held notes sound on), a line count change re-enters live mode; opening
  * another piece re-enters live mode on it with the drawer and typing kept.
  */
 
@@ -130,7 +130,7 @@ test('Play while live leaves live mode and plays from the playhead; Space does n
   await page.getByTestId('play').click();
 });
 
-test('Notes-drawer edits while live: in place with held notes; a pool change re-enters', async ({
+test('Lines-drawer edits while live: in place with held notes; a line count change re-enters', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -149,18 +149,16 @@ test('Notes-drawer edits while live: in place with held notes; a pool change re-
   const first = await page.evaluate(
     () => (window as unknown as W).__algorhythms.live.engine().liveVoices[0].id,
   );
-  const other = voices.find((v) => v.id === first)!.timbre === 'organ' ? 'reed' : 'organ';
 
-  // One voice's timbre, then All notes, then a mute: same engine, held notes still sounding.
-  await page.getByTestId(`timbre-${first}`).selectOption(other);
-  await expect.poll(async () => (await liveTimbres(page))[0]).toBe(other);
+  // The lines' sound (Tidewater Hymn has no parts: one group), then a mute: same engine, held
+  // notes still sounding.
+  await page.getByTestId('part-timbre').selectOption('glass');
+  await expect.poll(() => liveTimbres(page)).toEqual(before.map(() => 'glass'));
   expect(await engineState(page)).toMatchObject({
     sameEngine: true,
     held: [60, 64, 67],
     active: true,
   });
-  await page.getByTestId('timbre-all').selectOption('glass');
-  await expect.poll(() => liveTimbres(page)).toEqual(before.map(() => 'glass'));
   await page.getByTestId(`mute-${first}`).click();
   await expect
     .poll(() =>
@@ -171,19 +169,17 @@ test('Notes-drawer edits while live: in place with held notes; a pool change re-
   expect(await liveRms(page)).toBeGreaterThan(1e-3);
 
   // Undo and redo take the same path.
-  for (let k = 0; k < 2; k++) {
-    await page.evaluate(() => (window as unknown as W).__algorhythms.editor.undo());
-  }
-  await expect.poll(async () => (await liveTimbres(page))[0]).toBe(other);
+  await page.evaluate(() => (window as unknown as W).__algorhythms.editor.undo());
+  await expect.poll(async () => (await liveTimbres(page))[0]).toBe('glass');
   await page.evaluate(() => (window as unknown as W).__algorhythms.editor.undo());
   await expect.poll(() => liveTimbres(page)).toEqual(before);
   await page.evaluate(() => (window as unknown as W).__algorhythms.editor.redo());
-  await expect.poll(async () => (await liveTimbres(page))[0]).toBe(other);
+  await expect.poll(async () => (await liveTimbres(page))[0]).toBe('glass');
   expect(await engineState(page)).toMatchObject({ sameEngine: true, held: [60, 64, 67] });
 
-  // Pool size: live mode re-enters on the same context; held notes released; drawer and typing
+  // Line count: live mode re-enters on the same context; held notes released; drawer and typing
   // stay.
-  const pool = page.getByTestId('pool-size');
+  const pool = page.getByTestId('line-count');
   await pool.fill(String(voices.length + 2));
   await pool.press('Enter');
   await expect.poll(async () => (await engineState(page)).sameEngine).toBe(false);
@@ -202,7 +198,7 @@ test('Notes-drawer edits while live: in place with held notes; a pool change re-
   await expect.poll(() => liveRms(page)).toBeGreaterThan(1e-3);
 });
 
-test('edits while recording: timbre in place; a pool change stops and keeps the take', async ({
+test('edits while recording: sound in place; a line count change stops and keeps the take', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -217,10 +213,7 @@ test('edits while recording: timbre in place; a pool change stops and keeps the 
   await mark(page);
   await holdChord(page);
   await page.waitForTimeout(300);
-  const id = await page.evaluate(
-    () => (window as unknown as W).__algorhythms.live.engine().liveVoices[0].id,
-  );
-  await page.getByTestId(`timbre-${id}`).selectOption('reed');
+  await page.getByTestId('part-timbre').selectOption('reed');
   await expect.poll(async () => (await liveTimbres(page))[0]).toBe('reed');
   expect(await status()).toBe('recording');
   expect(await engineState(page)).toMatchObject({ sameEngine: true, held: [60, 64, 67] });
@@ -228,7 +221,7 @@ test('edits while recording: timbre in place; a pool change stops and keeps the 
   const n = await page.evaluate(
     () => (window as unknown as W).__algorhythms.store.getState().piece.voices.length,
   );
-  const pool = page.getByTestId('pool-size');
+  const pool = page.getByTestId('line-count');
   await pool.fill(String(n + 1));
   await pool.press('Enter');
   await expect.poll(status).toBe('off');
@@ -242,7 +235,7 @@ test('edits while recording: timbre in place; a pool change stops and keeps the 
     };
     return { voices: p.voices.length, chords: p.moments.filter((m) => m.at >= 30).length };
   });
-  expect(piece.voices).toBeGreaterThanOrEqual(n + 1); // the pool change is kept
+  expect(piece.voices).toBeGreaterThanOrEqual(n + 1); // the line count change is kept
   expect(piece.chords).toBeGreaterThan(0); // and the take, written after it
   expect(
     await page.evaluate(

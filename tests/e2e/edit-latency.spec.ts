@@ -32,7 +32,7 @@ async function openPlaying(page: Page): Promise<void> {
     mimeType: 'application/json',
     buffer: Buffer.from(serializePiece(piece)),
   });
-  await expect(page.getByTestId('keyvoices')).toContainText('/ 24 notes');
+  await expect(page.getByTestId('keyvoices')).toContainText('/ 24 lines');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await seek(page, 60);
   await page.waitForFunction(() => window.__algorhythms!.engine()?.isPlaying === true);

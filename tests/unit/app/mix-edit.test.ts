@@ -47,12 +47,9 @@ import {
   isSectionDefault,
   MIX_CONTROLS,
   mixValue,
-  normaliseOf,
   resetSection,
   setMixAt,
   setFades,
-  setNormalise,
-  setPanAuto,
   type MixSection,
 } from '../../../src/app/editor/mix-edit';
 import {
@@ -118,8 +115,14 @@ describe('master sliders', () => {
     expect(q.mix.reverb.decay).toBe(5);
     expect(q.mix.delay).toBe(p.mix.delay);
     expect(p.mix.reverb.decay).toBe(DEFAULT_MIX.reverb.decay);
-    expect(setPanAuto('index')(p)).toBe(p);
-    expect(setPanAuto('pitch')(p).mix.panAuto).toBe('pitch');
+  });
+
+  it('has no master send controls; damping and pre-delay sit under More', () => {
+    expect(MIX_CONTROLS.some((c) => c.path[0] === 'sends')).toBe(false);
+    expect(MIX_CONTROLS.filter((c) => c.more).map((c) => c.id)).toEqual([
+      'rev-damping',
+      'rev-predelay',
+    ]);
   });
 
   it('formats Hz as kHz and the delay in beats with a tempo', () => {
@@ -165,17 +168,14 @@ describe('reset', () => {
     let p = base();
     p = setMixAt(['reverb', 'decay'], 9)(p);
     p = setMixAt(['delay', 'feedback'], 0.6)(p);
-    p = setPanAuto('pitch')(p);
-    p = setMixAt(['sends', 'delay'], 0.8)(p);
-    const sections: MixSection[] = ['reverb', 'delay', 'sends', 'tone'];
-    expect(sections.map((s) => isSectionDefault(p.mix, s))).toEqual([false, false, false, true]);
+    const sections: MixSection[] = ['reverb', 'delay', 'tone'];
+    expect(sections.map((s) => isSectionDefault(p.mix, s))).toEqual([false, false, true]);
     expect(resetSection('tone')(p)).toBe(p);
     const r = resetSection('reverb')(p);
     expect(r.mix.reverb).toEqual(DEFAULT_MIX.reverb);
     expect(r.mix.delay.feedback).toBe(0.6);
-    const s = resetSection('sends')(r);
-    expect(s.mix.sends).toEqual(DEFAULT_MIX.sends);
-    expect(s.mix.panAuto).toBe(DEFAULT_MIX.panAuto);
+    const s = resetSection('delay')(r);
+    expect(s.mix.delay).toEqual(DEFAULT_MIX.delay);
     // The reset copy is fresh: editing it later never touches the frozen default.
     expect(s.mix.reverb).not.toBe(DEFAULT_MIX.reverb);
     expect(JSON.stringify(DEFAULT_MIX)).toBe(DEFAULT_JSON);
@@ -231,33 +231,6 @@ describe('a master drag is one undo entry, heard live', () => {
     expect(usePlayer.getState().piece.mix).toEqual(start.mix);
     // Undo reaches the engine too.
     expect((audio.mixes.at(-1) as MixSettings).reverb.decay).toBe(DEFAULT_MIX.reverb.decay);
-    expect(useEditor.getState().canUndo).toBe(false);
-  });
-});
-
-describe('level normalisation (§8.4 revision 10)', () => {
-  beforeEach(() => {
-    loadPiece(base());
-    frames();
-    audio.mixes.length = 0;
-  });
-
-  it("defaults to 'part' (absent too); one undo entry, heard live", () => {
-    const start = usePlayer.getState().piece;
-    expect(DEFAULT_MIX.normalise).toBe('part');
-    expect(start.mix.normalise).toBe('part');
-    const { normalise: _, ...absent } = start.mix;
-    expect(normaliseOf(absent)).toBe('part');
-    expect(MixSchema.parse(absent).normalise).toBe('part');
-    expect(setNormalise('part')(start)).toBe(start);
-    expect(edit(setNormalise('all'), 'Level normalisation')).toBe(true);
-    expect(usePlayer.getState().piece.mix.normalise).toBe('all');
-    expect(usePlayer.getState().piece.mix.reverb).toBe(start.mix.reverb);
-    expect((audio.mixes.at(-1) as MixSettings).normalise).toBe('all');
-    expect(useEditor.getState().undoLabel).toBe('Level normalisation');
-    expect(undo()).toBe(true);
-    expect(usePlayer.getState().piece.mix).toEqual(start.mix);
-    expect((audio.mixes.at(-1) as MixSettings).normalise).toBe('part');
     expect(useEditor.getState().canUndo).toBe(false);
   });
 });

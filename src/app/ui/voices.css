@@ -1,4 +1,4 @@
-/* Voices drawer (PLAN.md §11.3): a bottom panel under the workspace, wide layout only. */
+/* Lines drawer (PLAN.md §11.3): a bottom panel under the workspace, wide layout only. */
 
 .app[data-layout='player'] .voices-toggle {
   display: none;
@@ -145,7 +145,8 @@
   min-height: 24px;
 }
 
-/* Part groups (revision 9): a header row per part with whole-part controls. */
+/* Groups (revision 9; phase 1): a header row per part (or the unassigned lines) with whole-group
+   controls, which wrap. */
 .vd-table tr.vd-part th,
 .vd-table tr.vd-part td {
   background: var(--paper);
@@ -169,15 +170,37 @@
   padding: 2px 4px;
 }
 
-.vd-count {
+.vd-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  white-space: nowrap;
+}
+
+.vd-group-name {
+  min-width: 12ch;
+}
+
+.vd-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+.vd-k {
   color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
 }
 
 .vd-confirm td {
   white-space: normal;
 }
 
-/* FX sends (M6): R and D sliders; dim while the note follows the master default. */
+/* FX sends (M6): a group's R and D sliders. */
 .vd-sends,
 .vd-send {
   display: inline-flex;
@@ -195,9 +218,4 @@
 
 .vd-send-k {
   color: var(--ink-2);
-}
-
-.vd-inherited input[type='range'],
-.vd-inherited .vd-out {
-  opacity: 0.55;
 }

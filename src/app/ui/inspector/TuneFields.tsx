@@ -313,7 +313,7 @@ export function TuneNotes({ m, piece }: { m: TuneMoment; piece: Piece }) {
         }}
         onCommit={(t) => {
           const r = parseTuneText(t, beat, sounding);
-          if (r.ok) write(r.notes, 'Type tune notes');
+          if (r.ok) write(r.notes, 'Type melody notes');
         }}
         testId="tune-text"
       />
@@ -327,7 +327,7 @@ export function TuneNotes({ m, piece }: { m: TuneMoment; piece: Piece }) {
             const desc = `note ${k + 1}, ${name} at ${noteTime(starts[k])}`;
             const step = (dir: 1 | -1): void => {
               const notes = stepTuneNote(sounding, k, dir, key);
-              if (!write(notes, 'Move tune note') || !notes) return;
+              if (!write(notes, 'Move melody note') || !notes) return;
               // Sounds the note at its new pitch once the edit has compiled (§11.3 auditioning).
               const pitch = notes[k].pitch;
               if (pitch !== undefined)
@@ -395,7 +395,7 @@ export function TuneNotes({ m, piece }: { m: TuneMoment; piece: Piece }) {
                   data-testid="tune-note-remove"
                   aria-label={`Remove ${desc}`}
                   title="Remove this note"
-                  onClick={() => write(removeTuneNote(sounding, k), 'Remove tune note')}
+                  onClick={() => write(removeTuneNote(sounding, k), 'Remove melody note')}
                 >
                   ×
                 </button>
@@ -417,7 +417,7 @@ export function TuneNotes({ m, piece }: { m: TuneMoment; piece: Piece }) {
             );
             write(
               addTuneNote(sounding, key, Number.isFinite(low) ? low : 60, beat),
-              'Add tune note',
+              'Add melody note',
             );
           }}
         >

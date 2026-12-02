@@ -37,7 +37,7 @@ export function ScoreView({ editor = false }: { editor?: boolean }) {
         ref={canvas}
         id="score"
         role="img"
-        aria-label={`Pitch lines for ${voices} notes over time: ${title}. Press Space to play and pause.`}
+        aria-label={`${voices} pitch lines over time: ${title}. Press Space to play and pause.`}
       />
       <ArrivalDots />
       {editor && <PianoRuler />}

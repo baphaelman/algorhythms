@@ -29,7 +29,6 @@ import { scopeLabel } from '../editor/parts';
 import { formatTime, keyAt } from './inspector/fields';
 import { KeyFields, TypeFields } from './inspector/TypeFields';
 import { Overrides } from './inspector/Overrides';
-import { PanelSearch } from './PanelSearch';
 import './inspector.css';
 
 /** The heading: the block's row (§6.4); note and pin are dots. */
@@ -79,12 +78,10 @@ export function Inspector() {
       aria-label="Inspector"
       data-testid="inspector"
     >
-      <PanelSearch scope="inspector" label="the inspector">
-        {pieceKey && <PieceKey piece={piece} />}
-        {selected.length === 0 && !pieceKey && <Empty />}
-        {selected.length === 1 && <One key={selected[0].id} m={selected[0]} piece={piece} />}
-        {selected.length > 1 && <Many moments={selected} />}
-      </PanelSearch>
+      {pieceKey && <PieceKey piece={piece} />}
+      {selected.length === 0 && !pieceKey && <Empty />}
+      {selected.length === 1 && <One key={selected[0].id} m={selected[0]} piece={piece} />}
+      {selected.length > 1 && <Many moments={selected} />}
     </aside>
   );
 }

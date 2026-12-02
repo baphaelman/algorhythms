@@ -7,7 +7,7 @@
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seek } from './app-hook';
+import { seek, zoomTo } from './app-hook';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium is enough here');
 
@@ -241,7 +241,7 @@ test('two note adds at one time are one Shift moment; dragging one apart splits 
 test('a plain background drag does not pan; Space-drag pans and does not play', async ({
   page,
 }) => {
-  await page.getByTestId('window-slider').fill('300');
+  await zoomTo(page, 300);
   await seek(page, 10);
   await frames(page);
   const start = () => page.evaluate(() => window.__algorhythms!.frameStats.start);

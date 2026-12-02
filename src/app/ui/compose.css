@@ -79,6 +79,33 @@
 
 dialog.dialog.compose-setup {
   width: min(620px, calc(100vw - 32px));
+  overflow: hidden;
+}
+
+/* Taller than the window (phones): the head and the actions stay, the questions scroll. */
+dialog.dialog.compose-setup[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.compose-setup > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.compose-setup .setup-head,
+.compose-setup .dialog-actions {
+  flex: none;
+}
+
+.compose-setup .setup-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the chips' focus rings. */
+  margin: 0 -4px;
+  padding: 0 4px;
 }
 
 .compose-setup .setup-head {

@@ -13,8 +13,12 @@ import type { Recipe } from './history';
 import { beatStep } from './snap';
 import { rawValueOf, roundFor, sameValue, type SliderControl } from './timbre-edit';
 
-/** The Master section's groups; each has its own Reset ('bus': glue and width). */
-export type MixSection = 'reverb' | 'delay' | 'sends' | 'tone' | 'bus';
+/**
+ * The Master section's groups; each has its own Reset ('bus': glue and width). The default sends
+ * and auto pan (`mix.sends`, `mix.panAuto`) have no controls since 2026-12-01: the parts carry
+ * the sends; files keep the fields.
+ */
+export type MixSection = 'reverb' | 'delay' | 'tone' | 'bus';
 
 /** The optional top-level master numbers (§12 "Ready for YouTube") and their absent values. */
 const BUS_DEFAULTS = { glue: 0, width: 1 } as const;
@@ -33,7 +37,8 @@ const m = (
   step: number,
   unit = '',
   curve: SliderControl['curve'] = 'lin',
-): MixControl => ({ id, label, section, path, min, max, step, curve, unit });
+  more = false,
+): MixControl => ({ id, label, section, path, min, max, step, curve, unit, ...(more && { more }) });
 
 /**
  * Every master slider. Ranges lie inside the schema bounds and the engine's own clamps (delay
@@ -42,14 +47,23 @@ const m = (
 export const MIX_CONTROLS: readonly MixControl[] = [
   m('rev-size', 'Room size', 'reverb', ['reverb', 'size'], 0, 1, 0.01),
   m('rev-decay', 'Decay', 'reverb', ['reverb', 'decay'], 0.2, 20, 0.01, ' s', 'log'),
-  m('rev-damping', 'Damping', 'reverb', ['reverb', 'damping'], 0, 1, 0.01),
-  m('rev-predelay', 'Pre-delay', 'reverb', ['reverb', 'preDelay'], 0, 0.25, 0.001, ' s', 'sqrt'),
+  m('rev-damping', 'Damping', 'reverb', ['reverb', 'damping'], 0, 1, 0.01, '', 'lin', true),
+  m(
+    'rev-predelay',
+    'Pre-delay',
+    'reverb',
+    ['reverb', 'preDelay'],
+    0,
+    0.25,
+    0.001,
+    ' s',
+    'sqrt',
+    true,
+  ),
   m('rev-return', 'Return', 'reverb', ['reverb', 'returnLevel'], 0, 1, 0.005, '', 'sqrt'),
   m('dly-time', 'Time', 'delay', ['delay', 'time'], 0.02, 2, 0.001, ' s', 'log'),
   m('dly-feedback', 'Feedback', 'delay', ['delay', 'feedback'], 0, 0.9, 0.01),
   m('dly-return', 'Return', 'delay', ['delay', 'returnLevel'], 0, 1, 0.005, '', 'sqrt'),
-  m('send-rev', 'Reverb send', 'sends', ['sends', 'reverb'], 0, 1, 0.005, '', 'sqrt'),
-  m('send-dly', 'Delay send', 'sends', ['sends', 'delay'], 0, 1, 0.005, '', 'sqrt'),
   m('tone-tilt', 'Tilt', 'tone', ['tone', 'tilt'], -6, 6, 0.1, ' dB/oct'),
   m('tone-lowpass', 'Low-pass', 'tone', ['tone', 'lowpassHz'], 200, 20000, 1, ' Hz', 'log'),
   m('glue', 'Glue', 'bus', ['glue'], 0, 1, 0.01),
@@ -94,19 +108,6 @@ export function setMixAt(path: readonly string[], value: number): Recipe {
   };
 }
 
-/** A recipe setting how `pan: 'auto'` voices spread. */
-export function setPanAuto(v: MixSettings['panAuto']): Recipe {
-  return (p) => (p.mix.panAuto === v ? p : { ...p, mix: { ...p.mix, panAuto: v } });
-}
-
-/** How the mix normalises its sum (§8.4 revision 10); absent means 'part'. */
-export const normaliseOf = (mix: MixSettings): 'all' | 'part' => mix.normalise ?? 'part';
-
-/** A recipe setting the level normalisation; same piece when unchanged. */
-export function setNormalise(v: 'all' | 'part'): Recipe {
-  return (p) => (normaliseOf(p.mix) === v ? p : { ...p, mix: { ...p.mix, normalise: v } });
-}
-
 /**
  * The Fades switch (M13 K4, compiler/fades.ts): off when the piece's fades are the classic
  * (pre-M13) ones, else on.
@@ -125,12 +126,11 @@ export function setFades(on: boolean): Recipe {
   };
 }
 
-/** Whether a section holds the defaults (Sends also covers `panAuto`). */
+/** Whether a section holds the defaults. */
 export function isSectionDefault(mix: MixSettings, section: MixSection): boolean {
   if (section === 'bus')
     return (mix.glue ?? BUS_DEFAULTS.glue) === 0 && (mix.width ?? BUS_DEFAULTS.width) === 1;
-  const d = defaultMix();
-  return sameValue(mix[section], d[section]) && (section !== 'sends' || mix.panAuto === d.panAuto);
+  return sameValue(mix[section], defaultMix()[section]);
 }
 
 /** A recipe putting a section back to `defaultMix()`; same piece when it already is. */
@@ -141,10 +141,7 @@ export function resetSection(section: MixSection): Recipe {
       const { glue: _g, width: _w, ...mix } = p.mix;
       return { ...p, mix };
     }
-    const d = defaultMix();
-    const mix = { ...p.mix, [section]: d[section] };
-    if (section === 'sends') mix.panAuto = d.panAuto;
-    return { ...p, mix };
+    return { ...p, mix: { ...p.mix, [section]: defaultMix()[section] } };
   };
 }
 

@@ -6,7 +6,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { seek } from './app-hook';
+import { seek, zoomTo } from './app-hook';
 
 async function openApp(page: Page): Promise<void> {
   await page.goto('./?example=tidewater-hymn');
@@ -87,7 +87,7 @@ test('the editor has a ruler and playhead and no scrubber; the player keeps its 
 test('clicking and dragging the ruler seeks; the view holds still', async ({ page }) => {
   await openApp(page);
   await seek(page, 60);
-  await page.getByTestId('window-slider').fill('400');
+  await zoomTo(page, 400);
   await frames(page);
   const ruler = (await page.getByTestId('ruler').boundingBox())!;
   const canvas = (await page.locator('#score').boundingBox())!;
@@ -131,7 +131,7 @@ test('clicking and dragging the ruler seeks; the view holds still', async ({ pag
 test('the playhead line spans the ruler, the score and the lane', async ({ page }) => {
   await openApp(page);
   await seek(page, 30);
-  await page.getByTestId('window-slider').fill('500');
+  await zoomTo(page, 500);
   await frames(page);
   const head = (await page.getByTestId('playhead').boundingBox())!;
   const ruler = (await page.getByTestId('ruler').boundingBox())!;
@@ -154,8 +154,8 @@ test('ruler ticks and the playhead sit on the score axis within 1 px while follo
   await page.waitForFunction(() => window.__algorhythms?.engine()?.isPlaying === true, null, {
     timeout: 10_000,
   });
-  for (const zoom of ['120', '400', '700', '1000']) {
-    await page.getByTestId('window-slider').fill(zoom);
+  for (const zoom of [120, 400, 700, 1000]) {
+    await zoomTo(page, zoom);
     await frames(page);
     for (let i = 0; i < 3; i++) {
       const g = await geometry(page);

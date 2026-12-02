@@ -6,7 +6,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { seek } from './app-hook';
+import { seek, zoomTo } from './app-hook';
 
 async function openApp(page: Page): Promise<void> {
   await page.goto('./?example=tidewater-hymn');
@@ -69,7 +69,7 @@ test('Follow: Smooth holds the playhead at 35 %, Page jumps at 92 % to 8 %, Off 
   test.slow();
   await openApp(page);
   await expect(page.locator('[data-follow="smooth"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('window-slider').fill('150'); // a few seconds wide
+  await zoomTo(page, 150); // a few seconds wide
   await expect.poll(async () => (await cam(page)).window).toBeLessThan(5);
   const { window: w } = await cam(page);
 
@@ -121,7 +121,7 @@ test('a middle-button drag on the score during playback pans and turns Follow of
   page,
 }) => {
   await openApp(page);
-  await page.getByTestId('window-slider').fill('400');
+  await zoomTo(page, 400);
   await playFrom(page, 30);
   const box = (await page.getByTestId('stage').boundingBox())!;
   const y = box.y + box.height / 2;
@@ -137,30 +137,28 @@ test('a middle-button drag on the score during playback pans and turns Follow of
   expect(new Set(still.map((f) => f.start)).size).toBe(1);
 });
 
-test('zoom: −/+, Fit and keys; the playhead keeps its x; the future is dimmed', async ({
-  page,
-}) => {
+test('zoom: keys and Fit; the playhead keeps its x; the future is dimmed', async ({ page }) => {
   await openApp(page);
   await seek(page, 60);
-  await page.getByTestId('window-slider').fill('500');
+  await zoomTo(page, 500);
   await frames(page);
   const a = await cam(page);
   expect(a.head).toBeCloseTo(0.35, 3); // a seek in Smooth puts the playhead at 35 %
 
-  await page.getByTestId('zoom-in').click();
+  await page.locator('body').click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press('=');
   await frames(page);
   const b = await cam(page);
   expect(b.window).toBeCloseTo(a.window * 0.8, 3);
   expect(b.head).toBeCloseTo(a.head, 3);
 
-  await page.getByTestId('zoom-out').click();
-  await page.getByTestId('zoom-out').click();
+  await page.keyboard.press('-');
+  await page.keyboard.press('-');
   await frames(page);
   const c = await cam(page);
   expect(c.window).toBeCloseTo(a.window * 1.25, 3);
   expect(c.head).toBeCloseTo(a.head, 3);
 
-  await page.locator('body').click({ position: { x: 3, y: 3 } });
   await page.keyboard.press('=');
   await frames(page);
   const d = await cam(page);
@@ -174,7 +172,12 @@ test('zoom: −/+, Fit and keys; the playhead keeps its x; the future is dimmed'
   expect(fit.start).toBe(0);
   await expect(page.getByTestId('zoom-fit')).toHaveAttribute('aria-pressed', 'true');
   // The canvas is open-ended: zooming out past Fit is allowed.
-  await expect(page.getByTestId('zoom-out')).toBeEnabled();
+  await page.locator('body').click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press('-');
+  await frames(page);
+  expect((await cam(page)).window).toBeGreaterThan(fit.duration);
+  await page.getByTestId('zoom-fit').click();
+  await frames(page);
 
   // At Fit nothing scrolls during playback; the future is dimmed to 0.35.
   await page.getByRole('button', { name: 'Play', exact: true }).click();

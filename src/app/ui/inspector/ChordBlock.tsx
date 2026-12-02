@@ -520,7 +520,7 @@ function FoldFields({ m, piece }: { m: SpreadMoment; piece: Piece }) {
       />
       {view && (
         <fieldset className="chips insp-fold-axes" data-testid="insp-fold-axis">
-          <legend data-search-label>Axis</legend>
+          <legend>Axis</legend>
           {view.options.map((o) => (
             <button
               key={o.id}
@@ -528,7 +528,6 @@ function FoldFields({ m, piece }: { m: SpreadMoment; piece: Piece }) {
               data-axis={o.id}
               aria-pressed={view.current === o.id}
               title={AXIS_HINTS[o.id]}
-              data-search-label
               onClick={() => {
                 if (view.current !== o.id) updateMoment(m.id, o.patch, `Axis: ${AXIS_NAMES[o.id]}`);
               }}

@@ -1,15 +1,23 @@
 /**
- * The Voices drawer (PLAN.md §11.3): pool size, and per voice colour, timbre, pan, gain, FX
- * sends (over the master's), range, mute and solo. With parts (revision 9) notes are grouped under part headers that rename the
- * part and set timbre, pan, gain and range for all its notes; each row has a Part select. What sounds at the start is the moment at t = 0 (M4.5-27), not a drawer setting. Wide layout only. Every change is one undo entry
- * (`edit`), and a slider or colour drag is one gesture. Edits reach the engine through the store's
- * recompile and hot-swap, so playback keeps going.
+ * The Lines drawer (PLAN.md §11.3; was "Notes", phase 1 2026-12-01). Each line keeps its colour,
+ * gain, mute, solo and part; each part (and the unassigned lines, or all lines in a piece without
+ * parts) has a header with its name, line count, sound, pan, gain, sends, louder line and range.
+ * What sounds at the start is the moment at t = 0 (M4.5-27), not a drawer setting. Wide layout only. Every
+ * change is one undo entry (`edit`), and a slider or colour drag is one gesture. Edits reach the
+ * engine through the store's recompile and hot-swap, so playback keeps going.
  */
 
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { create } from 'zustand';
 import { noteName } from '../../core/scales';
-import { MAX_VOICES, type VoiceDef } from '../../core/types';
+import type { VoiceDef } from '../../core/types';
 import {
   beginGesture,
   edit,
@@ -32,21 +40,19 @@ import {
   renamePart,
   setLineGain,
   setPartRangeBound,
+  setPartSend,
 } from '../editor/parts';
 import {
   anySolo,
   clearSolo,
-  commonTimbre,
   heardVoices,
-  normalizeRange,
+  lineCountEffects,
+  maxLines,
   patchVoice,
   PITCH_MAX,
   PITCH_MIN,
-  poolShrinkEffects,
-  resizePool,
   sendOf,
-  setAllTimbres,
-  setVoiceSend,
+  setLineCount,
   timbreOptions,
   toggleMute,
   toggleSolo,
@@ -74,7 +80,7 @@ export function VoicesToggle() {
       data-testid="voices-toggle"
       onClick={() => toggleVoicesDrawer()}
     >
-      Notes
+      Lines
     </button>
   );
 }
@@ -85,7 +91,7 @@ export function VoicesToggle() {
 
 /**
  * A number field that commits on Enter, blur, or a stepper/arrow step, not on every keystroke
- * (typing "12" must not shrink the pool to 1 on the way). Escape reverts.
+ * (typing "12" must not shrink a part to 1 line on the way). Escape reverts.
  */
 function NumberField(props: {
   /** null shows `placeholder` (a part's mixed values). */
@@ -214,7 +220,7 @@ function ColorField({ voice }: { voice: VoiceDef }) {
         aria-label={`Colour of ${voice.id}`}
         value={hexOf(voice.color)}
         onChange={(e) => {
-          if (!inGesture()) beginGesture('Note colour');
+          if (!inGesture()) beginGesture('Line colour');
           const color = e.target.value;
           updateGesture((p) => patchVoice(p, voice.id, { color }));
         }}
@@ -241,65 +247,9 @@ const fmtGain = (g: number): string => (g <= 0 ? '−∞ dB' : `${(20 * Math.log
 
 const fmtSend = (x: number): string => String(Number(x.toFixed(2)));
 
-/**
- * A note's reverb (R) and delay (D) sends. Without its own value a slider shows the master
- * default, dimmed; moving it gives the note its own. ↺ goes back to the master default.
- */
-function Sends({ voice }: { voice: VoiceDef }) {
-  const id = voice.id;
-  const piece = usePlayer((s) => s.piece);
-  const own = voice.sends !== undefined && Object.keys(voice.sends).length > 0;
-  return (
-    <span className="vd-sends">
-      {(['reverb', 'delay'] as const).map((key) => {
-        const value = sendOf(piece, voice, key);
-        const inherited = voice.sends?.[key] === undefined;
-        const text = `${fmtSend(value)}${inherited ? ' (master)' : ''}`;
-        return (
-          <span key={key} className={inherited ? 'vd-send vd-inherited' : 'vd-send'}>
-            <span className="vd-send-k" aria-hidden="true">
-              {key === 'reverb' ? 'R' : 'D'}
-            </span>
-            <GestureSlider
-              value={value}
-              min={0}
-              max={1}
-              step={0.01}
-              label={`${key === 'reverb' ? 'Reverb' : 'Delay'} send of ${id}`}
-              gestureLabel="Note send"
-              valueText={text}
-              testId={`send-${key}-${id}`}
-              recipe={(x) => (p) => setVoiceSend(p, id, key, x)}
-            />
-            <output className="vd-out" data-testid={`send-${key}-${id}-out`}>
-              {fmtSend(value)}
-            </output>
-          </span>
-        );
-      })}
-      <button
-        type="button"
-        className="vd-mini"
-        aria-label={`Master sends for ${id}`}
-        title="Use the master sends (Sound drawer)"
-        data-testid={`send-reset-${id}`}
-        disabled={!own}
-        onClick={() =>
-          edit(
-            (p) => setVoiceSend(setVoiceSend(p, id, 'reverb', undefined), id, 'delay', undefined),
-            'Note sends',
-          )
-        }
-      >
-        ↺
-      </button>
-    </span>
-  );
-}
-
 const NEW_PART = '\u0000new';
 
-/** A note's Part select: Unassigned, the parts, or "New part…" (a fresh part holding it). */
+/** A line's Part select: Unassigned, the parts, or "New part…" (a fresh part holding it). */
 function PartSelect({ voice, parts }: { voice: VoiceDef; parts: readonly string[] }) {
   const id = voice.id;
   return (
@@ -310,7 +260,7 @@ function PartSelect({ voice, parts }: { voice: VoiceDef; parts: readonly string[
       onChange={(e) => {
         const v = e.target.value;
         if (v === NEW_PART) edit((p) => assignPart(p, id, freePartName(p)), 'New part');
-        else edit((p) => assignPart(p, id, v), 'Move note to part');
+        else edit((p) => assignPart(p, id, v), 'Move line to part');
       }}
     >
       <option value="">Unassigned</option>
@@ -337,61 +287,14 @@ function VoiceRow({
   parts: readonly string[] | null;
 }) {
   const id = voice.id;
-  const piece = usePlayer((s) => s.piece);
-  const pan = voice.pan;
   const name = voice.name ? `${voice.name} (${id})` : id;
   return (
     <tr data-voice={id} className={heard ? undefined : 'vd-silent'}>
-      <th scope="row" title={`Pool index ${index}`}>
+      <th scope="row" title={`Line ${index + 1}`}>
         {name}
       </th>
       <td>
         <ColorField voice={voice} />
-      </td>
-      <td>
-        <select
-          aria-label={`Timbre of ${id}`}
-          data-testid={`timbre-${id}`}
-          value={voice.timbre}
-          onChange={(e) => {
-            const timbre = e.target.value;
-            edit((p) => patchVoice(p, id, { timbre }), 'Note timbre');
-          }}
-        >
-          {timbreOptions(piece, voice.timbre).map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
-        <span className="vd-pan">
-          <button
-            type="button"
-            className="vd-mini"
-            aria-pressed={pan === 'auto'}
-            aria-label={`Automatic pan for ${id}`}
-            title="Auto pan"
-            onClick={() =>
-              edit((p) => patchVoice(p, id, { pan: pan === 'auto' ? 0 : 'auto' }), 'Note pan')
-            }
-          >
-            A
-          </button>
-          <GestureSlider
-            value={pan === 'auto' ? 0 : pan}
-            min={-1}
-            max={1}
-            step={0.01}
-            disabled={pan === 'auto'}
-            label={`Pan of ${id}`}
-            gestureLabel="Note pan"
-            valueText={pan === 'auto' ? 'auto' : fmtPan(pan)}
-            recipe={(x) => (p) => patchVoice(p, id, { pan: x })}
-          />
-          <output className="vd-out">{pan === 'auto' ? 'auto' : fmtPan(pan)}</output>
-        </span>
       </td>
       <td>
         <span className="vd-gain">
@@ -401,47 +304,11 @@ function VoiceRow({
             max={2}
             step={0.01}
             label={`Gain of ${id}`}
-            gestureLabel="Note gain"
+            gestureLabel="Line gain"
             valueText={fmtGain(voice.gain)}
             recipe={(x) => (p) => patchVoice(p, id, { gain: x })}
           />
           <output className="vd-out">{fmtGain(voice.gain)}</output>
-        </span>
-      </td>
-      <td>
-        <Sends voice={voice} />
-      </td>
-      <td>
-        <span className="vd-range">
-          <NumberField
-            className="vd-num"
-            value={voice.range[0]}
-            min={PITCH_MIN}
-            max={PITCH_MAX}
-            label={`Lowest pitch of ${id}`}
-            onCommit={(n) =>
-              edit(
-                (p) => patchVoice(p, id, { range: normalizeRange(n, voice.range[1]) }),
-                'Note range',
-              )
-            }
-          />
-          <span className="vd-note">{noteName(voice.range[0])}</span>
-          <span aria-hidden="true">–</span>
-          <NumberField
-            className="vd-num"
-            value={voice.range[1]}
-            min={PITCH_MIN}
-            max={PITCH_MAX}
-            label={`Highest pitch of ${id}`}
-            onCommit={(n) =>
-              edit(
-                (p) => patchVoice(p, id, { range: normalizeRange(voice.range[0], n) }),
-                'Note range',
-              )
-            }
-          />
-          <span className="vd-note">{noteName(voice.range[1])}</span>
         </span>
       </td>
       <td>
@@ -451,7 +318,7 @@ function VoiceRow({
           aria-pressed={voice.mute === true}
           aria-label={`Mute ${id}`}
           data-testid={`mute-${id}`}
-          onClick={() => edit((p) => toggleMute(p, id), voice.mute ? 'Unmute note' : 'Mute note')}
+          onClick={() => edit((p) => toggleMute(p, id), voice.mute ? 'Unmute line' : 'Mute line')}
         >
           M
         </button>
@@ -460,9 +327,9 @@ function VoiceRow({
           className="vd-mini"
           aria-pressed={voice.solo === true}
           aria-label={`Solo ${id}`}
-          title="Solo (Alt: solo only this note)"
+          title="Solo (Alt: solo only this line)"
           data-testid={`solo-${id}`}
-          onClick={(e) => edit((p) => toggleSolo(p, id, e.altKey), 'Solo note')}
+          onClick={(e) => edit((p) => toggleSolo(p, id, e.altKey), 'Solo line')}
         >
           S
         </button>
@@ -536,7 +403,7 @@ function LouderLine({ part, label }: { part: string; label: string }) {
   const rule = lineGainOf(piece, part);
   const voices = partVoices(piece, part);
   return (
-    <span className="vd-louder" data-search="louder line top bottom">
+    <span className="vd-louder">
       <select
         aria-label={`Louder line of ${label}`}
         title="One line louder or quieter; level moments keep it"
@@ -580,8 +447,36 @@ function LouderLine({ part, label }: { part: string; label: string }) {
   );
 }
 
-/** A part's header row: name, delete, and timbre, pan, gain and range for all its notes. */
-function PartHeader({ part, cols }: { part: string; cols: number }) {
+/** A labelled control in a group header. */
+function Field({ k, children }: { k: string; children: ReactNode }) {
+  return (
+    <span className="vd-field">
+      <span className="vd-k" aria-hidden="true">
+        {k}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** Changes a group's line count; a removal that deletes moments says so (Undo restores them). */
+function setCount(part: string, count: number): void {
+  const fx = lineCountEffects(usePlayer.getState().piece, part, count);
+  if (!edit((p) => setLineCount(p, part, count), 'Line count')) return;
+  if (fx.moments > 0) {
+    pushNotice(
+      'info',
+      `Removed ${fx.moments} ${fx.moments === 1 ? 'moment' : 'moments'} with the lines`,
+      [`They acted only on ${fx.voices.join(', ')}. Undo restores them.`],
+    );
+  }
+}
+
+/**
+ * A group's header row: a part (name, delete), the unassigned lines, or all lines in a piece
+ * without parts; then line count, sound, pan, gain, sends and range for all its lines.
+ */
+function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grouped: boolean }) {
   const piece = usePlayer((s) => s.piece);
   const [confirming, setConfirming] = useState(false);
   const voices = partVoices(piece, part);
@@ -592,136 +487,180 @@ function PartHeader({ part, cols }: { part: string; cols: number }) {
   const gain = common(voices, (v) => v.gain);
   const lo = common(voices, (v) => v.range[0]);
   const hi = common(voices, (v) => v.range[1]);
-  const targeting = momentsTargeting(piece, part).length;
+  const targeting = part === '' ? 0 : momentsTargeting(piece, part).length;
   const remove = (): void => {
     setConfirming(false);
     edit((p) => deletePart(p, part), 'Delete part');
   };
-  const label = `part ${part}`;
+  const label = part !== '' ? `part ${part}` : grouped ? 'unassigned lines' : 'all lines';
   return (
     <>
       <tr className="vd-part" data-part={part}>
-        <th scope="rowgroup">
-          <span className="vd-part-head">
-            <PartName part={part} />
-            <button
-              type="button"
-              className="vd-mini"
-              aria-label={`Delete part ${part}`}
-              title="Delete part (its notes become unassigned)"
-              data-testid="part-delete"
-              onClick={() => (targeting > 0 ? setConfirming(true) : remove())}
-            >
-              ×
-            </button>
+        <th scope="rowgroup" colSpan={cols}>
+          <span className="vd-group">
+            {part !== '' ? (
+              <span className="vd-part-head">
+                <PartName part={part} />
+                <button
+                  type="button"
+                  className="vd-mini"
+                  aria-label={`Delete part ${part}`}
+                  title="Delete part (its lines become unassigned)"
+                  data-testid="part-delete"
+                  onClick={() => (targeting > 0 ? setConfirming(true) : remove())}
+                >
+                  ×
+                </button>
+              </span>
+            ) : (
+              <span className="vd-group-name">{grouped ? 'Unassigned' : 'All lines'}</span>
+            )}
+            <Field k="Lines">
+              <NumberField
+                className="vd-num"
+                value={voices.length}
+                min={1}
+                max={maxLines(piece, part)}
+                label={`Lines in ${label}`}
+                testId="line-count"
+                onCommit={(n) => setCount(part, n)}
+              />
+            </Field>
+            <Field k="Sound">
+              <select
+                aria-label={`Sound of ${label}`}
+                data-testid="part-timbre"
+                value={timbre ?? MIXED}
+                onChange={(e) => {
+                  const t = e.target.value;
+                  if (t !== MIXED) edit((p) => patchPart(p, part, { timbre: t }), 'Part sound');
+                }}
+              >
+                {timbre === undefined && (
+                  <option value={MIXED} disabled>
+                    Mixed
+                  </option>
+                )}
+                {timbreOptions(piece, timbre).map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field k="Pan">
+              <span className="vd-pan">
+                <button
+                  type="button"
+                  className="vd-mini"
+                  aria-pressed={allAuto}
+                  aria-label={`Automatic pan for ${label}`}
+                  title="Auto pan"
+                  onClick={() =>
+                    edit((p) => patchPart(p, part, { pan: allAuto ? 0 : 'auto' }), 'Part pan')
+                  }
+                >
+                  A
+                </button>
+                <GestureSlider
+                  value={panValue ?? 0}
+                  min={-1}
+                  max={1}
+                  step={0.01}
+                  disabled={allAuto}
+                  label={`Pan of ${label}`}
+                  gestureLabel="Part pan"
+                  valueText={panText(pan)}
+                  recipe={(x) => (p) => patchPart(p, part, { pan: x })}
+                />
+                <output className="vd-out">{panText(pan)}</output>
+              </span>
+            </Field>
+            <Field k="Gain">
+              <span className="vd-gain">
+                <GestureSlider
+                  value={gain ?? voices[0]?.gain ?? 1}
+                  min={0}
+                  max={2}
+                  step={0.01}
+                  label={`Gain of ${label}`}
+                  gestureLabel="Part gain"
+                  valueText={gain === undefined ? 'Mixed' : fmtGain(gain)}
+                  recipe={(x) => (p) => patchPart(p, part, { gain: x })}
+                />
+                <output className="vd-out" data-testid="part-gain-out">
+                  {gain === undefined ? 'Mixed' : fmtGain(gain)}
+                </output>
+              </span>
+            </Field>
+            <Field k="Sends">
+              <span className="vd-sends">
+                {(['reverb', 'delay'] as const).map((key) => {
+                  const value = common(voices, (v) => sendOf(piece, v, key));
+                  const text = value === undefined ? 'Mixed' : fmtSend(value);
+                  const name = key === 'reverb' ? 'Reverb' : 'Delay';
+                  return (
+                    <span key={key} className="vd-send" title={`${name} send`}>
+                      <span className="vd-send-k" aria-hidden="true">
+                        {key === 'reverb' ? 'R' : 'D'}
+                      </span>
+                      <GestureSlider
+                        value={value ?? (voices[0] ? sendOf(piece, voices[0], key) : 0)}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        label={`${name} send of ${label}`}
+                        gestureLabel="Part send"
+                        valueText={text}
+                        testId={`part-send-${key}`}
+                        recipe={(x) => (p) => setPartSend(p, part, key, x)}
+                      />
+                      <output className="vd-out" data-testid={`part-send-${key}-out`}>
+                        {text}
+                      </output>
+                    </span>
+                  );
+                })}
+              </span>
+            </Field>
+            {(part !== '' || !grouped) && (
+              <Field k="Louder">
+                <LouderLine part={part} label={label} />
+              </Field>
+            )}
+            <Field k="Range">
+              <span className="vd-range">
+                <NumberField
+                  className="vd-num"
+                  value={lo ?? null}
+                  placeholder="Mixed"
+                  min={PITCH_MIN}
+                  max={PITCH_MAX}
+                  label={`Lowest pitch of ${label}`}
+                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 0, n), 'Part range')}
+                />
+                <span className="vd-note">{lo !== undefined ? noteName(lo) : ''}</span>
+                <span aria-hidden="true">–</span>
+                <NumberField
+                  className="vd-num"
+                  value={hi ?? null}
+                  placeholder="Mixed"
+                  min={PITCH_MIN}
+                  max={PITCH_MAX}
+                  label={`Highest pitch of ${label}`}
+                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 1, n), 'Part range')}
+                />
+                <span className="vd-note">{hi !== undefined ? noteName(hi) : ''}</span>
+              </span>
+            </Field>
           </span>
         </th>
-        <td />
-        <td>
-          <select
-            aria-label={`Timbre of ${label}`}
-            data-testid="part-timbre"
-            value={timbre ?? MIXED}
-            onChange={(e) => {
-              const t = e.target.value;
-              if (t !== MIXED) edit((p) => patchPart(p, part, { timbre: t }), 'Part timbre');
-            }}
-          >
-            {timbre === undefined && (
-              <option value={MIXED} disabled>
-                Mixed
-              </option>
-            )}
-            {timbreOptions(piece, timbre).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </td>
-        <td>
-          <span className="vd-pan">
-            <button
-              type="button"
-              className="vd-mini"
-              aria-pressed={allAuto}
-              aria-label={`Automatic pan for ${label}`}
-              title="Auto pan"
-              onClick={() =>
-                edit((p) => patchPart(p, part, { pan: allAuto ? 0 : 'auto' }), 'Part pan')
-              }
-            >
-              A
-            </button>
-            <GestureSlider
-              value={panValue ?? 0}
-              min={-1}
-              max={1}
-              step={0.01}
-              disabled={allAuto}
-              label={`Pan of ${label}`}
-              gestureLabel="Part pan"
-              valueText={panText(pan)}
-              recipe={(x) => (p) => patchPart(p, part, { pan: x })}
-            />
-            <output className="vd-out">{panText(pan)}</output>
-          </span>
-        </td>
-        <td>
-          <span className="vd-gain">
-            <GestureSlider
-              value={gain ?? voices[0]?.gain ?? 1}
-              min={0}
-              max={2}
-              step={0.01}
-              label={`Gain of ${label}`}
-              gestureLabel="Part gain"
-              valueText={gain === undefined ? 'Mixed' : fmtGain(gain)}
-              recipe={(x) => (p) => patchPart(p, part, { gain: x })}
-            />
-            <output className="vd-out" data-testid="part-gain-out">
-              {gain === undefined ? 'Mixed' : fmtGain(gain)}
-            </output>
-          </span>
-        </td>
-        <td>
-          <LouderLine part={part} label={label} />
-        </td>
-        <td>
-          <span className="vd-range">
-            <NumberField
-              className="vd-num"
-              value={lo ?? null}
-              placeholder="Mixed"
-              min={PITCH_MIN}
-              max={PITCH_MAX}
-              label={`Lowest pitch of ${label}`}
-              onCommit={(n) => edit((p) => setPartRangeBound(p, part, 0, n), 'Part range')}
-            />
-            <span className="vd-note">{lo !== undefined ? noteName(lo) : ''}</span>
-            <span aria-hidden="true">–</span>
-            <NumberField
-              className="vd-num"
-              value={hi ?? null}
-              placeholder="Mixed"
-              min={PITCH_MIN}
-              max={PITCH_MAX}
-              label={`Highest pitch of ${label}`}
-              onCommit={(n) => edit((p) => setPartRangeBound(p, part, 1, n), 'Part range')}
-            />
-            <span className="vd-note">{hi !== undefined ? noteName(hi) : ''}</span>
-          </span>
-        </td>
-        <td />
-        <td className="vd-count">
-          {voices.length} {voices.length === 1 ? 'note' : 'notes'}
-        </td>
       </tr>
       {confirming && (
         <tr className="vd-confirm">
           <td colSpan={cols} role="alert">
             {targeting} {targeting === 1 ? 'moment targets' : 'moments target'} {part}. Deleting the
-            part makes {targeting === 1 ? 'it' : 'them'} target its notes by pick.{' '}
+            part makes {targeting === 1 ? 'it' : 'them'} target its lines by pick.{' '}
             <button
               type="button"
               className="danger"
@@ -744,19 +683,6 @@ function PartHeader({ part, cols }: { part: string; cols: number }) {
 // Drawer
 // ---------------------------------------------------------------------------------------------
 
-function resize(size: number): void {
-  const piece = usePlayer.getState().piece;
-  const fx = poolShrinkEffects(piece, size);
-  if (!edit((p) => resizePool(p, size), 'Pool size')) return;
-  if (fx.moments > 0) {
-    pushNotice(
-      'info',
-      `Removed ${fx.moments} ${fx.moments === 1 ? 'moment' : 'moments'} with the notes`,
-      [`They acted only on ${fx.voices.join(', ')}. Undo restores them.`],
-    );
-  }
-}
-
 const MIXED = '\u0000mixed';
 
 /** The drawer itself; renders nothing while closed. Mount it in the wide layout only. */
@@ -767,22 +693,27 @@ export function VoicesDrawer() {
   const voices = piece.voices;
   const heard = heardVoices(voices);
   const soloed = anySolo(voices);
-  const allTimbre = commonTimbre(voices);
   const parts = partNames(piece);
   const grouped = parts.length > 0;
   const unassigned = voices.filter((v) => !v.part);
-  const cols = grouped ? 9 : 8;
+  const cols = grouped ? 5 : 4;
   const row = (v: VoiceDef) => {
     const i = voices.indexOf(v);
     return (
       <VoiceRow key={v.id} voice={v} index={i} heard={heard[i]} parts={grouped ? parts : null} />
     );
   };
+  const group = (part: string, lines: readonly VoiceDef[]) => (
+    <tbody key={part} data-testid="part-group" data-part={part}>
+      <GroupHeader part={part} cols={cols} grouped={grouped} />
+      {lines.map(row)}
+    </tbody>
+  );
   return (
     <section
       id="voices-drawer"
       className="voices-drawer"
-      aria-label="Notes"
+      aria-label="Lines"
       data-testid="voices-drawer"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) {
@@ -792,43 +723,7 @@ export function VoicesDrawer() {
       }}
     >
       <header className="vd-head">
-        <h2>Notes</h2>
-        <label className="ctl">
-          <span>Pool</span>
-          <NumberField
-            className="vd-num"
-            value={voices.length}
-            min={1}
-            max={MAX_VOICES}
-            label="Pool size"
-            testId="pool-size"
-            onCommit={resize}
-          />
-        </label>
-        <label className="ctl">
-          <span>All notes</span>
-          <select
-            aria-label="Timbre of all notes"
-            data-testid="timbre-all"
-            value={allTimbre ?? MIXED}
-            onChange={(e) => {
-              const timbre = e.target.value;
-              if (timbre !== MIXED) edit((p) => setAllTimbres(p, timbre), 'All notes timbre');
-            }}
-          >
-            {allTimbre === undefined && (
-              <option value={MIXED} disabled>
-                Mixed
-              </option>
-            )}
-            {timbreOptions(piece, allTimbre).map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!grouped && <LouderLine part="" label="the notes" />}
+        <h2>Lines</h2>
         <button type="button" disabled={!soloed} onClick={() => edit(clearSolo, 'Clear solo')}>
           Clear solo
         </button>
@@ -838,8 +733,8 @@ export function VoicesDrawer() {
           disabled={grouped && unassigned.length === 0}
           title={
             grouped
-              ? 'Puts the unassigned notes in a new part'
-              : 'Puts every note in a part; move notes to other parts on their rows'
+              ? 'Puts the unassigned lines in a new part'
+              : 'Puts every line in a part; move lines to other parts on their rows'
           }
           onClick={() =>
             edit((p) => {
@@ -850,11 +745,11 @@ export function VoicesDrawer() {
         >
           New part
         </button>
-        <p className="vd-hint">Colours show when Lines is Custom.</p>
+        <p className="vd-hint">Colours show when View › Lines is Custom.</p>
         <button
           type="button"
           className="vd-close"
-          aria-label="Close notes drawer"
+          aria-label="Close lines drawer"
           onClick={() => toggleVoicesDrawer(false)}
         >
           ×
@@ -864,37 +759,16 @@ export function VoicesDrawer() {
         <table className="vd-table">
           <thead>
             <tr>
-              <th scope="col">Note</th>
+              <th scope="col">Line</th>
               <th scope="col">Colour</th>
-              <th scope="col">Timbre</th>
-              <th scope="col">Pan</th>
               <th scope="col">Gain</th>
-              <th scope="col" title="Reverb and delay sends (dim: the master default)">
-                Sends
-              </th>
-              <th scope="col">Range</th>
               <th scope="col">Mute · Solo</th>
               {grouped && <th scope="col">Part</th>}
             </tr>
           </thead>
-          {!grouped && <tbody>{voices.map(row)}</tbody>}
-          {grouped &&
-            parts.map((part) => (
-              <tbody key={part} data-testid="part-group" data-part={part}>
-                <PartHeader part={part} cols={cols} />
-                {partVoices(piece, part).map(row)}
-              </tbody>
-            ))}
-          {grouped && unassigned.length > 0 && (
-            <tbody data-testid="part-group" data-part="">
-              <tr className="vd-part">
-                <th scope="rowgroup" colSpan={cols}>
-                  Unassigned
-                </th>
-              </tr>
-              {unassigned.map(row)}
-            </tbody>
-          )}
+          {!grouped && group('', voices)}
+          {grouped && parts.map((part) => group(part, partVoices(piece, part)))}
+          {grouped && unassigned.length > 0 && group('', unassigned)}
         </table>
       </div>
     </section>

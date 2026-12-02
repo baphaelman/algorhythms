@@ -417,7 +417,7 @@ export function ArrivalDots() {
             data-testid={ids[0]}
             aria-hidden={tune ? undefined : 'true'}
             role={tune ? 'group' : undefined}
-            aria-label={tune ? `Notes of ${m.label ?? 'the tune'}` : undefined}
+            aria-label={tune ? `Notes of ${m.label ?? 'the melody'}` : undefined}
           >
             {ds.map((d, j) => {
               const i = flat++;
@@ -428,7 +428,7 @@ export function ArrivalDots() {
               const label =
                 k === undefined
                   ? undefined
-                  : `Tune note ${k + 1}, ${noteLabel(d.pitch, keyAt(compiled, d.t))} at ${dotTime(d.t)}`;
+                  : `Melody note ${k + 1}, ${noteLabel(d.pitch, keyAt(compiled, d.t))} at ${dotTime(d.t)}`;
               return (
                 <button
                   key={d.step ? `${d.step.tick}:${d.step.voice}` : k !== undefined ? `n${k}` : j}

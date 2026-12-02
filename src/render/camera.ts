@@ -90,21 +90,6 @@ function clampTo(start: Seconds, window: Seconds, end: Seconds): Seconds {
   return Math.min(hi, Math.max(0, Number.isFinite(start) ? start : 0));
 }
 
-/** Slider position 0..1 (log scale) for a window. 0 = 2 s, 1 = the whole open canvas. */
-export function windowToSlider(window: Seconds, duration: Seconds): number {
-  const [lo, hi] = windowRange(duration);
-  if (hi <= lo) return 1;
-  const w = clampWindow(window, duration);
-  return (Math.log(w) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
-}
-
-/** Window for a slider position 0..1 (log scale); inverse of `windowToSlider`. */
-export function sliderToWindow(x: number, duration: Seconds): Seconds {
-  const [lo, hi] = windowRange(duration);
-  const k = Math.min(1, Math.max(0, x));
-  return Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * k);
-}
-
 /** Multiplies the window by `factor` (e.g. 1.25 for `−`, 0.8 for `=`), clamped. */
 export function zoomWindow(window: Seconds, factor: number, duration: Seconds): Seconds {
   return clampWindow(window * factor, duration);

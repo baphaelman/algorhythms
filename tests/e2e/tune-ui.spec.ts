@@ -187,7 +187,7 @@ test('lane: the region spans the notes; moving and the end (last note) snap to b
   page,
 }) => {
   await open(page, 60);
-  await expect(item(page)).toHaveAttribute('aria-label', /tune at 4 s, 4 s long, 3 notes/);
+  await expect(item(page)).toHaveAttribute('aria-label', /melody at 4 s, 4 s long, 3 notes/);
   const bar = item(page).locator('.lane-bar');
   await expect(bar.locator('.lane-art.lane-tune > span')).toHaveCount(3);
   const { pps } = await axis(page);
@@ -228,7 +228,7 @@ test('inspector: notes in beats with a tempo; ▲/▼, lengths, add, remove, gli
   // ▲ on the second note: D4 → E4 (one scale step); ▼ on the third: E4 → D4.
   await rows.nth(1).getByTestId('tune-note-up').click();
   expect(await pitches(page)).toEqual([60, 64, 64]);
-  expect(await hook(page).undoLabel()).toBe('Move tune note');
+  expect(await hook(page).undoLabel()).toBe('Move melody note');
   await rows.nth(2).getByTestId('tune-note-down').click();
   expect(await pitches(page)).toEqual([60, 64, 62]);
   await expect(rows.getByTestId('tune-note-name')).toHaveText(['C4', 'E4', 'D4']);
@@ -250,7 +250,7 @@ test('inspector: notes in beats with a tempo; ▲/▼, lengths, add, remove, gli
   expect((await lens(page))[3]).toBe(2);
   await rows.nth(0).getByTestId('tune-note-remove').click();
   expect(await pitches(page)).toEqual([64, 62, 64]);
-  expect(await hook(page).undoLabel()).toBe('Remove tune note');
+  expect(await hook(page).undoLabel()).toBe('Remove melody note');
   await hook(page).undo();
   expect(await pitches(page)).toEqual([60, 64, 62, 64]);
   await hook(page).redo();

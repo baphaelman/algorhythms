@@ -206,6 +206,10 @@ describe('loading presets', () => {
 });
 
 describe('sliders', () => {
+  it('brightness and FM index tracking sit under More', () => {
+    expect(TIMBRE_CONTROLS.filter((c) => c.more).map((c) => c.id)).toEqual(['track', 'fm-track']);
+  });
+
   it('every range lies inside the schema bounds, at both ends', () => {
     const on = setNoiseOn(true)(setFmOn(true)(BUILTIN_TIMBRES.reed));
     for (const ctl of [...TIMBRE_CONTROLS, PARTIAL_CONTROL]) {

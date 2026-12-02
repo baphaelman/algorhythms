@@ -59,7 +59,6 @@ import {
 } from './group-move';
 import { inRange } from './drag-edge';
 import { OCTAVE, octaveGuides, octaveSnap, octaveSpan } from './octave-drag';
-import { keepOrder, noteOrder } from './line-order';
 import { clipOf, pasteAnchor, pasteClip, type Clip } from './clipboard';
 import { freezeAll } from './freeze';
 import { toggledNotes, type ToggleRefusal } from './piano';
@@ -82,15 +81,15 @@ const LABELS: Record<MomentType, string> = {
   merge: 'merge',
   shift: 'shift',
   spread: 'spread',
-  walk: 'walk',
+  walk: 'wander',
   note: 'note',
   pin: 'pin',
   key: 'key change',
   level: 'level',
   pulse: 'pulse',
-  tune: 'tune',
+  tune: 'melody',
   progression: 'progression',
-  timbre: 'timbre change',
+  timbre: 'sound change',
 };
 
 let cached: { piece: Piece; score: CompiledScore } | null = null;
@@ -202,7 +201,7 @@ export function moveWalkStep(ref: StepRef, dir: 1 | -1): boolean {
   const moved = updateMoment(
     w.id,
     { fixed },
-    w.fixed ? 'Move walk step' : 'Freeze walk and move step',
+    w.fixed ? 'Move wander step' : 'Freeze wander and move step',
   );
   // Sounds the step's new note once the edit has compiled (§11.3 auditioning).
   if (moved) auditionStepAfterEdit(ref);
@@ -222,11 +221,11 @@ export function setChordNote(id: MomentId, index: number, pitch: number): boolea
   const piece = usePlayer.getState().piece;
   const m = chordOf(piece, id);
   const notes = m && chordNotes(piece, scoreOf(piece), m);
-  const keep = keepOrder();
-  const next = notes && withChordNote(notes, index, pitch, keep);
+  // Hand edits keep lines in order (always on since 2026-12-01; the inspector can let them cross).
+  const next = notes && withChordNote(notes, index, pitch, true);
   if (!m || !next) return false;
   const label = m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note';
-  return updateMoment(id, frozenPatch(m, next, keep), label);
+  return updateMoment(id, frozenPatch(m, next, true), label);
 }
 
 /** Moves note `index` of chord `id` one scale step (in the key at the chord's time). */
@@ -263,12 +262,11 @@ export function dragChordNote(
   const m = chordOf(piece, id);
   const notes = m && chordNotes(piece, scoreOf(piece), m);
   if (!m || !notes || index < 0 || index >= notes.length) return null;
-  const keep = keepOrder();
   beginGesture(m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note');
   return {
     to(pitch) {
-      const next = withChordNote(notes, index, pitch, keep);
-      updateGesture((p) => (next ? patchMoment(p, id, frozenPatch(m, next, keep)) : p));
+      const next = withChordNote(notes, index, pitch, true);
+      updateGesture((p) => (next ? patchMoment(p, id, frozenPatch(m, next, true)) : p));
     },
     end(cancel = false) {
       if (cancel) cancelGesture();
@@ -292,7 +290,6 @@ export interface PitchDrag {
 export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentId } {
   const t = Math.max(0, at);
   const piece = usePlayer.getState().piece;
-  const order = noteOrder();
   const host = noteHostAt(piece, t);
   beginGesture(`Add ${LABELS.note}`);
   if (host) {
@@ -310,7 +307,7 @@ export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentI
           from: next.from,
           to: next.to,
           changes: next.changes,
-          order: order ?? host.order,
+          order: true,
         });
       });
     set(base[k].to);
@@ -320,7 +317,7 @@ export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentI
   const [id] = newMomentIds(piece, 1);
   const base = defaultMoment('note', t, id, piece, scoreOf(piece));
   const m: NoteMoment = { ...(base as NoteMoment), from, to: from };
-  if (order) m.order = order;
+  m.order = true;
   updateGesture((p) => insertMoments(p, [m]));
   select([id]);
   return {
@@ -359,7 +356,7 @@ export function stepNote(id: MomentId, dir: 1 | -1, change?: number, octave = fa
   const next = withNoteChanges(m, list);
   const moved = updateMoment(
     id,
-    { from: next.from, to: next.to, changes: next.changes, order: noteOrder() },
+    { from: next.from, to: next.to, changes: next.changes, order: true },
     'Move note',
   );
   // Sounds the stepped note(s) once the edit has compiled (§11.3 auditioning).
@@ -425,7 +422,7 @@ function dotLabel(piece: Piece, score: CompiledScore, dot: ArrivalDot): string |
   const m = piece.moments.find((x) => x.id === dot.momentId);
   if (a.kind === 'none' || !m) return null;
   if (m.type === 'chord') return m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note';
-  if (m.type === 'walk') return m.fixed ? 'Move walk step' : 'Freeze walk and move step';
+  if (m.type === 'walk') return m.fixed ? 'Move wander step' : 'Freeze wander and move step';
   if (m.type === 'note') return 'Move note';
   return `Move ${LABELS[m.type]} note`;
 }
@@ -450,8 +447,8 @@ export function dragDots(dots: readonly ArrivalDot[], grabbed: ArrivalDot): Dots
   const env: MoveEnv = {
     score,
     chordNotes: (m) => chordNotes(piece, score, m),
-    keep: keepOrder(),
-    order: noteOrder(),
+    keep: true,
+    order: true,
     ids: newMomentIds(piece, live.length),
   };
   const span = octaveSpan(live.map((d) => ({ pitch: d.pitch, range: range(d) })));
@@ -538,7 +535,7 @@ export function stepTuneDot(id: MomentId, k: number, dir: 1 | -1, chromatic = fa
     : stepTuneNote(sounding, k, dir, keyAt(score, start));
   if (!stepped) return false;
   const notes = shiftTuneNotes(stepped, -shift);
-  if (!updateMoment(id, { notes }, 'Move tune note')) return false;
+  if (!updateMoment(id, { notes }, 'Move melody note')) return false;
   const pitch = stepped[k].pitch ?? note.pitch + shift;
   auditionPointsAfterEdit([{ pitch, t: start + note.len / 2 }]);
   return true;
@@ -555,7 +552,7 @@ export function nudgeTuneDot(id: MomentId, k: number, dir: 1 | -1): boolean {
   const step = tuneBeat(piece.view) ?? 0.1;
   const r = moveTuneStarts(m, new Map([[k, tuneNoteStarts(m)[k] + dir * step]]));
   if (!r) return false;
-  return updateMoment(id, r.at === m.at ? { notes: r.notes } : r, 'Move tune note');
+  return updateMoment(id, r.at === m.at ? { notes: r.notes } : r, 'Move melody note');
 }
 
 /** Removes voice `voice`'s override from moment `id` ("Clear override"). False if none. */
@@ -589,7 +586,7 @@ export function addPointDrag(at: Seconds, voice: number, from: Pitch): PitchDrag
   const w = ins.walk;
   const ref: StepRef = { momentId: w.id, tick: ins.tick, voice: id };
   const base = w.fixed ?? freezeWalk(score, w.id);
-  beginGesture(w.fixed ? 'Add walk step' : 'Freeze walk and add step');
+  beginGesture(w.fixed ? 'Add wander step' : 'Freeze wander and add step');
   const set = (pitch: Pitch): void =>
     updateGesture((p) =>
       patchMoment(p, w.id, { fixed: withNote(base, { tick: ins.tick, voice: id, pitch }) }),

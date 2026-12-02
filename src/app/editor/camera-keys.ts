@@ -34,17 +34,6 @@ export const autoKeysOf = (
 export const cameraModeOf = (piece: Pick<Piece, 'camera'>): CameraMode =>
   piece.camera?.mode ?? 'auto';
 
-/** The keys the piece's camera follows (Keys: its own; Auto: the auto keys); null = Follow. */
-export function viewKeysOf(
-  piece: Pick<Piece, 'camera'>,
-  compiled: CompiledScore,
-): readonly CameraKey[] | null {
-  const mode = cameraModeOf(piece);
-  if (mode === 'follow') return null;
-  const keys = mode === 'keys' ? piece.camera?.keys : autoKeysOf(compiled);
-  return keys && keys.length > 0 ? keys : null;
-}
-
 /** The piece's camera with `p` over it (mode Auto when it had none). */
 function cameraWith(piece: Piece, p: Partial<PieceCamera>): Piece {
   return { ...piece, camera: { mode: 'auto', ...piece.camera, ...p } };

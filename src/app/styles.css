@@ -659,11 +659,6 @@ input[type='range'] {
   background: var(--panel);
 }
 
-.vb-help .vb-pop-button {
-  min-width: 30px;
-  padding: 6px 0;
-}
-
 /* Opens upward: the bar sits at the bottom of the workspace. */
 .vb-pop-panel {
   position: absolute;
@@ -710,20 +705,9 @@ input[type='range'] {
   width: clamp(120px, 24vw, 240px);
 }
 
-/* Zoom (§10 revision 5): a log slider between − and +. */
+/* Zoom: the visible window and Fit (pinch, scroll and keys zoom). */
 .ctl.zoom {
   gap: 6px;
-}
-
-.ctl.zoom input[type='range'] {
-  width: clamp(110px, 14vw, 220px);
-}
-
-.vb-row .ctl .zoom-step {
-  min-width: 30px;
-  padding: 6px 0;
-  font-size: 15px;
-  line-height: 1;
 }
 
 .ctl output {
@@ -1644,17 +1628,6 @@ dialog.dialog.export.has-preview {
 
   .stage {
     min-height: 200px;
-  }
-
-  .ctl.zoom {
-    width: 100%;
-    gap: 8px;
-  }
-
-  .ctl.zoom input[type='range'] {
-    flex: 1;
-    min-width: 0;
-    width: auto;
   }
 }
 

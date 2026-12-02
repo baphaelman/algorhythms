@@ -3,8 +3,8 @@
  * and turns musical typing on, closing it leaves (../live-ui.ts). The panel's settings: single key
  * (unison or octaves), chord voicing (exact notes or across the range), release (hold, fade out,
  * return to the tonic), glide length (the mod wheel's scale), stagger and order; the MIDI input
- * and its status; short help. Wide layout only. It can be open with the Notes or Sound drawer
- * (mix edits while live are heard).
+ * and its status; musical typing on and off; short help. Wide layout only. It can be open with the
+ * Lines or Sound drawer (mix edits while live are heard).
  */
 
 import { useEffect, useRef } from 'react';
@@ -37,7 +37,7 @@ export function LiveToggle() {
       aria-pressed={open}
       aria-controls="live-drawer"
       data-testid="live-toggle"
-      title="Play the notes live: keyboard, MIDI or the piano ruler"
+      title="Play the lines live: keyboard, MIDI or the piano ruler"
       onClick={() => toggleLive()}
     >
       Live
@@ -45,8 +45,8 @@ export function LiveToggle() {
   );
 }
 
-/** The transport's musical typing button and indicator (`). */
-export function TypingToggle() {
+/** The Live drawer's musical typing button and indicator (`). */
+function TypingToggle() {
   const typing = useLive((s) => s.typing);
   const octave = useLive((s) => s.octave);
   return (
@@ -272,6 +272,7 @@ export function LiveDrawer() {
           {running ? 'Playing live' : 'Starting…'}
         </span>
         <RecordToggle where="drawer" />
+        <TypingToggle />
         <Midi />
         <button
           type="button"

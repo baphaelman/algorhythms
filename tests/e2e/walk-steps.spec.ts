@@ -110,7 +110,7 @@ test('▲ on a generated walk freezes it and moves one note; one undo; save and 
   await row.scrollIntoViewIfNeeded();
   await row.getByTestId('walk-step-up').click();
   await expect(row).toHaveClass(/\bon\b/);
-  expect(await a.undoLabel()).toBe('Freeze walk and move step');
+  expect(await a.undoLabel()).toBe('Freeze wander and move step');
   await expect(insp.getByTestId('insp-walk-frozen')).toBeVisible();
 
   const fixed = (await a.fixed()) ?? [];
@@ -128,7 +128,7 @@ test('▲ on a generated walk freezes it and moves one note; one undo; save and 
 
   // A later ▲ moves the same note again, as its own entry.
   await row.getByTestId('walk-step-up').click();
-  expect(await a.undoLabel()).toBe('Move walk step');
+  expect(await a.undoLabel()).toBe('Move wander step');
   expect((await a.fixed())?.find(isTop)?.pitch).toBeGreaterThan(moved);
   await a.undo();
   expect((await a.fixed())?.find(isTop)?.pitch).toBe(moved);

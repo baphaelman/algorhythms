@@ -1,24 +1,20 @@
 import { useEffect, useRef } from 'react';
 import type { FollowMode } from '../../core/types';
-import { MIN_WINDOW, sliderToWindow, windowRange, windowToSlider } from '../../render';
+import { MIN_WINDOW } from '../../render';
 import { formatWindow } from '../platform';
 import { Palette } from './Palette';
 import { Suggestions } from './Suggestions';
 import { BarPopover } from './BarPopover';
 import {
   fitWindow,
-  setCameraPath,
   setColors,
   setFollow,
   setHud,
   setSnapBeats,
   setTheme,
-  setWindow,
   usePlayer,
-  zoomBy,
   type ThemePref,
 } from '../store';
-import { setKeepOrder, useLineOrder } from '../editor/line-order';
 import { setHoverSound, useHoverSound } from '../hover-sound';
 import { refreshSuggestions } from '../editor/suggestions';
 import { beatStep } from '../editor/snap';
@@ -46,8 +42,8 @@ const THEMES: readonly (readonly [ThemePref, string])[] = [
 
 /**
  * The bar under the lanes (PLAN.md §10, §11.2), compact (build-log "Compact view bar"): Add and
- * Next on one row when they fit; then Zoom, Follow, Camera, Snap, the drawer toggles, and the "View ▾"
- * (line colours, theme, HUD, line order, hover sound) and "?" (help) popovers.
+ * Next on one row when they fit; then the window and Fit (pinch, scroll and − = zoom), Follow,
+ * Snap, the drawer toggles, and the "View ▾" popover (line colours, theme, HUD, hover sound).
  */
 export function ViewBar() {
   const win = usePlayer((s) => s.view.window);
@@ -56,8 +52,6 @@ export function ViewBar() {
   const hud = usePlayer((s) => s.view.hud);
   const theme = usePlayer((s) => s.view.theme);
   const follow = usePlayer((s) => s.view.follow);
-  const cameraPath = usePlayer((s) => s.view.cameraPath);
-  const keepOrder = useLineOrder((s) => s.keep);
   const hoverSound = useHoverSound((s) => s.on);
   const view = usePlayer((s) => s.piece.view);
   // "Snap to beats" shows when the piece has a tempo, on unless the piece turned it off.
@@ -65,7 +59,6 @@ export function ViewBar() {
   const snapBeats = hasTempo && view.snapBeats !== false;
   // The window can open past the piece (open-ended canvas); Fit is the whole piece exactly.
   const fit = Math.abs(win - Math.max(MIN_WINDOW, duration)) < 1e-6;
-  const widest = win >= windowRange(duration)[1] - 1e-6;
 
   // Its height (it wraps) goes into the workspace's minimum (styles.css `--viewbar-h`).
   const bar = useRef<HTMLDivElement>(null);
@@ -91,41 +84,12 @@ export function ViewBar() {
       </div>
       <div className="vb-row">
         <div className="ctl zoom" role="group" aria-label="Zoom">
-          <button
-            type="button"
-            className="zoom-step"
-            aria-label="Zoom out"
-            title="Zoom out (−)"
-            data-testid="zoom-out"
-            disabled={widest}
-            onClick={() => zoomBy(1.25)}
+          <output
+            data-testid="window-out"
+            title="Visible window (pinch, Ctrl/⌘-scroll or − = zoom)"
           >
-            −
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={1000}
-            step={1}
-            value={Math.round(windowToSlider(win, duration) * 1000)}
-            data-testid="window-slider"
-            aria-label="Visible window"
-            aria-valuetext={formatWindow(win)}
-            title="Visible window"
-            onChange={(e) => setWindow(sliderToWindow(Number(e.target.value) / 1000, duration))}
-          />
-          <button
-            type="button"
-            className="zoom-step"
-            aria-label="Zoom in"
-            title="Zoom in (=)"
-            data-testid="zoom-in"
-            disabled={win <= MIN_WINDOW + 1e-6}
-            onClick={() => zoomBy(0.8)}
-          >
-            +
-          </button>
-          <output data-testid="window-out">{formatWindow(win)}</output>
+            {formatWindow(win)}
+          </output>
           <button
             type="button"
             aria-pressed={fit}
@@ -155,17 +119,6 @@ export function ViewBar() {
           </div>
         </div>
 
-        <button
-          type="button"
-          className="toggle camera-path-toggle"
-          aria-pressed={cameraPath}
-          data-testid="camera-path-toggle"
-          title="While playing, the view moves as the video's camera will (Export → Camera). Panning or zooming turns it off."
-          onClick={() => setCameraPath(!cameraPath)}
-        >
-          Camera
-        </button>
-
         {hasTempo && (
           <button
             type="button"
@@ -188,7 +141,7 @@ export function ViewBar() {
           <LiveToggle />
           <BarPopover
             label="View ▾"
-            title="Line colours, theme, HUD, line order, hover sound"
+            title="Line colours, theme, HUD, hover sound"
             panelLabel="View options"
             testId="view-options"
           >
@@ -240,17 +193,6 @@ export function ViewBar() {
 
               <button
                 type="button"
-                className="toggle keep-order-toggle"
-                aria-pressed={keepOrder}
-                data-testid="keep-order-toggle"
-                title="Hand edits (dragged dots, note points, chord notes) keep lines from crossing"
-                onClick={() => setKeepOrder(!keepOrder)}
-              >
-                Keep lines in order
-              </button>
-
-              <button
-                type="button"
                 className="toggle hover-sound-toggle"
                 aria-pressed={hoverSound}
                 data-testid="hover-sound-toggle"
@@ -260,21 +202,6 @@ export function ViewBar() {
                 Hover sound
               </button>
             </div>
-          </BarPopover>
-          <BarPopover
-            label="?"
-            ariaLabel="Help"
-            title="Playing, zooming and panning"
-            panelLabel="Help"
-            testId="view-help"
-            className="vb-help"
-          >
-            <p className="keys">
-              <kbd>Space</kbd> plays and pauses. Pinch, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>-scroll or{' '}
-              <kbd>−</kbd> <kbd>=</kbd> zooms. Scroll sideways or drag to pan (editor: middle-drag
-              or <kbd>Space</kbd>-drag; a plain drag selects dots); panning while playing turns
-              Follow off. More keys: Menu → Help.
-            </p>
           </BarPopover>
         </div>
       </div>

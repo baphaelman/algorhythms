@@ -91,7 +91,7 @@ export interface MoveEnv {
   chordNotes(m: ChordMoment): readonly Pitch[] | null;
   /** "Keep lines in order" for chord edits. */
   keep: boolean;
-  /** The `order` a pitch-edited note gets (./line-order `noteOrder`). */
+  /** The `order` a pitch-edited note gets (hand edits keep lines in order: true). */
   order: true | undefined;
   /** Fresh moment ids for split-off note changes (at least one per move). */
   ids: readonly MomentId[];
