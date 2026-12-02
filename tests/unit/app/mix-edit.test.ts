@@ -32,6 +32,7 @@ vi.mock('../../../src/app/audio', () => {
   };
 });
 
+import { FADE_DEFAULTS, FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { DEFAULT_MIX, newPiece } from '../../../src/core/defaults';
 import { MixSchema, parsePiece } from '../../../src/core/schema';
 import type { MixSettings, Piece } from '../../../src/core/types';
@@ -40,6 +41,7 @@ import {
   DELAY_BEATS,
   DELAY_TIME,
   delayTimeAt,
+  fadesOn,
   formatDelay,
   formatMix,
   isSectionDefault,
@@ -48,6 +50,7 @@ import {
   normaliseOf,
   resetSection,
   setMixAt,
+  setFades,
   setNormalise,
   setPanAuto,
   type MixSection,
@@ -256,6 +259,41 @@ describe('level normalisation (§8.4 revision 10)', () => {
     expect(usePlayer.getState().piece.mix).toEqual(start.mix);
     expect((audio.mixes.at(-1) as MixSettings).normalise).toBe('part');
     expect(useEditor.getState().canUndo).toBe(false);
+  });
+});
+
+describe('Fades switch (M13 K4)', () => {
+  beforeEach(() => {
+    loadPiece(base());
+    frames();
+  });
+
+  it('on by default; off writes the classic fades, on removes them; one undo entry', () => {
+    const start = usePlayer.getState().piece;
+    expect(start.defaults.fades).toBeUndefined();
+    expect(fadesOn(start)).toBe(true);
+    expect(setFades(true)(start)).toBe(start);
+    expect(edit(setFades(false), 'Fades')).toBe(true);
+    const off = usePlayer.getState().piece;
+    expect(off.defaults.fades).toEqual(FADES_CLASSIC);
+    expect(fadesOn(off)).toBe(false);
+    expect(setFades(false)(off)).toBe(off);
+    valid(off);
+    expect(useEditor.getState().undoLabel).toBe('Fades');
+    expect(edit(setFades(true), 'Fades')).toBe(true);
+    expect(usePlayer.getState().piece.defaults).toEqual(start.defaults);
+    expect(undo()).toBe(true);
+    expect(usePlayer.getState().piece.defaults.fades).toEqual(FADES_CLASSIC);
+  });
+
+  it('custom lengths count as on; the switch turns them into the defaults', () => {
+    const p = base();
+    p.defaults.fades = { ...FADES_CLASSIC, restOut: 0.1 };
+    expect(fadesOn(p)).toBe(true);
+    p.defaults.fades = { establish: 0, restIn: FADES_CLASSIC.restIn };
+    expect(fadesOn(p)).toBe(true); // restOut and levelMin fall back to FADE_DEFAULTS
+    expect(FADE_DEFAULTS.restOut).not.toBe(FADES_CLASSIC.restOut);
+    expect(setFades(true)(p).defaults.fades).toBeUndefined();
   });
 });
 

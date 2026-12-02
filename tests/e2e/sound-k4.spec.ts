@@ -201,3 +201,36 @@ test('One line louder: no parts and per part, dB, kept on rename, undo', async (
   await name.press('Enter');
   expect(await lineGains()).toEqual([{ part: 'Bass', line: 'bottom', db: 3 }]);
 });
+
+test('Fades: one piece-wide switch in Sound → Master, on by default, off = classic, undo', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?example=tidewater-hymn');
+  await expect(page.getByTestId('play')).toBeVisible();
+  const fades = () =>
+    page.evaluate(
+      () => (window.__algorhythms as unknown as Hook).store.getState().piece.defaults.fades ?? null,
+    );
+  await page.getByTestId('sound-toggle').click();
+  await page.getByTestId('sound-tab-master').click();
+  const sw = page.getByTestId('mx-fades');
+  await expect(sw).toBeChecked();
+  expect(await fades()).toBeNull();
+  await sw.uncheck();
+  await expect(sw).not.toBeChecked();
+  expect(await fades()).toEqual({ establish: 0, restOut: 0.02, restIn: 0.01, levelMin: 0 });
+  await sw.check();
+  expect(await fades()).toBeNull();
+  expect(await undo(page)).toBe(true);
+  await expect(sw).not.toBeChecked();
+  expect(await undo(page)).toBe(true);
+  await expect(sw).toBeChecked();
+  // No per-moment fade fields in the inspector (integrator, 2026-12-01).
+  const first = await page.evaluate(
+    () => (window.__algorhythms as unknown as Hook).store.getState().piece.moments[0]!.id,
+  );
+  await select(page, [first]);
+  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByLabel(/fade in|rest out|rest in|shortest ramp/i)).toHaveCount(0);
+});

@@ -30,6 +30,8 @@ import {
   resetSection,
   setMixAt,
   setNormalise,
+  fadesOn,
+  setFades,
   setPanAuto,
   type MixControl,
   type MixSection,
@@ -507,16 +509,41 @@ function MixRow({
  * Master FX (§8.6): reverb, delay, default sends and auto pan, tone, glue and width; each with a
  * Reset to the defaults. Applies to the whole piece; heard live (the engine smooths every change).
  */
-function Master({ mix, view, parts }: { mix: MixSettings; view: ViewSettings; parts: boolean }) {
+function Master({
+  mix,
+  view,
+  parts,
+  fades,
+}: {
+  mix: MixSettings;
+  view: ViewSettings;
+  parts: boolean;
+  fades: boolean;
+}) {
   return (
     <>
       <p className="sd-hint sd-group" data-testid="master">
         The whole piece's effects, after every note. The limiter is always on (ceiling{' '}
         <span data-testid="mx-limiter">{mix.limiter.ceilingDb} dBFS</span>).
       </p>
-      {parts && (
-        <fieldset className="sd-section" data-section="mix-level">
-          <legend>Level</legend>
+      <fieldset className="sd-section" data-section="mix-level">
+        <legend>Level</legend>
+        <label className="sd-row" data-search="fades fade in out soft rests">
+          <span className="sd-label">Fades</span>
+          <input
+            type="checkbox"
+            aria-label="Fades"
+            className="sd-span"
+            data-testid="mx-fades"
+            checked={fades}
+            onChange={(e) => edit(setFades(e.target.checked), 'Fades')}
+          />
+        </label>
+        <p className="sd-hint sd-wide">
+          On: a chord from silence fades in, rests fade out and back in, level jumps ramp. Off:
+          notes cut in and out.
+        </p>
+        {parts && (
           <label className="sd-row" data-search="">
             <span className="sd-label">Level normalisation</span>
             <select
@@ -532,12 +559,14 @@ function Master({ mix, view, parts }: { mix: MixSettings; view: ViewSettings; pa
             </select>
             <span />
           </label>
+        )}
+        {parts && (
           <p className="sd-hint sd-wide">
             By part: a part joining doesn't lower the others. Whole mix: every line shares one
             level.
           </p>
-        </fieldset>
-      )}
+        )}
+      </fieldset>
       {MIX_SECTIONS.map(([section, title]) => (
         <fieldset key={section} className="sd-section" data-section={`mix-${section}`}>
           <legend>
@@ -803,7 +832,12 @@ export function SoundDrawer() {
       >
         <PanelSearch scope="sound" label="the sound drawer" priority={1}>
           {tab === 'master' ? (
-            <Master mix={piece.mix} view={piece.view} parts={hasParts(piece)} />
+            <Master
+              mix={piece.mix}
+              view={piece.view}
+              parts={hasParts(piece)}
+              fades={fadesOn(piece)}
+            />
           ) : (
             <TimbreBody timbre={timbre} name={name} />
           )}
