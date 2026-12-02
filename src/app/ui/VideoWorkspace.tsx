@@ -220,6 +220,9 @@ function FrameFields({ disabled }: { disabled: boolean }) {
         options={FRAMES}
         disabled={disabled}
         testId="video-frame"
+        // An explicit choice sticks: One row picked on a piece without a poster is stored, so a
+        // poster made later doesn't switch the video to Over the poster.
+        repick
         hint={FRAMES.find((f) => f.id === frame)?.hint}
         onChange={(f) => {
           useCameraKeys.setState({ selected: null });

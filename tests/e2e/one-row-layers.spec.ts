@@ -6,7 +6,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { withoutLook } from './app-hook';
 import { chooseSegment } from './export-diag';
-import { addressSettled, openPoster, showGroup, switchMode, videoWorkspace } from './export-open';
+import {
+  addressSettled,
+  openExport,
+  openPoster,
+  showGroup,
+  switchMode,
+  videoWorkspace,
+  workspace,
+} from './export-open';
 import type { PieceCamera, PosterDoc } from '../../src/core/types';
 import type * as ExportRun from '../../src/app/export-run';
 
@@ -15,6 +23,7 @@ interface HookWindow {
     store: { getState(): { piece: Record<string, unknown> } };
     actions: { loadPiece(p: unknown): void };
     exportRun(): Promise<typeof ExportRun>;
+    encodeShareLink(p: unknown): string;
   };
 }
 
@@ -28,6 +37,16 @@ async function videoLook(page: Page) {
     return r?.kind === 'video' ? { frame: r.options.frame, look: r.options.look! } : null;
   });
 }
+
+/** The piece's stored camera frame and whether it has a poster. */
+const stored = (page: Page) =>
+  page.evaluate(() => {
+    const p = (window as unknown as HookWindow).__algorhythms.store.getState().piece as {
+      camera?: PieceCamera;
+      poster?: unknown;
+    };
+    return { frame: p.camera?.frame ?? null, poster: p.poster !== undefined };
+  });
 
 const shot = (page: Page) => page.getByTestId('preview-canvas').screenshot();
 
@@ -121,4 +140,49 @@ test('the scheme row names the theme with own colours', async ({ page }) => {
   await expect(custom).toHaveCount(0);
   await chooseSegment(page, 'look-colors', 'By pitch');
   await expect(custom).toHaveText('Custom · light');
+});
+
+test('One row picked on a piece without a poster sticks after a poster edit, reload and link', async ({
+  page,
+  context,
+}) => {
+  await openExport(page);
+  if (await workspace(page).isVisible()) await switchMode(page, 'Video');
+  const row = videoWorkspace(page)
+    .getByTestId('video-frame')
+    .getByLabel('One row', { exact: true });
+  await expect(row).toBeChecked(); // the default: nothing stored yet
+  expect(await stored(page)).toEqual({ frame: null, poster: false });
+  await row.click();
+  await expect.poll(async () => (await stored(page)).frame).toBe('row');
+
+  await switchMode(page, 'Poster');
+  await showGroup(page, 'guideLines', true); // the first poster edit makes a poster
+  await expect.poll(async () => (await stored(page)).poster).toBe(true);
+  await switchMode(page, 'Video');
+  await expect(row).toBeChecked();
+  await expect.poll(async () => (await videoLook(page))?.frame).toBe('row');
+
+  await addressSettled(page);
+  await page.reload();
+  await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  expect(await stored(page)).toEqual({ frame: 'row', poster: true });
+  await openExport(page);
+  if (await workspace(page).isVisible()) await switchMode(page, 'Video');
+  await expect(row).toBeChecked();
+
+  const link = await page.evaluate(() => {
+    const h = (window as unknown as HookWindow).__algorhythms;
+    return h.encodeShareLink(h.store.getState().piece);
+  });
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  expect(await stored(other)).toEqual({ frame: 'row', poster: true });
+  await openExport(other);
+  if (await workspace(other).isVisible()) await switchMode(other, 'Video');
+  await expect(
+    videoWorkspace(other).getByTestId('video-frame').getByLabel('One row', { exact: true }),
+  ).toBeChecked();
+  await other.close();
 });

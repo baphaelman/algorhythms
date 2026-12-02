@@ -13,9 +13,15 @@ export function Radios<T extends string | number>({
   hint,
   isDisabled,
   className,
+  repick,
   onChange,
 }: {
   legend: string;
+  /**
+   * Choosing the checked option calls `onChange` too (a click, or Space on it): for a value whose
+   * default is shown checked but an explicit choice must be stored.
+   */
+  repick?: boolean;
   /** Extra class on the segments. */
   className?: string;
   /** A tooltip on the group. */
@@ -48,6 +54,7 @@ export function Radios<T extends string | number>({
                 disabled={off && !on}
                 aria-disabled={off && on ? true : undefined}
                 onChange={() => onChange(o.id)}
+                onClick={repick && on ? () => onChange(o.id) : undefined}
               />
               <span>{o.label}</span>
             </label>
