@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { openExport, switchMode, seekPreview } from './export-open';
 import { clickExportForDownload } from './export-diag';
+import { withoutLook } from './app-hook';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as VideoExport from '../../src/app/video-export';
 
@@ -65,6 +66,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page); // the default look, not Kite Day's gallery look (O3)
   await openExport(page);
 });
 

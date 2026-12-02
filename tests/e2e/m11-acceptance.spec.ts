@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { openPoster, openVideoExport, showGroup, surface, switchMode } from './export-open';
 import { clickExportForDownload, guarded } from './export-diag';
+import { withoutLook } from './app-hook';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as Poster from '../../src/app/poster-export';
 import type * as VideoExport from '../../src/app/video-export';
@@ -333,6 +334,7 @@ test('colours, glow, vignette and guide notes: the preview, the video frame and 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await load(page, 'kite-day');
+  await withoutLook(page); // the default look, not Kite Day's gallery look (O3)
   await openExport(page, 'Video (MP4)');
   await choose(page, 'export-camera', 'Whole piece');
   // M15: the look is the poster's (set in Poster); the video reads it. One row, as before.
