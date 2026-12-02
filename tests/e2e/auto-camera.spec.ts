@@ -1,8 +1,8 @@
 /**
  * The Auto camera (PLAN.md §15 M11.5 C2) on Crease: the preview's drawing is the export's frame
  * at the opening, a lean-in at the crossing and the pull-back, an Auto MP4's decoded frames match
- * the path, and Auto draws another picture than Follow. Crease has no camera, so the dialog opens
- * on Auto (C3) and its own preview is checked against the exported frame.
+ * the path, and Auto draws another picture than Follow. Crease is opened without its stored look
+ * (O3), so the dialog opens on Auto (C3) and its own preview is checked against the exported frame.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -14,6 +14,7 @@ import type * as VideoExport from '../../src/app/video-export';
 interface HookWindow {
   __algorhythms: {
     store: { getState(): { piece: unknown; compiled: unknown } };
+    actions: { loadPiece(p: unknown): void };
     exportRun(): Promise<typeof ExportRun>;
     videoExport(): Promise<typeof VideoExport>;
   };
@@ -28,10 +29,18 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
   await expect(input).toBeChecked();
 }
 
-/** Crease, the Export dialog open on Video, 720p, Auto (a piece without camera is Auto). */
+/** Crease without its gallery look, the Export dialog open on Video, 720p, Auto (no camera is Auto). */
 async function openCrease(page: Page): Promise<void> {
   await page.goto('./?example=crease');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await page.evaluate(() => {
+    const h = (window as unknown as HookWindow).__algorhythms;
+    const p = structuredClone(h.store.getState().piece) as Record<string, unknown>;
+    delete p.camera;
+    delete p.video;
+    delete p.poster;
+    h.actions.loadPiece(p);
+  });
   await openVideoExport(page);
   await expect(page.getByTestId('export-codec')).not.toHaveText(/Checking/, { timeout: 20_000 });
   await choose(page, 'export-vsize', '720p');

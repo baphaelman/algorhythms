@@ -96,7 +96,11 @@ test('links open as named: #crease in the editor, #w&crease in the watch view', 
 
 test("the end screen's More songs opens the Library", async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByTestId('watch-big-play')).toBeVisible();
+  // The end screen shows once the video has played (headless browsers here are muted).
+  await page.getByTestId('watch-big-play').click();
+  await expect(page.getByTestId('watch-play')).toHaveAttribute('data-playing', 'true');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('watch-play')).toHaveAttribute('data-playing', 'false');
   const seek = page.getByTestId('watch-seek');
   await seek.fill((await seek.getAttribute('max'))!);
   await expect(page.getByTestId('watch-end')).toBeVisible();
