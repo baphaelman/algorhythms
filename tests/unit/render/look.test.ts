@@ -19,6 +19,7 @@ import {
   gapsText,
   hudText,
   lookStyle,
+  lookWithGroups,
   noteNamesText,
   layoutPoster,
   pieceLook,
@@ -471,5 +472,56 @@ describe('HUD layout with many readouts', () => {
     const { calls } = draw({ ...player(), hud: ['names', 'gaps', 'title', 'spread'] }, T, CAM);
     for (const c of calls.filter((x) => x.op === 'fillText' && /^names/.test(x.args[0] as string)))
       expect((c.args[0] as string).length * 6.4).toBeLessThan(SIZE.width / 2);
+  });
+});
+
+describe('lookWithGroups (One row follows the Layers eyes)', () => {
+  const base: Look = { ...EXPORT_LOOK, pitchGuides: { pitches: [60, 67], labels: true } };
+  it('keeps the Look when no eye is stored (old pieces draw as before)', () => {
+    expect(lookWithGroups(base, undefined)).toBe(base);
+    expect(lookStyle(lookWithGroups(base, {}))).toEqual(lookStyle(base));
+    // Styles without `visible` (size, colour) change nothing here.
+    const styled = lookWithGroups(base, {
+      guideLines: { width: 2 },
+      momentLines: { opacity: 0.5 },
+    });
+    expect(lookStyle(styled)).toEqual(lookStyle(base));
+  });
+  it('maps each eye onto its switch', () => {
+    const on = lookWithGroups(base, {
+      guideLines: { visible: true },
+      momentLines: { visible: true },
+      beatLines: { visible: true },
+      pulseMarks: { visible: false },
+    });
+    expect(on).toMatchObject({ guides: true, markers: true, beats: 'auto', pulseMarks: false });
+    // EXPORT_LOOK hides guides, so their labels stay off unless their own eye says otherwise.
+    expect(on.guideLabels).toBe(false);
+    expect(
+      lookWithGroups(base, { guideLines: { visible: true }, guideLabels: { visible: true } }),
+    ).toMatchObject({ guides: true, guideLabels: true });
+    const every = { ...base, beats: 'every' as const };
+    expect(lookWithGroups(every, { beatLines: { visible: true } }).beats).toBe('every');
+    expect(lookWithGroups(every, { beatLines: { visible: false } }).beats).toBe('off');
+  });
+  it('splits section labels from section lines', () => {
+    const labelsOff = lookWithGroups(base, { sectionLabels: { visible: false } });
+    expect(labelsOff).toMatchObject({ sections: false, sectionLines: true });
+    const linesOff = lookWithGroups(base, { sectionLines: { visible: false } });
+    expect(linesOff).toMatchObject({ sections: true, sectionLines: false });
+    const both = lookWithGroups(base, {
+      sectionLabels: { visible: false },
+      sectionLines: { visible: false },
+    });
+    expect(both.sections).toBe(false);
+    expect(lookStyle(both)).toMatchObject({ sections: false });
+    expect(lookStyle(both).sectionLines).toBeUndefined();
+  });
+  it('pitch guides: lines off drops them, labels follow their eye', () => {
+    expect(lookWithGroups(base, { pitchLines: { visible: false } }).pitchGuides).toBeUndefined();
+    expect(lookWithGroups(base, { pitchLabels: { visible: false } }).pitchGuides).toEqual({
+      pitches: [60, 67],
+      labels: false,
+    });
   });
 });

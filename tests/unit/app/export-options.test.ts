@@ -199,6 +199,28 @@ describe('video', () => {
     });
     expect(videoOptions(form(), p, { ...ctx, dark: false }).look!.theme).toBe('light');
   });
+  it('One row follows the Layers eyes; Over the poster and pieces without eyes unchanged', () => {
+    const plain = piece('Clip');
+    const row = piece('Clip', {
+      camera: { mode: 'auto', frame: 'row' },
+      poster: { groups: { guideLines: { visible: true }, momentLines: { visible: true } } },
+    });
+    const before = videoOptions(form(), plain, ctx).look!;
+    const after = videoOptions(form(), row, ctx).look!;
+    expect(before).toMatchObject({ guides: false, markers: false });
+    expect(after).toMatchObject({ guides: true, markers: true });
+    // A poster without eyes: One row reads the Look as before.
+    const noEyes = piece('Clip', { camera: { mode: 'auto', frame: 'row' }, poster: {} });
+    expect(videoOptions(form(), noEyes, ctx).look).toEqual(before);
+    // Stored Look values (the old segments) still apply without an eye.
+    const look = { ...DEFAULT_LOOK_FORM, guides: true, markers: true };
+    expect(videoOptions(form({ look }), noEyes, ctx).look).toMatchObject({
+      guides: true,
+      markers: true,
+    });
+    const over = piece('Clip', { poster: { groups: { guideLines: { visible: true } } } });
+    expect(videoOptions(form(), over, ctx).look!.guides).toBe(false);
+  });
   it('passes every choice; Whole piece has no window or followAt', () => {
     const o = videoOptions(
       form({
