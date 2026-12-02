@@ -456,7 +456,7 @@ test('every control by keyboard redraws the preview and keeps focus in the works
   await step(
     'background Solid',
     async () => {
-      await radio('look-bg', 'Theme');
+      await radio('look-bg', 'Default');
       await key('ArrowRight');
     },
     'look-bg',

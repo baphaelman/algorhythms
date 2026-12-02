@@ -18,7 +18,7 @@ export interface DetailsSpec {
 export const DETAILS = {
   beatLines: { id: 'beatLines', name: 'Beat lines', groups: ['beatLines'] },
   pulseMarks: { id: 'pulseMarks', name: 'Pulse marks', groups: ['pulseMarks'] },
-  pitchGuides: { id: 'pitchGuides', name: 'Guide notes', groups: ['pitchLines', 'pitchLabels'] },
+  pitchGuides: { id: 'pitchGuides', name: 'Pitch guides', groups: ['pitchLines', 'pitchLabels'] },
   hud: { id: 'hud', name: 'HUD readouts', groups: ['hud'] },
   rowNames: { id: 'rowNames', name: 'Row labels', groups: ['rowNames'] },
   rowLabels: { id: 'rowLabels', name: 'Row times', groups: ['rowLabels'] },

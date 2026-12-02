@@ -272,7 +272,7 @@ export function PitchGuidesRow({
       id={`${id}-label`}
       title="Faint horizontal lines at the notes you choose."
     >
-      Guide notes
+      Pitch guides
     </span>
   );
   return (

@@ -1049,7 +1049,7 @@ export function SelectionPanel({ children }: { children?: React.ReactNode }) {
   if (sel.kind === 'layer') {
     const vid = sel.id.startsWith('line:') ? sel.id.slice(5) : null;
     const v = vid ? voices.find((x) => x.id === vid) : null;
-    title = vid ? (v?.name ?? 'Line') : sel.id.slice(5) || 'Lines';
+    title = vid ? (v?.name ?? 'Line') : `Part ${sel.id.slice(5)}`.trim();
     if (sel.row !== undefined) title += ` · row ${sel.row + 1}`;
     body = <LayerPanel sel={sel} layout={layout} doc={doc} />;
   } else if (sel.kind === 'row') {
@@ -2064,7 +2064,7 @@ export function LayersList() {
           </li>
         )}
       </ul>
-      <h4 className="ws-layers-head">Music</h4>
+      <h4 className="ws-layers-head">Parts</h4>
       <ul>
         {ordered.map((l, i) => {
           const id = `part:${l.part}`;
@@ -2079,7 +2079,7 @@ export function LayersList() {
             <li key={l.part} className="ws-layer" data-testid="layer-part" data-part={l.part}>
               <Row
                 name={l.label}
-                meta={`${l.part === '' ? '' : 'part · '}${linesText(l.lines.length)}`}
+                meta={linesText(l.lines.length)}
                 on={isSel(s)}
                 testId="layer-part-row"
                 onSelect={() => select(s)}

@@ -204,7 +204,7 @@ test('a label selects its whole group; a style applies to all; Alt-click styles 
   const at = await toPage(page, centre(one.box).x, centre(one.box).y);
   await page.mouse.click(at.x, at.y);
   expect(await selected(page)).toEqual({ kind: 'group', group: 'guideLabels' });
-  await expect(page.getByTestId('selection-title')).toContainText('Hz labels');
+  await expect(page.getByTestId('selection-title')).toContainText('Octave guide labels');
   await expect(page.getByTestId('selection')).toHaveAttribute('data-count', String(hz.length));
 
   // Size 150 %: every Hz label grows.
