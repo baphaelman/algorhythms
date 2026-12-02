@@ -1,5 +1,5 @@
 /**
- * My pieces (PLAN.md §11.4, §15 M4): autosave survives a reload and reopens, New, Save as file,
+ * My pieces, in the Library (PLAN.md §11.4, §15 M4): autosave survives a reload and reopens, New, Save as file,
  * Download all, and the persistent-storage status. Chromium only (IndexedDB behaviour is the same
  * elsewhere; the file link is Chromium-only and not covered: it needs the native picker).
  */
@@ -19,8 +19,8 @@ async function menu(page: Page, item: string): Promise<void> {
 }
 
 async function openMyPieces(page: Page): Promise<void> {
-  await menu(page, 'open-my-pieces');
-  await expect(page.getByRole('dialog', { name: 'My pieces' })).toBeVisible();
+  await menu(page, 'open-library');
+  await expect(page.getByRole('dialog', { name: 'Library' })).toBeVisible();
 }
 
 /** Titles stored in IndexedDB. */
@@ -69,7 +69,7 @@ test('an opened example is not saved until edited; an edit survives a reload and
   await openMyPieces(page);
   await expect(page.getByTestId('my-pieces-empty')).toBeVisible();
   await expect(page.getByTestId('persist-status')).toHaveAttribute('data-state', 'unknown');
-  await page.getByTestId('my-pieces-close').click();
+  await page.getByTestId('library-close').click();
   expect(await storedTitles(page)).toEqual([]);
 
   await retitle(page, 'Edited tide');
@@ -81,7 +81,7 @@ test('an opened example is not saved until edited; an edit survives a reload and
   await openMyPieces(page);
   await expect(page.getByTestId('persist-status')).toHaveAttribute('data-state', /granted|denied/);
   await expect(page.getByTestId('safari-note')).toHaveCount(0);
-  await page.getByTestId('my-pieces-close').click();
+  await page.getByTestId('library-close').click();
 
   // The address bar is the share link (§11.4): a reload reopens the edited piece, same entry.
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#p=/);

@@ -16,11 +16,10 @@ import { VideoWorkspace } from './ui/VideoWorkspace';
 import { startPosterSync } from './poster-sync';
 import { startVideoSync } from './video-sync';
 import { useExportSurface } from './export-surface';
-import { GeneratePanel } from './ui/GeneratePanel';
 import { Inspector } from './ui/Inspector';
 import { Lane } from './ui/Lane';
 import { Menu } from './ui/Menu';
-import { MyPieces } from './ui/MyPieces';
+import { Library } from './ui/Library';
 import { NamePrompt } from './ui/NamePrompt';
 import { ShareDialog } from './ui/ShareDialog';
 import { Notices, SilentHint } from './ui/Notices';
@@ -142,10 +141,9 @@ export function App() {
       <Transport history={poster ? <WorkspaceBar /> : wide && <UndoRedo />}>
         <Menu />
       </Transport>
-      <GeneratePanel />
       <ComposeSetup />
       <AudioDialog />
-      <MyPieces />
+      <Library />
       <NamePrompt />
       <ShareDialog />
       <SilentHint />

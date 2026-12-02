@@ -1,8 +1,10 @@
 /**
- * The bundled example pieces (CC0). PLAN.md §11.1. Three groups in the menu, in this order:
+ * The bundled example pieces (CC0). PLAN.md §11.1. Three groups:
  * - Songs: examples/songs/*.algorhythms.json, pieces meant as music;
  * - Experiments: examples/experiments/*.algorhythms.json, pieces that try an idea;
  * - Originals: examples/*.algorhythms.json, the first handmade examples.
+ * The Library shows Songs and Experiments (library.ts); every group opens by link (`#<id>`,
+ * `?example=<id>`).
  */
 
 const originals = import.meta.glob('../../examples/*.algorhythms.json', {
@@ -20,7 +22,7 @@ const experiments = import.meta.glob('../../examples/experiments/*.algorhythms.j
   import: 'default',
 }) as Record<string, unknown>;
 
-/** Which menu group an example belongs to. */
+/** Which group an example belongs to. */
 export type ExampleGroup = 'songs' | 'experiments' | 'originals';
 
 /** One bundled example, not yet parsed (parse with `parsePiece`). */
@@ -29,8 +31,8 @@ export interface Example {
   id: string;
   /** `meta.title`. */
   title: string;
-  /** Number of voices in the pool. */
-  voices: number;
+  /** Number of lines (voices in the pool). */
+  lines: number;
   group: ExampleGroup;
   json: unknown;
 }
@@ -41,7 +43,7 @@ function describe(path: string, json: unknown, group: ExampleGroup): Example {
   return {
     id,
     title: typeof obj.meta?.title === 'string' ? obj.meta.title : id,
-    voices: Array.isArray(obj.voices) ? obj.voices.length : 0,
+    lines: Array.isArray(obj.voices) ? obj.voices.length : 0,
     group,
     json,
   };
@@ -70,7 +72,7 @@ export const SONGS: readonly Example[] = list(songs, 'songs');
 /** The experiments: the pinned ones first, then by title. */
 export const EXPERIMENTS: readonly Example[] = list(experiments, 'experiments');
 
-/** Every example in menu order: songs, experiments, originals. */
+/** Every example: songs, experiments, originals. */
 export const EXAMPLES: readonly Example[] = [...SONGS, ...EXPERIMENTS, ...ORIGINALS];
 
 /** The example `/` opens with (loaded, not playing). Owner, 2026-11-20: Kite Day. */

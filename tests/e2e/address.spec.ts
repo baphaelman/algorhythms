@@ -45,7 +45,7 @@ function storedTitles(page: Page): Promise<string[]> {
   );
 }
 
-test('an example from the menu reads #<id>; an edit turns it into a #p= link that reopens it', async ({
+test('an example from the Library reads #<id>; an edit turns it into a #p= link that reopens it', async ({
   page,
   context,
 }) => {
@@ -54,32 +54,33 @@ test('an example from the menu reads #<id>; an edit turns it into a #p= link tha
   expect(await hashOf(page)).toBe('#kite-day');
 
   await page.getByTestId('menu-button').click();
-  await page.getByTestId('example-tidewater-hymn').click();
-  await expect(page.getByTestId('title')).toHaveText('Tidewater Hymn');
-  expect(await hashOf(page)).toBe('#tidewater-hymn');
+  await page.getByTestId('open-library').click();
+  await page.getByTestId('example-harbour-song').click();
+  await expect(page.getByTestId('title')).toHaveText('Harbour Song');
+  expect(await hashOf(page)).toBe('#harbour-song');
 
   const entries = await page.evaluate(() => history.length);
-  await retitle(page, 'Tide, edited');
+  await retitle(page, 'Harbour, edited');
   await expect.poll(() => hashOf(page)).toMatch(/^#p=2\.[A-Za-z0-9_-]+$/);
   const edited = await pieceOf(page);
   expect(await page.evaluate(() => history.length)).toBe(entries); // replaceState only
 
   const fresh = await context.newPage();
   await fresh.goto(page.url());
-  await expect(fresh.getByTestId('title')).toHaveText('Tide, edited');
+  await expect(fresh.getByTestId('title')).toHaveText('Harbour, edited');
   expect(await pieceOf(fresh)).toEqual(edited);
   await fresh.close();
 
   // Reload: the same piece, still saving to the same My pieces entry, with no notice.
-  await expect.poll(() => storedTitles(page)).toEqual(['Tide, edited']);
+  await expect.poll(() => storedTitles(page)).toEqual(['Harbour, edited']);
   const url = page.url();
   await page.reload();
   await ready(page);
-  expect(await title(page)).toBe('Tide, edited');
+  expect(await title(page)).toBe('Harbour, edited');
   expect(page.url()).toBe(url);
   await expect(page.locator('.notice')).toHaveCount(0);
-  await retitle(page, 'Tide, edited again');
-  await expect.poll(() => storedTitles(page)).toEqual(['Tide, edited again']);
+  await retitle(page, 'Harbour, edited again');
+  await expect.poll(() => storedTitles(page)).toEqual(['Harbour, edited again']);
 });
 
 test('#kite-day opens Kite Day; an unknown name falls back to the featured piece', async ({
@@ -106,11 +107,9 @@ test('a generated piece gets a #p= link that reopens the same piece', async ({ p
   await page.goto('./?example=tidewater-hymn');
   await ready(page);
   await page.getByTestId('menu-button').click();
-  await page.getByTestId('open-generate').click();
-  const panel = page.getByTestId('generate-panel');
-  await panel.getByLabel('Seed', { exact: true }).fill('4242');
-  await page.getByTestId('generate-run').click();
-  await expect(panel).toBeHidden();
+  await page.getByTestId('compose-piece').click();
+  await page.getByTestId('compose-surprise').click();
+  await expect(page.getByTestId('compose-setup')).toBeHidden();
   await expect.poll(() => hashOf(page)).toMatch(/^#p=2\./);
   const generated = await pieceOf(page);
 

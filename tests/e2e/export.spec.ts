@@ -82,35 +82,27 @@ test('is a live menu item that opens a labelled dialog', async ({ page }) => {
   await page.getByTestId('open-export-audio').click();
   const d = page.getByRole('dialog', { name: 'Export audio' });
   await expect(d).toBeVisible();
-  for (const label of [
-    'WAV',
-    'Stems',
-    'MIDI',
-    '16-bit',
-    '24-bit',
-    '32-bit float',
-    '44.1 kHz',
-    '48 kHz',
-  ]) {
+  for (const label of ['WAV', 'Stems', 'MIDI', '16-bit', '24-bit', '32-bit float']) {
     await expect(d.getByLabel(label, { exact: true })).toBeVisible();
   }
+  // The sample rate is fixed at 48 kHz (phase 1 cut 6): no control.
+  await expect(d.getByTestId('export-rate')).toHaveCount(0);
   // Defaults: WAV, 32-bit float, 48 kHz; the exact size is shown.
   await expect(d.getByLabel('WAV', { exact: true })).toBeChecked();
   await expect(d.getByLabel('32-bit float', { exact: true })).toBeChecked();
   await expect(page.getByTestId('export-size')).toContainText(/About \d+(\.\d+)? MB/);
 });
 
-test('exports a WAV with the chosen depth and rate', async ({ page }) => {
+test('exports a WAV with the chosen depth, at 48 kHz', async ({ page }) => {
   await loadShortPiece(page);
   await openExport(page);
   await choose(page, 'export-depth', '16-bit');
-  await choose(page, 'export-rate', '44.1 kHz');
   const sizeText = await page.getByTestId('export-size').innerText();
 
   const { name, bytes } = await exportAndDownload(page);
   expect(name).toBe('Tidewater-Hymn.wav');
   const info = parseWavHeader(bytes);
-  expect(info).toMatchObject({ channels: 2, sampleRate: 44100, bitDepth: 16, formatTag: 1 });
+  expect(info).toMatchObject({ channels: 2, sampleRate: 48000, bitDepth: 16, formatTag: 1 });
   expect(info.frames / info.sampleRate).toBeGreaterThan(6);
   // The size shown beforehand is the file's size (to the displayed precision).
   const shown = Number(/About ([\d.]+) MB/.exec(sizeText)![1]);
@@ -119,7 +111,6 @@ test('exports a WAV with the chosen depth and rate', async ({ page }) => {
 
   // 32-bit float has its own format tag.
   await choose(page, 'export-depth', '32-bit float');
-  await choose(page, 'export-rate', '48 kHz');
   const f = await exportAndDownload(page);
   expect(parseWavHeader(f.bytes)).toMatchObject({ sampleRate: 48000, bitDepth: 32, formatTag: 3 });
 });
@@ -171,7 +162,6 @@ test('exports stems as a zip download, with the size shown beforehand', async ({
   await openExport(page);
   await pickFormat(page, 'Stems');
   await choose(page, 'export-depth', '16-bit');
-  await choose(page, 'export-rate', '44.1 kHz');
   await dialog(page).getByTestId('export-mono').check();
   const sizeText = await page.getByTestId('export-size').innerText();
   const m = /(\d+) files, ([\d.]+) MB zipped/.exec(sizeText);
@@ -190,13 +180,13 @@ test('exports stems as a zip download, with the size shown beforehand', async ({
   expect(parseWavHeader(files['mix.wav'])).toMatchObject({
     channels: 2,
     bitDepth: 16,
-    sampleRate: 44100,
+    sampleRate: 48000,
   });
   for (const n of names.slice(1)) {
     expect(parseWavHeader(files[n])).toMatchObject({
       channels: 1,
       bitDepth: 16,
-      sampleRate: 44100,
+      sampleRate: 48000,
     });
   }
   await expect(page.getByTestId('export-message')).toContainText('to your downloads');
@@ -314,7 +304,6 @@ test('warns above 1 GB and says how to shrink it', async ({ page }) => {
   await expect(page.getByTestId('export-large')).toContainText(/memory/);
   await dialog(page).getByTestId('export-mono').check();
   await choose(page, 'export-depth', '16-bit');
-  await choose(page, 'export-rate', '44.1 kHz');
   await expect(page.getByTestId('export-large')).toHaveCount(0);
 });
 

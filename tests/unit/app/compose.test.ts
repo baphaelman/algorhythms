@@ -72,8 +72,10 @@ import {
   runCompose,
   setComposeWatch,
   stopCompose,
+  surpriseMe,
   useCompose,
 } from '../../../src/app/compose';
+import { generateFromBrief } from '../../../src/app/generate-options';
 import { composeDirected } from '../../../src/core/compose-directed';
 import { DEFAULT_ANSWERS, buildBrief, type ComposeAnswers } from '../../../src/app/compose-setup';
 import { MAX_PEN_SECONDS, composeTimeline, penAt, stepsAt } from '../../../src/app/compose-pace';
@@ -328,6 +330,18 @@ describe('Compose for me', () => {
     expect(piece().moments).toEqual(want(7).moments);
     undo();
     expect(piece().moments).toHaveLength(0);
+  });
+
+  it('Surprise me opens the all-Surprise piece for the seed at once, ignoring the answers', () => {
+    openCompose();
+    useCompose.setState({ seed: 99, answers: ANSWERS });
+    surpriseMe('2026-12-01T00:00:00.000Z');
+    expect(ui().setup).toBe(false);
+    expect(ui().open).toBe(false);
+    const wanted = generateFromBrief({ seed: 99 }, '2026-12-01T00:00:00.000Z');
+    expect(piece().moments).toEqual(wanted.moments);
+    expect(piece().meta.title).toBe(wanted.meta.title);
+    expect(piece().moments).not.toEqual(want(99).moments);
   });
 
   it('closing the setup from New leaves the open piece alone', () => {

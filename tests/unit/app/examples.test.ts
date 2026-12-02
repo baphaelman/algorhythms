@@ -1,5 +1,5 @@
 /**
- * The examples menu (PLAN.md §11.1): songs, then experiments (Crease, then Night Sleeper, pinned at
+ * The bundled examples (PLAN.md §11.1): songs, then experiments (Crease, then Night Sleeper, pinned at
  * the top, owner 2026-11-23), then the originals; the rest of each group by title.
  */
 import { describe, expect, it } from 'vitest';
@@ -21,12 +21,12 @@ describe('examples', () => {
     expect(titles(ORIGINALS)).toEqual(sorted(titles(ORIGINALS)));
   });
 
-  it('holds eight songs, four experiments, five originals', () => {
+  it('holds nine songs, four experiments, five originals', () => {
     expect([SONGS.length, EXPERIMENTS.length, ORIGINALS.length]).toEqual([9, 4, 5]);
     expect(SONGS.map((e) => e.group)).toEqual(SONGS.map(() => 'songs'));
   });
 
-  it('menu order is songs, experiments, originals', () => {
+  it('the order is songs, experiments, originals', () => {
     expect(EXAMPLES).toEqual([...SONGS, ...EXPERIMENTS, ...ORIGINALS]);
   });
 });

@@ -45,13 +45,15 @@ import {
   updateGesture,
   useEditor,
 } from './editor/history';
-import { newSeed } from './generate-options';
+import { generateFromBrief, newSeed } from './generate-options';
 import { loadNewPiece } from './persist';
 import {
   camera,
   cameraOf,
   fitWindow,
+  loadPiece,
   onLoadPiece,
+  pushNotice,
   recompileNow,
   runOpen,
   usePlayer,
@@ -290,6 +292,25 @@ export function openCompose(): void {
 export function composeAgain(): void {
   if (useCompose.getState().status === 'building') return;
   useCompose.setState({ setup: true, seed: newSeed() });
+}
+
+/**
+ * The setup's Surprise me (phase 1 cut 6, the old Generate): composes from the setup's seed with
+ * every answer on Surprise (`composeDirected({ seed })`) and opens the finished piece in one load,
+ * ignoring the answers on screen. Opening never warns (the open piece is autosaved, §11.4).
+ */
+export function surpriseMe(now: string = new Date().toISOString()): void {
+  const { seed } = useCompose.getState();
+  useCompose.setState({ setup: false });
+  runOpen(() => {
+    try {
+      loadPiece(generateFromBrief({ seed }, now), { source: 'generated' });
+    } catch (e) {
+      pushNotice('error', 'Could not compose a piece', [
+        e instanceof Error ? e.message : String(e),
+      ]);
+    }
+  });
 }
 
 /** Closes the setup screen without composing. */

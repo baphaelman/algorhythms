@@ -187,12 +187,13 @@ async function withEntryPicture(lib: Library, id: string, linked: Piece): Promis
 // Actions
 // ---------------------------------------------------------------------------------------------
 
-export function openMyPieces(): void {
+/** Opens the Library (its My pieces list refreshed). */
+export function openLibrary(): void {
   usePersist.setState({ open: true });
   void (saver ? saver.flush() : Promise.resolve()).then(refreshPieces);
 }
 
-export function closeMyPieces(): void {
+export function closeLibrary(): void {
   usePersist.setState({ open: false });
 }
 

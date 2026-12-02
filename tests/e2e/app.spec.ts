@@ -299,20 +299,13 @@ test('prefers-reduced-motion skips the future-dimming tween', async ({ page }) =
     .toBe(0.35);
 });
 
-test('the examples gallery loads each example, stopped', async ({ page }) => {
+test('an Original opens by link, stopped; another link while playing stops and resets', async ({
+  page,
+}) => {
   test.slow(); // waits for sound
   await openApp(page);
-  await page.getByTestId('menu-button').click();
-  const list = page.getByRole('list', { name: 'Originals' });
-  await expect(list.getByRole('button')).toHaveCount(5);
-  await expect(page.getByRole('list', { name: 'Songs' }).getByRole('button')).toHaveCount(9);
-  const comps = page.getByRole('list', { name: 'Experiments' }).getByRole('button');
-  await expect(comps).toHaveCount(4);
-  // Pinned at the top (owner, 2026-11-23).
-  await expect(comps.first()).toContainText('Crease');
-  await expect(comps.nth(1)).toContainText('Night Sleeper');
-  await list.getByRole('button', { name: /Clockwork Heron/ }).click();
-  await expect(page.getByTestId('menu-panel')).toBeHidden();
+  // The Originals left the Library (phase 1); their links still open them.
+  await page.evaluate(() => (location.hash = 'clockwork-heron'));
   await expect(page.getByTestId('title')).toHaveText('Clockwork Heron');
   const s = await getState(page);
   expect(s.voices).toBe(10);
@@ -325,20 +318,41 @@ test('the examples gallery loads each example, stopped', async ({ page }) => {
   await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeGreaterThan(1);
 
   // Loading another while playing stops and resets.
-  await page.getByTestId('menu-button').click();
-  await page.getByTestId('example-the-cartographers-rain').click();
+  await page.evaluate(() => (location.hash = 'the-cartographers-rain'));
   await expect(page.getByTestId('title')).toHaveText("The Cartographer's Rain");
   expect((await getState(page)).status).toBe('idle');
   await expect(page.getByTestId('time')).toHaveText('00:00.0');
 });
 
-test('menu offers Generate and Export; Escape closes it and returns focus', async ({ page }) => {
+test('the menu holds only actions and fits 1280×720 unscrolled; Escape closes it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await openApp(page);
   await page.getByTestId('menu-button').click();
   const panel = page.getByTestId('menu-panel');
-  await expect(panel.getByRole('button', { name: /Generate/ })).toBeEnabled();
-  await expect(panel.getByTestId('open-export')).toBeEnabled();
-  await expect(panel.getByTestId('open-export-audio')).toBeEnabled();
+  for (const id of [
+    'new-piece',
+    'compose-piece',
+    'new-video-piece',
+    'open-library',
+    'open-file',
+    'save-file',
+    'open-share',
+    'open-export',
+    'open-export-audio',
+  ])
+    await expect(panel.getByTestId(id)).toBeEnabled();
+  await expect(panel.getByTestId('menu-help')).toBeVisible();
+  // No pieces, no Generate, no Link to a file.
+  await expect(panel.locator('[data-testid^="example-"]')).toHaveCount(0);
+  await expect(panel.getByText(/Generate|Link to a file/)).toHaveCount(0);
+  const fit = await panel.evaluate((el) => ({
+    scroll: el.scrollHeight - el.clientHeight,
+    bottom: el.getBoundingClientRect().bottom,
+  }));
+  expect(fit.scroll).toBeLessThanOrEqual(0);
+  expect(fit.bottom).toBeLessThanOrEqual(720);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(page.getByTestId('menu-button')).toBeFocused();

@@ -10,7 +10,6 @@ import {
   BIT_DEPTHS,
   EXPORT_FORMATS,
   MIDI_MODES,
-  RATES,
   formatBytes,
 } from '../export-options';
 import { useExportSurface } from '../export-surface';
@@ -121,27 +120,17 @@ export function AudioDialog() {
             </div>
 
             <div className="export-options">
+              {/* The sample rate is fixed at 48 kHz (phase 1 cut 6; the form keeps the field). */}
               {(form.format === 'wav' || form.format === 'stems') && (
-                <>
-                  <Radios
-                    legend="Bit depth"
-                    name={`${id}-depth`}
-                    value={form.bitDepth}
-                    options={BIT_DEPTHS}
-                    disabled={running}
-                    testId="export-depth"
-                    onChange={(bitDepth) => patch({ bitDepth })}
-                  />
-                  <Radios
-                    legend="Sample rate"
-                    name={`${id}-rate`}
-                    value={form.sampleRate}
-                    options={RATES}
-                    disabled={running}
-                    testId="export-rate"
-                    onChange={(sampleRate) => patch({ sampleRate })}
-                  />
-                </>
+                <Radios
+                  legend="Bit depth"
+                  name={`${id}-depth`}
+                  value={form.bitDepth}
+                  options={BIT_DEPTHS}
+                  disabled={running}
+                  testId="export-depth"
+                  onChange={(bitDepth) => patch({ bitDepth })}
+                />
               )}
               {form.format === 'wav' && (
                 <LoudnessField

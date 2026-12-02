@@ -465,7 +465,7 @@ test('the camera survives a reload (My pieces) and a share link', async ({ page,
   await page.reload();
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   await page.getByTestId('menu-button').click();
-  await page.getByTestId('open-my-pieces').click();
+  await page.getByTestId('open-library').click();
   await page.getByTestId('my-piece-open').first().click();
   await expect.poll(() => cameraOf(page)).toEqual(camera);
 });

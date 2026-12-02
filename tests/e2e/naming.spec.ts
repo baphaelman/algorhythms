@@ -37,18 +37,18 @@ async function editUnnamed(page: Page): Promise<void> {
 const title = (page: Page) =>
   page.evaluate(() => window.__algorhythms!.store.getState().piece.meta.title);
 
+/** Opens an example by its address (the Library opens it in the watch view, M17). */
 async function openExample(page: Page, id: string): Promise<void> {
-  await page.getByTestId('menu-button').click();
-  await page.getByTestId(`example-${id}`).click();
+  await page.evaluate((h) => (location.hash = h), id);
 }
 
 async function myPieceTitles(page: Page): Promise<string[]> {
   await page.getByTestId('menu-button').click();
-  await page.getByTestId('open-my-pieces').click();
+  await page.getByTestId('open-library').click();
   const list = page.getByTestId('my-pieces').locator('.piece-title');
   await expect(list.first()).toBeVisible();
   const titles = await list.allTextContents();
-  await page.getByTestId('my-pieces-close').click();
+  await page.getByTestId('library-close').click();
   return titles;
 }
 
@@ -83,7 +83,7 @@ test('Skip (or Escape) moves on unchanged, and the piece is not asked about agai
 
   // Reopen the Untitled piece from My pieces, edit it, and leave: no second question.
   await page.getByTestId('menu-button').click();
-  await page.getByTestId('open-my-pieces').click();
+  await page.getByTestId('open-library').click();
   await page.getByTestId('my-piece-open').filter({ hasText: 'Untitled' }).click();
   await expect.poll(() => title(page)).toBe('Untitled');
   await editUnnamed(page);
@@ -116,18 +116,17 @@ test('an unedited piece asks nothing', async ({ page }) => {
   await expect.poll(() => title(page)).toBe('Kite Day');
 });
 
-test('an edited piece that kept its Generate title asks; an untouched one does not', async ({
+test('an edited piece that kept its Surprise me title asks; an untouched one does not', async ({
   page,
 }) => {
   const generate = async (): Promise<void> => {
     await page.getByTestId('menu-button').click();
-    await page.getByTestId('open-generate').click();
-    await page.getByTestId('generate-panel').getByLabel('Seed', { exact: true }).fill('99');
-    await page.getByTestId('generate-run').click();
-    await expect(page.getByTestId('generate-panel')).toBeHidden();
+    await page.getByTestId('compose-piece').click();
+    await page.getByTestId('compose-surprise').click();
+    await expect(page.getByTestId('compose-setup')).toBeHidden();
   };
   await generate();
-  expect(await title(page)).toBe('Bright F Major 99');
+  expect(await title(page)).toMatch(/^[A-Z][a-z]+ [A-G].* \d+$/);
   // Untouched: no question.
   await openExample(page, 'kite-day');
   await expect(prompt(page)).toBeHidden();

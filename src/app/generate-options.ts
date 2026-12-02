@@ -1,7 +1,7 @@
 /**
- * The Generate panel's form, as pure functions (PLAN.md §11.3 "Generate", §15 M12): parsing the
- * seed and composing. Generate is Compose for me with every answer on Surprise me: the brief holds
- * only the seed. No DOM and no store, so they are unit-tested in Node.
+ * Compose setup's Surprise me (the old Generate; PLAN.md §11.3, §15 M12), as pure functions:
+ * parsing a seed and composing with every answer on Surprise (the brief holds only the seed). No
+ * DOM and no store, so they are unit-tested in Node.
  */
 
 import type { ComposeBrief } from '../core/compose-brief';

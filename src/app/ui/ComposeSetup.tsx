@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { PROGRESSIONS } from '../../core/compose-brief';
-import { closeSetup, runCompose, setComposeAnswers, setComposeWatch, useCompose } from '../compose';
+import {
+  closeSetup,
+  runCompose,
+  setComposeAnswers,
+  setComposeWatch,
+  surpriseMe,
+  useCompose,
+} from '../compose';
 import {
   KEY_SCALES,
   LENGTHS,
@@ -125,7 +132,17 @@ export function ComposeSetup() {
             }
           }}
         >
-          <h2 id={`${id}-title`}>Compose for me</h2>
+          <header className="setup-head">
+            <h2 id={`${id}-title`}>Compose for me</h2>
+            <button
+              type="button"
+              data-testid="compose-surprise"
+              title="Compose a piece at once, every answer a surprise"
+              onClick={() => surpriseMe()}
+            >
+              {SURPRISE_LABEL}
+            </button>
+          </header>
           <Chips
             name={`${id}-mood`}
             label="Mood"
