@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { addressSettled, openExport, surface, switchMode } from './export-open';
-import { chooseSegment, clickExportForDownload, guarded, tap } from './export-diag';
+import { chooseSegment, clickExportForDownload, tap } from './export-diag';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as VideoExport from '../../src/app/video-export';
 
@@ -23,12 +23,6 @@ interface HookWindow {
 }
 
 const dialog = surface;
-
-async function choose(page: Page, testId: string, label: string): Promise<void> {
-  const input = dialog(page).getByTestId(testId).getByLabel(label, { exact: true });
-  await guarded(page, `choose ${testId} ${label}`, () => input.click());
-  await expect(input).toBeChecked();
-}
 
 /** Types a swatch's hex (applied once valid). */
 async function setHex(page: Page, swatch: string, hex: string): Promise<void> {
@@ -109,7 +103,8 @@ test('schemes: pick, edit a swatch → Custom, save, reapply, delete; remembered
   page,
 }) => {
   test.setTimeout(60_000);
-  await expect(scheme(page)).toHaveAttribute('data-value', 'theme');
+  // Light and Dark are the theme's own colours (the scheme row is where the theme is picked).
+  await expect(scheme(page)).toHaveAttribute('data-value', /^(light|dark)$/);
   await tap(page, 'scheme-night');
   await expect(scheme(page)).toHaveAttribute('data-value', 'night');
   await expect(page.getByTestId('scheme-night')).toHaveAttribute('aria-pressed', 'true');
@@ -123,10 +118,13 @@ test('schemes: pick, edit a swatch → Custom, save, reapply, delete; remembered
   // The scheme reaches the video's Look.
   await videoLook(page, (l) => l.colours?.hud === '#c8d2e8');
 
-  await setHex(page, 'swatch-hud', '#ffffff');
+  await setHex(page, 'swatch-low', '#ffffff');
   await expect(scheme(page)).toHaveAttribute('data-value', 'custom');
   await expect(page.getByTestId('scheme-custom')).toBeVisible();
-  await videoLook(page, (l) => l.colours?.hud === '#ffffff');
+  await videoLook(
+    page,
+    (l) => l.colours?.lines?.kind === 'pitch' && l.colours.lines.stops?.[0] === '#ffffff',
+  );
 
   await page.getByTestId('colours-scheme-name').fill('Moonlit');
   await tap(page, 'colours-scheme-save');
@@ -137,7 +135,7 @@ test('schemes: pick, edit a swatch → Custom, save, reapply, delete; remembered
   await expect(page.getByTestId('look-bg')).toHaveAttribute('data-value', 'solid');
   await tap(page, 'scheme-saved-Moonlit');
   await expect(scheme(page)).toHaveAttribute('data-value', 'saved:Moonlit');
-  await expect(page.getByTestId('swatch-hud-hex')).toHaveValue('#ffffff');
+  await expect(page.getByTestId('swatch-low-hex')).toHaveValue('#ffffff');
 
   // Remembered (saved schemes per viewer; the colours in the piece).
   await addressSettled(page);
@@ -149,33 +147,35 @@ test('schemes: pick, edit a swatch → Custom, save, reapply, delete; remembered
   await tap(page, 'scheme-delete-Moonlit');
   await expect(page.getByTestId('scheme-saved-Moonlit')).toHaveCount(0);
   await expect(scheme(page)).toHaveAttribute('data-value', 'custom');
-  // A swatch's Default button and Theme restore the theme's colours.
-  await tap(page, 'swatch-hud-reset');
-  await expect(page.getByTestId('swatch-hud')).toHaveAttribute('data-set', 'no');
-  await tap(page, 'scheme-theme');
-  await expect(scheme(page)).toHaveAttribute('data-value', 'theme');
+  // A swatch's Default button and Dark restore the theme's colours (and set the theme).
+  await tap(page, 'swatch-low-reset');
+  await expect(page.getByTestId('swatch-low')).toHaveAttribute('data-set', 'no');
+  await tap(page, 'scheme-dark');
+  await expect(scheme(page)).toHaveAttribute('data-value', 'dark');
+  await expect(page.getByTestId('scheme-dark')).toHaveAttribute('aria-pressed', 'true');
   await videoLook(page, (l) => l.colours === undefined);
+  await tap(page, 'scheme-light');
+  await expect(scheme(page)).toHaveAttribute('data-value', 'light');
 });
 
 test('swatches are labelled and keyboard reachable; low contrast warns', async ({
   page,
   browserName,
 }) => {
-  const pick = dialog(page).getByLabel('HUD text', { exact: true });
+  await expect(page.getByTestId('colours-warning')).toHaveCount(0);
+  await tap(page, 'scheme-light');
+  await chooseSegment(page, 'look-bg', 'Solid');
+  const pick = dialog(page).getByLabel('Background colour', { exact: true });
   await expect(pick).toHaveAttribute('type', 'color');
-  const hex = dialog(page).getByLabel('HUD text hex');
+  const hex = dialog(page).getByLabel('Background colour hex');
   await hex.focus();
   // WebKit's Tab skips colour inputs (even with Option), so only check the tab order elsewhere.
   if (browserName === 'webkit') await pick.focus();
   else await page.keyboard.press('Shift+Tab');
   await expect(pick).toBeFocused();
-  await expect(page.getByTestId('colours-warning')).toHaveCount(0);
-  await choose(page, 'export-vtheme', 'Light');
-  await chooseSegment(page, 'look-bg', 'Solid');
   await setHex(page, 'swatch-bg', '#000000');
   await expect(page.getByTestId('colours-warning')).toContainText('Low contrast');
-  await setHex(page, 'swatch-hud', '#f0f0f0');
-  await setHex(page, 'swatch-labels', '#c0c0c0');
+  await setHex(page, 'swatch-bg', '#f0f0f0');
   await expect(page.getByTestId('colours-warning')).toHaveCount(0);
   // Escape in a half-typed hex field reverts it, and leaves the dialog open.
   await hex.fill('#12');

@@ -536,12 +536,7 @@ test('every video option of the old Export dialog is reachable', async ({ page }
   const look = LOOK_CONTROLS.filter((c) => c.kinds.includes('video') && !inVideo.has(c.id));
   expect(look.length).toBeGreaterThan(5);
   const w = workspace(page);
-  for (const id of [
-    'export-vtheme',
-    ...look.map((c) => `look-${c.id}`),
-    'look-pitch-guides',
-    'colours',
-  ])
+  for (const id of [...look.map((c) => `look-${c.id}`), 'look-pitch-guides', 'colours'])
     await expect(w.getByTestId(id).first(), id).toBeVisible();
 });
 

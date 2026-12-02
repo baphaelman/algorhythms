@@ -14,18 +14,11 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import {
-  POSTER_FORMATS,
-  POSTER_SIZES,
-  VIDEO_THEMES,
-  posterPreset,
-  sectionOf,
-} from '../export-options';
+import { POSTER_FORMATS, POSTER_SIZES, posterPreset, sectionOf } from '../export-options';
 import {
   cancelExport,
   closeSurface,
   patch,
-  patchLook,
   previewStats,
   startExport,
   switchMode,
@@ -452,15 +445,6 @@ function PosterOptions({ form, disabled }: { form: ExportForm; disabled: boolean
           </Switch>
         </div>
       )}
-      <Radios
-        legend="Theme"
-        name={`${id}-vtheme`}
-        value={form.look.theme}
-        options={VIDEO_THEMES}
-        disabled={disabled}
-        testId="export-vtheme"
-        onChange={(theme) => patchLook({ theme })}
-      />
       <MarginsField disabled={disabled} />
       <LabelLineToggles disabled={disabled} />
       <LookPanel form={form} kind="poster" disabled={disabled} details={lookDetails} />

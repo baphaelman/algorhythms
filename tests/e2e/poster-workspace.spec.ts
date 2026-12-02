@@ -131,7 +131,7 @@ test('offers Poster: PNG 16:9 with the title, the pixel size, Look without video
 }) => {
   await openExport(page);
   const d = dialog(page);
-  for (const l of ['PNG', '16:9', 'Current']) {
+  for (const l of ['PNG', '16:9']) {
     await expect(d.getByLabel(l, { exact: true })).toBeChecked();
   }
   // Text boxes replace the Title block switch: a new poster has today's title block as two,
@@ -182,7 +182,6 @@ test('every poster option of the old Export dialog is in the workspace', async (
     'export-pheight',
     'export-prows',
     'export-pformat',
-    'export-vtheme',
     'export-section-field',
     ...LOOK_CONTROLS.filter((c) => c.kinds.includes('poster')).map((c) => `look-${c.id}`),
     'look-pitch-guides',
@@ -253,7 +252,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await page.locator('[data-testid="layer-text"][data-id="title"] .ws-layer-name').click();
   await page.keyboard.press('Delete');
   await expect(page.getByTestId('layer-text')).toHaveCount(2);
-  await choose(page, 'export-vtheme', 'Dark');
+  await tap(page, 'scheme-dark');
   await openLook(page);
   await chooseSegment(page, 'look-guides', 'Lines + labels');
   await setRange(page, 'look-width', 1.75);
@@ -297,7 +296,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await setHudOpen(page, false);
 
   await tap(page, 'poster-full-revert');
-  await expect(d.getByLabel('Current', { exact: true })).toBeChecked();
+  await expect(page.getByTestId('colours-scheme')).toHaveAttribute('data-value', /^(light|dark)$/);
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'app');
   await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'off');

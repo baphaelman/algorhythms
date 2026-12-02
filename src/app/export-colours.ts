@@ -12,7 +12,7 @@ import {
   type BackgroundPaint,
   type GradientStop,
 } from '../render/background';
-import { PAINT_KEYS, toHex, themeSwatch, type LookColours, type PaintKey } from '../render/colours';
+import { PAINT_KEYS, toHex, type LookColours, type PaintKey } from '../render/colours';
 import { lchColor, pitchStops } from '../render/palettes';
 import type { ThemeTokens } from '../render/types';
 
@@ -119,20 +119,6 @@ export const GRADIENT_DIRS: readonly { id: GradientForm; label: string }[] = [
 export const GRADIENT_SHAPES: readonly { id: GradientShape; label: string }[] = [
   { id: 'linear', label: 'Linear' },
   { id: 'radial', label: 'Radial' },
-];
-
-/** The element swatches in dialog order, with their labels. */
-export const ELEMENT_SWATCHES: readonly { key: PaintKey; label: string; hint?: string }[] = [
-  { key: 'heads', label: 'Heads and rings', hint: 'follows the lines' },
-  { key: 'playhead', label: 'Playhead' },
-  { key: 'hud', label: 'HUD text' },
-  { key: 'markers', label: 'Moment markers' },
-  { key: 'labels', label: 'Section labels' },
-  { key: 'guides', label: 'Guide lines' },
-  { key: 'beats', label: 'Beat and bar lines' },
-  { key: 'title', label: 'Title text' },
-  { key: 'end', label: 'End-card text' },
-  { key: 'glow', label: 'Glow', hint: 'follows the lines' },
 ];
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -292,11 +278,6 @@ export function removeStop(c: ColoursForm, t: ThemeTokens, i: number): Partial<C
   const stops = gradientStops(c, t);
   if (stops.length <= MIN_STOPS) return {};
   return { bgStops: stops.filter((_, k) => k !== i) };
-}
-
-/** The colour a swatch shows: its own, or the theme's (heads and glow: the ink). */
-export function swatchValue(c: ColoursForm, key: PaintKey, t: ThemeTokens): string {
-  return c[key] ?? toHex(themeSwatch(key, t)) ?? '#000000';
 }
 
 /**

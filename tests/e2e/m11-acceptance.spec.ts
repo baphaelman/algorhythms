@@ -430,7 +430,6 @@ test('colours, glow, vignette and guide notes: the preview, the video frame and 
   // The workspace's artboard is a new canvas: wait for its first draw.
   await switchMode(page, 'Poster');
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-draws', /\d+/);
-  await expect(page.getByTestId('swatch-hud')).toHaveAttribute('data-set', 'yes');
   const png = await clickExportForDownload(page);
   const pngUrl = `data:image/png;base64,${readFileSync(await png.path()).toString('base64')}`;
   await choose(page, 'export-pformat', 'SVG');

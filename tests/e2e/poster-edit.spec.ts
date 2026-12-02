@@ -595,11 +595,7 @@ test('every edit kind is one undo step (M14 acceptance)', async ({ page }) => {
       () => page.getByTestId('export-psize').getByLabel('1:1', { exact: true }).click(),
     ],
     ['rows', null, () => setRange(page, 'export-prows', 3)],
-    [
-      'theme',
-      null,
-      () => page.getByTestId('export-vtheme').getByLabel('Dark', { exact: true }).click(),
-    ],
+    ['theme', null, () => page.getByTestId('scheme-dark').click()],
     ['Look segment', null, () => chooseSegment(page, 'look-guides', 'Lines + labels')],
     ['Look slider', null, () => setRange(page, 'look-width', 1.5)],
     ['margins', null, () => setRange(page, 'margin-all', 10)],

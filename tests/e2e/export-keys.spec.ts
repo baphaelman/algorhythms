@@ -307,10 +307,10 @@ test('every control by keyboard redraws the preview and keeps focus in the works
   await step(
     'theme Dark',
     async () => {
-      await radio('export-vtheme', 'Light');
-      await key('ArrowRight');
+      await at('scheme-dark');
+      await key('Enter');
     },
-    'export-vtheme',
+    'scheme-dark',
   );
   await step(
     'guides',
@@ -490,23 +490,23 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'look-colors',
   );
   await step(
-    'HUD hex',
+    'line colour hex',
     async () => {
-      await at('swatch-hud-hex');
+      await at('swatch-one-hex');
       await page.keyboard.press('ControlOrMeta+a');
       await page.keyboard.type('#ff0000');
       await key('Enter');
     },
-    'swatch-hud-hex',
+    'swatch-one-hex',
   );
   // Default hides itself: focus moves to the swatch's hex field.
   await step(
-    'HUD colour Default',
+    'line colour Default',
     async () => {
-      await at('swatch-hud-reset');
+      await at('swatch-one-reset');
       await key('Enter');
     },
-    'swatch-hud-hex',
+    'swatch-one-hex',
   );
   await mode('Video');
   // The YouTube preset opened Opening & ending; Enter closes and reopens it.
@@ -642,7 +642,6 @@ test('the poster workspace by keyboard alone: order, visible focus, Escape back 
     'export-pformat',
     'export-section',
     'export-prows',
-    'export-vtheme',
     'margin-all',
     'show-sectionLabels',
     'look-guides',

@@ -209,7 +209,7 @@ test('the choices reach exportVideo; the download plays at the WAV length', asyn
   await loadShortPiece(page, 3);
   await setZoom(page, 5);
   await openExport(page);
-  await inPoster(page, () => choose(page, 'export-vtheme', 'Dark'));
+  await inPoster(page, () => page.getByTestId('scheme-dark').click());
   await choose(page, 'export-camera', 'Follow');
   await choose(page, 'export-aspect', '9:16');
   await choose(page, 'export-vsize', '720p');
@@ -242,7 +242,7 @@ test('the choices reach exportVideo; the download plays at the WAV length', asyn
 
   // Whole piece sends no window; Light is passed as is.
   await choose(page, 'export-camera', 'Whole piece');
-  await inPoster(page, () => choose(page, 'export-vtheme', 'Light'));
+  await inPoster(page, () => page.getByTestId('scheme-light').click());
   await choose(page, 'export-fps', '60 fps');
   await clickExportForDownload(page);
   const whole = (await lastRequest(page))!.options;
@@ -389,7 +389,7 @@ test('Escape cancels a running video export and leaves the workspace', async ({ 
 test('remembers the video choices across closing and other formats', async ({ page }) => {
   await openExport(page);
   await inPoster(page, async () => {
-    await choose(page, 'export-vtheme', 'Light');
+    await page.getByTestId('scheme-light').click();
     await setSwitch(page, 'look-pulse', false);
   });
   await choose(page, 'export-aspect', '1:1');
@@ -413,9 +413,7 @@ test('remembers the video choices across closing and other formats', async ({ pa
   await openHud(page);
   for (const it of DEFAULT_HUD) await expect(page.getByTestId(`hud-${it}`)).not.toBeChecked();
   await switchMode(page, 'Poster');
-  await expect(
-    page.getByTestId('export-vtheme').getByLabel('Light', { exact: true }),
-  ).toBeChecked();
+  await expect(page.getByTestId('scheme-light')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('look-pulse')).not.toBeChecked();
 });
 
