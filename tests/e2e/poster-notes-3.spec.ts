@@ -5,6 +5,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { setRange } from './export-diag';
 import { closeLayers, openLayers, openPoster } from './export-open';
 import type { Piece } from '../../src/core/types';
@@ -92,6 +93,7 @@ test.beforeEach(async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page); // the default video and poster, not its gallery look (O3)
   await openPoster(page);
   await expect
     .poll(() =>

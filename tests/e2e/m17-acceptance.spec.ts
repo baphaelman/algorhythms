@@ -19,6 +19,7 @@ import {
   setRange,
   setSwitch,
 } from './export-diag';
+import { withoutLook } from './app-hook';
 import { openVideoExport, seekPreview, surface, switchMode, videoWorkspace } from './export-open';
 import type { Piece } from '../../src/core/types';
 import type { PosterLayout, QrObject } from '../../src/render/poster-layout';
@@ -224,6 +225,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
   const m = await maker.newPage();
   await m.goto('./#kite-day');
   await ready(m);
+  await withoutLook(m); // the default video and poster, not its gallery look (O3)
   const here = new URL('./', m.url()).href;
 
   // Video: 9:16, Follow with a set window, a section, title and end cards, a readout moved.
@@ -361,9 +363,9 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
       await p.close();
     }
 
-    // The same SVG and MP4 without their piece are refused with a message.
+    // The same SVG and MP4 without their piece are refused with a message (on Moonwater: no stored look).
     const p = await other.newPage();
-    await p.goto('./#kite-day');
+    await p.goto('./#moonwater');
     await ready(p);
     const bare = svg.bytes.toString('utf8').replace(/<metadata>[\s\S]*?<\/metadata>/, '');
     expect(bare).not.toContain('algorhythms:piece');
@@ -380,7 +382,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
         'This file has no AlgoRhythms piece in it',
       );
       await expect(p.getByTestId('watch-view')).toHaveCount(0);
-      expect((await pieceOf(p)).meta.title).toBe('Kite Day');
+      expect((await pieceOf(p)).meta.title).toBe('Moonwater');
       expect((await pieceOf(p)).video).toBeUndefined();
     }
   } finally {
@@ -447,12 +449,12 @@ test.describe('old pieces, files and links open as before M17', () => {
     browser,
   }) => {
     test.setTimeout(120_000);
-    await page.goto('./?example=kite-day');
+    await page.goto('./?example=moonwater');
     const ctx = await contextWith(browser, page, OTHER_PREFS, 'dark');
     try {
       // A file saved before M17 (examples/tidewater-hymn at f582c4a), by Menu → Open.
       const file = await ctx.newPage();
-      await file.goto('./#kite-day');
+      await file.goto('./#moonwater');
       await ready(file);
       const json = readFileSync(new URL('pre-m17-tidewater-hymn.algorhythms.json', FIXTURES));
       expect(json.toString('utf8')).not.toMatch(/"(video|poster)"/);
@@ -473,9 +475,10 @@ test.describe('old pieces, files and links open as before M17', () => {
       await asBefore(link, 'Tidewater Hymn');
       await link.close();
 
+      // An example without a stored look (O3; the five gallery songs carry theirs).
       const example = await ctx.newPage();
-      await example.goto('./#kite-day');
-      await asBefore(example, 'Kite Day');
+      await example.goto('./#moonwater');
+      await asBefore(example, 'Moonwater');
       await example.close();
     } finally {
       await ctx.close();
