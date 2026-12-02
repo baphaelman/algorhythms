@@ -103,7 +103,7 @@ export const LINE_MODES: readonly { id: LineMode; label: string }[] = [
 ];
 
 export const BACKGROUND_MODES: readonly { id: BackgroundMode; label: string }[] = [
-  { id: 'theme', label: 'Default' },
+  { id: 'theme', label: 'Plain' },
   { id: 'solid', label: 'Solid' },
   { id: 'gradient', label: 'Gradient' },
   { id: 'transparent', label: 'Transparent' },

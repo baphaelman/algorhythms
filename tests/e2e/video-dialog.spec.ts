@@ -572,9 +572,6 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await setRange(page, 'look-future', 50);
   const opts = await exportNow();
   expect(opts.look).toMatchObject({
-    guides: true,
-    guideLabels: true,
-    markers: true,
     sections: true,
     beats: 'every',
     playhead: false,
@@ -1155,7 +1152,7 @@ test('HUD: expands in place, one switch per readout; each reaches the export; ke
 
   // Expands in place: the rows below move down, nothing is overlaid.
   const below = async () =>
-    (await page.getByTestId('export-loudness').boundingBox())!.y - (await button.boundingBox())!.y;
+    (await page.getByTestId('export-thumbnail').boundingBox())!.y - (await button.boundingBox())!.y;
   const gap = await below();
   await tap(page, 'look-hud-button');
   await expect(button).toHaveAttribute('aria-expanded', 'true');

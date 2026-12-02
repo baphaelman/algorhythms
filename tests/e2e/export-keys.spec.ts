@@ -145,12 +145,12 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     'export-aspect',
     'export-vsize',
     'export-quality',
+    'export-loudness',
     'video-frame',
     'export-camera',
     'look-future',
     'look-hud-button',
     'hud-formula',
-    'export-loudness',
     'export-thumbnail',
     'export-description',
     'export-section',
@@ -456,7 +456,7 @@ test('every control by keyboard redraws the preview and keeps focus in the works
   await step(
     'background Solid',
     async () => {
-      await radio('look-bg', 'Default');
+      await radio('look-bg', 'Plain');
       await key('ArrowRight');
     },
     'look-bg',
@@ -553,8 +553,8 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'preview time',
     async () => {
       await at('timeline-playhead');
-      // One transport: the video opens at the player's time (0 here), so step forward.
-      await key('ArrowRight');
+      // The ending card moved the preview to the video's end: Home goes to its start.
+      await key('Home');
     },
     'timeline-playhead',
   );

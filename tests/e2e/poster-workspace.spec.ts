@@ -285,7 +285,8 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await openLook(page);
   const d = dialog(page);
   await expect(d.getByLabel('1:1', { exact: true })).toBeChecked();
-  await expect(page.getByTestId('scheme-dark')).toHaveAttribute('aria-pressed', 'true');
+  // Own line colours: the scheme row shows Custom (Light / Dark are the theme's own colours).
+  await expect(page.getByTestId('colours-scheme')).toHaveAttribute('data-value', 'custom');
   await expect(page.getByTestId('look-width')).toHaveValue('1.75');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'one');
   await expect(page.getByTestId('layer-text')).toHaveCount(2);

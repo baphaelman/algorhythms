@@ -158,7 +158,7 @@ export async function showGroup(page: Page, group: string, on = true): Promise<v
  */
 export async function selectCard(page: Page, card: 'opening' | 'ending'): Promise<void> {
   const fields = page.getByTestId('card-fields');
-  if ((await fields.getAttribute('data-card').catch(() => null)) === card) return;
+  if ((await fields.count()) > 0 && (await fields.getAttribute('data-card')) === card) return;
   const real = page.getByTestId(`card-${card}`);
   await ((await real.count()) > 0 ? real : page.getByTestId(`card-add-${card}`)).click();
   await expect(fields).toHaveAttribute('data-card', card);
