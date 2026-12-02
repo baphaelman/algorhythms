@@ -5,7 +5,7 @@
  */
 
 import { inPartScope, partOf, partScope, renamePartIn, type PartScope } from '../../core/parts';
-import type { Moment, Piece, Pitch, VoiceDef, VoiceId } from '../../core/types';
+import type { LineGain, Moment, Piece, Pitch, VoiceDef, VoiceId } from '../../core/types';
 import { normalizeRange, patchVoice, setVoiceSend, type SendKey, type VoicePatch } from './voices';
 
 /** Part names in order of first appearance in the pool ('' excluded). */
@@ -76,7 +76,10 @@ export function renamePart(piece: Piece, from: string, to: string): Piece {
     const target = renamePartIn(m.target, from, name);
     return target === m.target ? m : { ...m, target };
   });
-  return { ...piece, voices, moments };
+  const out = { ...piece, voices, moments };
+  if (piece.lineGains?.some((r) => r.part === from))
+    out.lineGains = piece.lineGains.map((r) => (r.part === from ? { ...r, part: name } : r));
+  return out;
 }
 
 /**
@@ -102,7 +105,26 @@ export function deletePart(piece: Piece, part: string): Piece {
     else delete next.target;
     return next;
   });
-  return { ...piece, voices, moments };
+  return setLineGain({ ...piece, voices, moments }, part, null);
+}
+
+/** The louder line of `part` (M13 one line louder, the editor keeps one per part), or null. */
+export function lineGainOf(piece: Piece, part: string): LineGain | null {
+  return piece.lineGains?.find((r) => r.part === part) ?? null;
+}
+
+/** Sets (or with null removes) the louder line of `part`; `lineGains` goes when empty. */
+export function setLineGain(
+  piece: Piece,
+  part: string,
+  rule: { line: LineGain['line']; db: number } | null,
+): Piece {
+  const rest = (piece.lineGains ?? []).filter((r) => r.part !== part);
+  const next = rule ? [...rest, { part, line: rule.line, db: rule.db }] : rest;
+  const out = { ...piece };
+  if (next.length > 0) out.lineGains = next;
+  else delete out.lineGains;
+  return rule === null && rest.length === (piece.lineGains?.length ?? 0) ? piece : out;
 }
 
 /** Applies `patch` (or a per-voice patch) to every voice of `part`, as one recipe. */

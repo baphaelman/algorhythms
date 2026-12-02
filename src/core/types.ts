@@ -152,6 +152,11 @@ export interface Glide {
   order: GlideOrder;
   /** Easing curve of each glide. */
   ease: EaseRef;
+  /**
+   * Roll (M13): while a line glides, its struck timbre re-strikes every `roll` seconds (> 0) at
+   * the gliding pitch, as a marimba roll. Absent or 0: off. Lines under a pulse are left to it.
+   */
+  roll?: Seconds;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -318,6 +323,11 @@ export interface ChordMoment extends MomentBase {
    * pitch i goes to the i-th voice brought in (the target's listed voices, else pool order).
    */
   byVoice?: boolean;
+  /**
+   * M13: fade-in when it establishes from silence (absent: `defaults.fades.establish`, 0.5 s;
+   * 0 cuts in).
+   */
+  fadeIn?: Seconds;
 }
 
 /** All targeted voices go to one pitch (or its nearest octaves). From silence it establishes. */
@@ -325,6 +335,8 @@ export interface UnisonMoment extends MomentBase {
   type: 'unison';
   /** The pitch, or 'center' (middle of the targeted voices) or 'tonic' (of the key in effect). */
   pitch: Pitch | 'center' | 'tonic';
+  /** M13: fade-in when it establishes from silence (as `ChordMoment.fadeIn`). */
+  fadeIn?: Seconds;
   /** Each voice goes to the nearest octave of the pitch class instead. */
   octaves: boolean;
 }
@@ -506,6 +518,8 @@ export interface LevelMoment extends MomentBase {
   gain: number;
   /** Ramp length. */
   over: Seconds;
+  /** M13: the shortest ramp (absent: `defaults.fades.levelMin`, 30 ms); 0 lets `over: 0` step. */
+  minOver?: Seconds;
 }
 
 /**
@@ -548,6 +562,11 @@ export interface PulseMoment extends MomentBase {
   restart?: Seconds;
   /** Each hit re-strikes the timbre's articulation. Absent means true. */
   strike?: boolean;
+  /**
+   * M13: per-hit syllables, cycling with the steps (step k takes syllables[k mod length]): each
+   * names a timbre, or on a formant timbre sings its vowel (core/syllables.ts). Absent: none.
+   */
+  syllables?: string[];
 }
 
 /** One note of a tune (revision 9): its pitch, held for `len` seconds; or a rest (revision 10). */
@@ -601,6 +620,12 @@ export interface TuneMoment extends MomentBase {
    * drops `fit` when the notes are edited by hand. The compiler ignores it.
    */
   fit?: TuneFit;
+  /**
+   * M13: fade-out at its rests and fade-in of the notes coming back after them (absent:
+   * `defaults.fades.restOut` 0.2 s and `restIn` 50 ms).
+   */
+  restOut?: Seconds;
+  restIn?: Seconds;
 }
 
 /** A tune's fit to the chords (M10b-5). */
@@ -707,9 +732,11 @@ export interface Timbre {
   /**
    * Breath noise (M6): white noise through a band-pass centred on f, of −3 dB width
    * `bandwidth`·f (0 < bandwidth ≤ 8), at `level` (0..4) times the tone's RMS, under the voice's
-   * envelope.
+   * envelope. M13: `hz` (20..20000) centres the band there instead of on f (its width is then
+   * `bandwidth`·hz); `only` turns the tone off (no harmonics), so the timbre is noise alone, at
+   * `level` times a unit sine's RMS (percussion).
    */
-  noise?: { level: number; bandwidth: number };
+  noise?: { level: number; bandwidth: number; hz?: number; only?: boolean };
   /** Spectral tilt in dB/octave, and how strongly the tilt follows pitch. */
   brightness: { tilt: number; track: number };
   /**
@@ -737,6 +764,12 @@ export interface Timbre {
    * vowel then stays put as the pitch moves. Absent = no formant shaping.
    */
   formants?: { hz: number; bw: number; gain: number }[];
+  /**
+   * Phases of the table partials (M13): 'low-crest' fits them to this timbre's spectrum so its
+   * crest factor is low (about 3 dB lower for formant voices); 'fixed' is one sequence for every
+   * timbre (before M13). Absent: 'low-crest' with formants, else 'fixed'. Not the additive path.
+   */
+  phase?: 'low-crest' | 'fixed';
   /**
    * Slow seeded random wander, different per voice: pitch by up to about ±`cents`, changing at
    * roughly `rate` Hz, and optionally amplitude by about ±`amp` (a fraction). Absent = none.
@@ -1223,6 +1256,17 @@ export interface LoopRegion {
 /** Tuning system. Only 12-TET ships in v1; Scala is Later. */
 export type TuningSystem = { kind: '12tet' } | { kind: 'scala'; scl: string; kbm?: string };
 
+/**
+ * One line louder (M13): `db` (−24…24) on one line of `part` ('' = voices with no part): its top
+ * or bottom line by pitch, or its note `line` (1-based, the part's voices in pool order). Outside
+ * the level timeline, so level moments don't overwrite it (compiler/line-gain.ts).
+ */
+export interface LineGain {
+  part: string;
+  line: 'top' | 'bottom' | number;
+  db: number;
+}
+
 /** The document the user edits: a few KB of JSON (P4). */
 export interface Piece {
   /** Always 'algorhythms'. */
@@ -1242,8 +1286,15 @@ export interface Piece {
   };
   /** Initial key; `key` moments change it. */
   key: Key;
-  /** Defaults merged under each moment's partial glide. */
-  defaults: { glide: Glide };
+  /**
+   * Defaults merged under each moment's partial glide. `fades` (M13; compiler/fades.ts): the
+   * establishing fade-in, tune rest fade-out and comeback, and the shortest level ramp, each
+   * absent = the default (0.5 s, 0.2 s, 50 ms, 30 ms).
+   */
+  defaults: {
+    glide: Glide;
+    fades?: { establish?: Seconds; restOut?: Seconds; restIn?: Seconds; levelMin?: Seconds };
+  };
   /** The voice pool (max 32). Array index = pool index, used for every tie-break. */
   voices: VoiceDef[];
   /** All moments. Array order breaks ties between moments with equal `at`. */
@@ -1252,6 +1303,8 @@ export interface Piece {
   timbres: Record<string, Timbre>;
   /** Master FX. */
   mix: MixSettings;
+  /** M13: lines made louder or quieter within their part; absent = none. */
+  lineGains?: LineGain[];
   /** End of the piece: `at` absent means last activity + 4 s; `fade` is the closing fade. */
   end: { at?: Seconds; fade: Seconds };
   /** View settings. */
@@ -1374,6 +1427,8 @@ export interface PulseRecord {
    * starts a new note there. Not in the flat layout (the DSP plays it as any striking hit).
    */
   restrike?: true;
+  /** M13: the hit's syllable (`PulseMoment.syllables`); the timbre timeline follows it. */
+  syllable?: string;
 }
 
 /**
@@ -1425,6 +1480,11 @@ export interface CompiledVoice {
   timbre: TimbreChange[];
   /** Level timeline, sorted; the level is 1 before the first entry. */
   level: LevelChange[];
+  /**
+   * M13 one line louder (`Piece.lineGains`): a second level timeline, read the same way and
+   * multiplied in by the DSP only (not drawn). Absent: 1 throughout.
+   */
+  trim?: LevelChange[];
   /**
    * Weight timeline, sorted (revision 8): the weight is 1 before the first entry. Absent or empty:
    * 1 throughout. Merged lines sum their weights; splits share them out.

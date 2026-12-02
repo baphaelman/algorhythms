@@ -21,6 +21,7 @@ import type {
   TimbreChange,
   TimbreMoment,
 } from '../../../src/core/types';
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { piece, type MomentInput } from './compiler-fixtures';
 
 const EXAMPLES = join(import.meta.dirname, '../../../examples');
@@ -233,7 +234,12 @@ describe('timbre moment: compile', () => {
 
 describe('timbre moment: no pitch effect', () => {
   it('leaves every example’s pitch, levels, lives, harmony and keys as they were', () => {
-    for (const p of examples()) {
+    // Classic fades: with fades by default a struck timbre keeps its strike (no establishing or
+    // comeback fade), so a timbre moment changes lives' fade-ins on purpose (fades.test.ts).
+    for (const p of examples().map((q) => ({
+      ...q,
+      defaults: { ...q.defaults, fades: { ...FADES_CLASSIC } },
+    }))) {
       const before = compile(p);
       const d = before.duration;
       const extra: Moment[] = [

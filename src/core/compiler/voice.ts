@@ -104,6 +104,8 @@ export interface RestSpan {
   to: Seconds;
   /** The comeback's fade-in. */
   fadeIn: Seconds;
+  /** Fade-out at the rest's start (M13). */
+  out: Seconds;
 }
 
 /** A birth (§7.4): never cancelled. */
@@ -393,6 +395,8 @@ export class VoiceRun {
    * next move brings it back (`compile.ts startMove`). `finish` cuts its lives (`cutRests`).
    */
   restFrom = NaN;
+  /** M13: the fade-out of the rest the line is in (the resting tune's `restOut`, else the piece's). */
+  restOut = 0;
   /** Finished rests, in order (append-only). */
   readonly rests: RestSpan[] = [];
 
@@ -415,7 +419,7 @@ export class VoiceRun {
   /** Ends the rest at t; the line comes back fading in over `fadeIn` (Infinity: it never does). */
   endRest(t: Seconds, fadeIn: Seconds): void {
     if (!this.resting) return;
-    this.rests.push({ from: this.restFrom, to: t, fadeIn });
+    this.rests.push({ from: this.restFrom, to: t, fadeIn, out: this.restOut });
     this.restFrom = NaN;
   }
 

@@ -103,13 +103,19 @@
   white-space: nowrap;
 }
 
+/* A control with no readout spans the slider and readout columns. */
+.sd-span {
+  grid-column: span 2;
+  justify-self: start;
+}
+
 .sd-out {
   white-space: nowrap;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
-.sd-section:has(input[type='checkbox']:not(:checked)) .sd-row > * {
+.sd-section:has(legend input[type='checkbox']:not(:checked)) .sd-row > * {
   opacity: 0.5;
 }
 

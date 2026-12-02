@@ -16,13 +16,16 @@ import {
 import { landing } from '../../../core/compiler/glide';
 import { activeAt, segmentAt } from '../../../core/query';
 import { partScope } from '../../../core/parts';
+import { isStruck, timbreNamed } from '../../../core/timbres';
 import type {
   CompiledScore,
   EaseRef,
   Glide,
   GlideArrive,
   Key,
+  Moment,
   MomentId,
+  Piece,
   Pitch,
   Seconds,
   Segment,
@@ -116,6 +119,52 @@ export function arriveGlide(
   delete rest.arrive;
   const next = want === (fallback ?? 'together') ? rest : { ...rest, arrive: want };
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Default roll interval when Roll is switched on: an eighth of a beat at the grid tempo, else 0.1 s. */
+export function rollDefault(piece: Piece): number {
+  const bpm = piece.view.gridBpm;
+  return bpm && bpm > 0 ? Math.round((60 / bpm / 8) * 1e6) / 1e6 : 0.1;
+}
+
+/**
+ * The glide patch for Roll (M13, `glide.roll`): `roll` s, or off (0 over a default roll, else the
+ * field removed). Undefined when no glide field is left.
+ */
+export function rollGlide(
+  glide: Partial<Glide> | undefined,
+  fallback: number | undefined,
+  roll: number | null,
+): Partial<Glide> | undefined {
+  const rest = { ...glide };
+  delete rest.roll;
+  const next =
+    roll !== null && roll > 0
+      ? roll === fallback
+        ? rest
+        : { ...rest, roll }
+      : fallback !== undefined && fallback > 0
+        ? { ...rest, roll: 0 }
+        : rest;
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * True when a moment can move a struck line (M13 roll): a voice it may target has a struck
+ * timbre, as its voice sets it or a timbre moment changes it to.
+ */
+export function rollApplies(m: Moment, piece: Piece): boolean {
+  const scope = partScope(m.target);
+  const t = m.target;
+  const listed = t && t !== 'all' && 'voices' in t ? t.voices : null;
+  const voices = piece.voices.filter(
+    (v) =>
+      (listed === null || listed.includes(v.id)) &&
+      (scope === null || scope.names.includes(v.part ?? '') !== scope.except),
+  );
+  const names = new Set(voices.map((v) => v.timbre));
+  for (const x of piece.moments) if (x.type === 'timbre') names.add(x.preset);
+  return [...names].some((n) => isStruck(timbreNamed(n, piece.timbres)));
 }
 
 /**

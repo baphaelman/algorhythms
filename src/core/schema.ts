@@ -142,6 +142,9 @@ export const GlideSchema = z.looseObject({
     .describe('Land on the beat: `at` is when the voices arrive (absent = false).'),
   order: z.enum(GLIDE_ORDERS).default(DEFAULT_GLIDE.order),
   ease: EaseSchema.default(DEFAULT_GLIDE.ease),
+  roll: nonNegative
+    .optional()
+    .describe('Struck timbres re-strike every `roll` s while gliding (0: off).'),
 });
 
 /** A moment's partial glide: merged over the defaults at compile time, so nothing is filled. */
@@ -153,6 +156,7 @@ export const PartialGlideSchema = z.looseObject({
   land: z.boolean().optional(),
   order: z.enum(GLIDE_ORDERS).optional(),
   ease: EaseSchema.optional(),
+  roll: nonNegative.optional(),
 });
 
 export const VoiceSelectorSchema = z.union([
@@ -208,6 +212,9 @@ const D = MOMENT_DEFAULTS;
 
 const MOMENT_SCHEMAS = {
   chord: z.looseObject({
+    fadeIn: nonNegative
+      .optional()
+      .describe('Fade-in when it establishes from silence (M13; absent: the piece default).'),
     type: z.literal('chord'),
     ...momentBase,
     notes: NoteSetSchema,
@@ -230,6 +237,9 @@ const MOMENT_SCHEMAS = {
       .describe('Pitches go to the voices in order, unsorted (lines may cross).'),
   }),
   unison: z.looseObject({
+    fadeIn: nonNegative
+      .optional()
+      .describe('Fade-in when it establishes from silence (M13; absent: the piece default).'),
     type: z.literal('unison'),
     ...momentBase,
     pitch: z.union([pitch, z.enum(['center', 'tonic'])]).default(D.unison.pitch),
@@ -363,6 +373,9 @@ const MOMENT_SCHEMAS = {
   pin: z.looseObject({ type: z.literal('pin'), ...momentBase, voice: id, pitch }),
   key: z.looseObject({ type: z.literal('key'), ...momentBase, key: KeySchema }),
   level: z.looseObject({
+    minOver: nonNegative
+      .optional()
+      .describe('Shortest ramp (M13; absent: the piece default, 30 ms).'),
     type: z.literal('level'),
     ...momentBase,
     gain: nonNegative,
@@ -408,8 +421,18 @@ const MOMENT_SCHEMAS = {
       .boolean()
       .optional()
       .describe("Each hit re-strikes the timbre's articulation (absent: true)."),
+    syllables: z
+      .array(z.string().min(1).max(64))
+      .min(1)
+      .max(256)
+      .optional()
+      .describe(
+        'Per-hit syllables cycling with the steps: a timbre name, or a vowel on a formant timbre.',
+      ),
   }),
   tune: z.looseObject({
+    restOut: nonNegative.optional().describe('Fade-out at its rests (M13; absent: 0.2 s).'),
+    restIn: nonNegative.optional().describe('Fade-in of a note after a rest (M13; absent: 50 ms).'),
     type: z.literal('tune'),
     ...momentBase,
     notes: z
@@ -584,6 +607,15 @@ export const TimbreSchema = z.looseObject({
         .positive()
         .max(8)
         .describe('Band-pass width around f, as a fraction of f (Q = 1/bandwidth).'),
+      hz: z
+        .number()
+        .min(20)
+        .max(20000)
+        .optional()
+        .describe(
+          'Fixed band centre in Hz (absent: the pitch); the width is then a fraction of it.',
+        ),
+      only: z.boolean().optional().describe('Tone off: the timbre is the noise alone.'),
     })
     .optional()
     .describe('Breath noise through a band-pass tracking the pitch.'),
@@ -621,6 +653,12 @@ export const TimbreSchema = z.looseObject({
     .max(8)
     .optional()
     .describe('Fixed-Hz formant resonances applied to the harmonics.'),
+  phase: z
+    .enum(['low-crest', 'fixed'])
+    .optional()
+    .describe(
+      "Partial phases: fitted for a low crest factor, or one fixed sequence (absent: 'low-crest' with formants).",
+    ),
   drift: z
     .looseObject({ cents: nonNegative, rate: nonNegative, amp: nonNegative.optional() })
     .optional()
@@ -1083,7 +1121,22 @@ export const PieceSchema = z
     seed: z.number().int().default(0).describe('Piece seed; moment seeds derive from it.'),
     tuning: TuningSchema.prefault({}),
     key: KeySchema.default(() => cloneJson(DEFAULT_KEY) as z.output<typeof KeySchema>),
-    defaults: z.looseObject({ glide: GlideSchema.prefault({}) }).prefault({}),
+    defaults: z
+      .looseObject({
+        glide: GlideSchema.prefault({}),
+        fades: z
+          .looseObject({
+            establish: nonNegative.optional(),
+            restOut: nonNegative.optional(),
+            restIn: nonNegative.optional(),
+            levelMin: nonNegative.optional(),
+          })
+          .optional()
+          .describe(
+            'Fades (M13): establishing fade-in, tune rest fade-out and comeback, shortest level ramp (s).',
+          ),
+      })
+      .prefault({}),
     voices: z
       .array(VoiceSchema)
       .default(() => defaultVoices() as z.output<typeof VoiceSchema>[])
@@ -1091,6 +1144,17 @@ export const PieceSchema = z
     moments: z.array(MomentSchema).default(() => []),
     timbres: z.record(z.string(), TimbreSchema).default(() => ({})),
     mix: MixSchema.prefault({}),
+    lineGains: z
+      .array(
+        z.looseObject({
+          part: z.string(),
+          line: z.union([z.enum(['top', 'bottom']), z.number().int().min(1)]),
+          db: z.number().min(-24).max(24),
+        }),
+      )
+      .max(64)
+      .optional()
+      .describe('One line louder (M13): dB on the top, bottom or n-th note of a part.'),
     end: z
       .looseObject({ at: seconds.optional(), fade: nonNegative.default(DEFAULT_END_FADE) })
       .prefault({}),

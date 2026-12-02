@@ -122,6 +122,7 @@
 .vd-pan,
 .vd-gain,
 .vd-range,
+.vd-louder,
 .vd-color {
   display: inline-flex;
   align-items: center;

@@ -21,6 +21,9 @@ import {
   landNote,
   partPick,
   pickTarget,
+  rollApplies,
+  rollDefault,
+  rollGlide,
   targetMode,
   togglePart,
   type TargetMode,
@@ -223,6 +226,10 @@ export function GlideFields({ m, piece }: { m: Moment; piece: Piece }) {
   const length = fieldSetter<number>(m.id, 'Edit glide length', glidePatch('length'));
   const stagger = fieldSetter<number>(m.id, 'Edit stagger', glidePatch('stagger'));
   const jitter = fieldSetter<number>(m.id, 'Edit jitter', glidePatch('jitter'));
+  const rollOn = (g.roll ?? 0) > 0;
+  const roll = fieldSetter<number>(m.id, 'Edit roll', (x, v) => ({
+    glide: rollGlide(x.glide, piece.defaults.glide.roll, v),
+  }));
   const bz = typeof g.ease === 'object' ? g.ease : null;
   const curve: EaseName = bz ? 'bezier' : (g.ease as EaseName);
   // Smoothstep has no chip of its own (§11.3); show one only while it is the curve.
@@ -293,6 +300,42 @@ export function GlideFields({ m, piece }: { m: Moment; piece: Piece }) {
               )
             }
           />
+        </>
+      )}
+      {(rollOn || rollApplies(m, piece)) && (
+        <>
+          <CheckField
+            label="Roll"
+            checked={rollOn}
+            testId="insp-roll"
+            title="Struck sounds re-strike while they glide"
+            onChange={(on) =>
+              updateMoment(
+                m.id,
+                {
+                  glide: rollGlide(
+                    m.glide,
+                    piece.defaults.glide.roll,
+                    on ? rollDefault(piece) : null,
+                  ),
+                },
+                on ? 'Roll on' : 'Roll off',
+              )
+            }
+          />
+          {rollOn && (
+            <NumberField
+              label="Every"
+              unit="s"
+              value={g.roll!}
+              set={roll}
+              min={0.02}
+              max={2}
+              step={0.01}
+              slider={{ min: 0.02, max: 0.5 }}
+              testId="insp-roll-every"
+            />
+          )}
         </>
       )}
       {glides(m) && (

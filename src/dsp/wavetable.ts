@@ -20,9 +20,14 @@
  * shifted (by up to the mip spacing), so formant timbres get finer mips: FORMANT_MIPS_PER_OCTAVE
  * per octave instead of one. A set records its spacing in `mipsPerOctave`.
  *
- * Loudness: tables are scaled so that, at middle C, the timbre has the RMS of a unit sine. Partial
- * phases are fixed per partial index (a Schroeder-like sequence, to keep the crest factor low), so
- * adjacent mips and different timbres crossfade without comb filtering.
+ * Loudness: tables are scaled so that, at middle C, the timbre has the RMS of a unit sine.
+ *
+ * Phases (`Timbre.phase`, M13): one set per timbre, shared by all its mips, so adjacent mips
+ * crossfade without comb filtering. 'fixed' (the default without formants) is a Schroeder sequence
+ * for a flat spectrum, the same for every timbre. 'low-crest' (the default with formants) is fitted
+ * to the timbre's own spectrum (`lowCrestPhases`): formants put the energy on a few partials, which
+ * the flat sequence leaves nearly in phase (a crest factor of about 9 dB). Timbre crossfades read
+ * each set's phases from `coherence`.
  */
 
 import type { Timbre } from '../core/types';
@@ -136,8 +141,12 @@ export interface TimbreParams {
   fmTop: number;
   /** Breath noise (M6): RMS relative to the tone's (unit-sine RMS at middle C); 0 = off. */
   noiseLevel: number;
-  /** Breath noise band-pass −3 dB width as a fraction of f (Q = 1 / bandwidth). */
+  /** Breath noise band-pass −3 dB width as a fraction of its centre (Q = 1 / bandwidth). */
   noiseBandwidth: number;
+  /** Fixed noise centre in Hz, or 0 when it follows the pitch (M13). */
+  noiseHz: number;
+  /** 1 when the tone is off (`noise.only`: zero tables, noise alone), else 0 (M13). */
+  noiseOnly: number;
   /** Inharmonicity (M6): nonzero uses the additive path (`WavetableSet.partialRatio`). */
   stretch: number;
   /**
@@ -234,6 +243,8 @@ function extParams(
   | 'fmTop'
   | 'noiseLevel'
   | 'noiseBandwidth'
+  | 'noiseHz'
+  | 'noiseOnly'
   | 'stretch'
   | 'strikeEnv'
 > {
@@ -257,6 +268,11 @@ function extParams(
     noiseLevel: level,
     noiseBandwidth:
       level > 0 ? Math.min(8, Math.max(0.01, finiteOr(t.noise?.bandwidth ?? 1, 1))) : 1,
+    noiseHz:
+      level > 0 && t.noise?.hz !== undefined
+        ? Math.min(20000, Math.max(20, finiteOr(t.noise.hz, 1000)))
+        : 0,
+    noiseOnly: t.noise?.only === true ? 1 : 0,
     stretch,
     strikeEnv: held < 1 || cleanStrikePartials(t).length > 0 ? 1 : 0,
   };
@@ -337,9 +353,139 @@ export function formantGain(
   return g;
 }
 
-/** Phase of partial n (1-based), fixed per n so every table agrees. */
+/** Phase of partial n (1-based) in the 'fixed' set (and on the additive path). */
 function partialPhase(n: number): number {
   return (Math.PI * (n - 1) * n) / MAX_HARMONICS;
+}
+
+/** 'low-crest' fit: pitches (G2 up by thirds of an octave to G5), points per cycle, passes. */
+const FIT_LOW_HZ = 97.99885899543733;
+const FIT_PITCHES = 10;
+const FIT_POINTS = 256;
+const FIT_PASSES = 3;
+const FIT_TRIES = 8;
+
+/** True when a timbre's tables use the 'low-crest' phases (`Timbre.phase`; default with formants). */
+export function usesLowCrest(t: Timbre): boolean {
+  if (t.phase === 'low-crest') return true;
+  if (t.phase === 'fixed') return false;
+  return cleanFormants(t).length > 0;
+}
+
+/**
+ * Phases fitted to a timbre's spectrum (deterministic, portable math). The spectra at FIT_PITCHES
+ * pitches (G2…G5, as the mips shape them), each normalised to unit power, start from Schroeder's
+ * phases for their mean power spectrum (θ_n = −2π Σ_{l<n} (n − l)·p_l); then each partial's phase
+ * in turn tries FIT_TRIES offsets of a turn, keeping one when it lowers the product of the peaks
+ * (the mean crest factor in dB), FIT_PASSES times over. Index 0 = the fundamental.
+ */
+export function lowCrestPhases(t: Timbre): Float64Array {
+  const formants = cleanFormants(t);
+  const baseTilt = finiteOr(t.brightness.tilt, 0);
+  const track = finiteOr(t.brightness.track, 0);
+  const H = MAX_HARMONICS;
+  const P = FIT_POINTS;
+  const amps = new Float64Array(FIT_PITCHES * H);
+  const row = new Float64Array(H);
+  const mean = new Float64Array(H);
+  for (let j = 0; j < FIT_PITCHES; j++) {
+    const f0 = FIT_LOW_HZ * pmath.exp2(j / 3);
+    const octaves = Math.min(3, Math.max(-2, pmath.log2(f0 / REFERENCE_HZ)));
+    mipAmplitudes(t, baseTilt - track * TRACK_DB_PER_OCTAVE * octaves, H, formants, f0, row);
+    let power = 0;
+    for (let k = 0; k < H; k++) power += row[k] * row[k];
+    if (!(power > 0)) continue;
+    const s = 1 / Math.sqrt(power);
+    for (let k = 0; k < H; k++) {
+      amps[j * H + k] = row[k] * s;
+      mean[k] += row[k] * row[k] * s * s;
+    }
+  }
+  const phases = new Float64Array(H);
+  let total = 0;
+  for (let k = 0; k < H; k++) total += mean[k];
+  if (!(total > 0)) return phases;
+  for (let n = 2; n <= H; n++) {
+    let acc = 0;
+    for (let l = 1; l < n; l++) acc += (n - l) * mean[l - 1];
+    const turns = -acc / total;
+    phases[n - 1] = 2 * Math.PI * (turns - Math.floor(turns));
+  }
+  // Waveforms per pitch (x[j·P + i]), and sin/cos of 2π·n·i/P (exact table indices).
+  const sinT = new Float64Array(P);
+  for (let i = 0; i < P; i++) sinT[i] = pmath.sin((2 * Math.PI * i) / P);
+  const x = new Float64Array(FIT_PITCHES * P);
+  const partial = (k: number, phase: number, out: Float64Array): void => {
+    const c = pmath.cos(phase);
+    const s = pmath.sin(phase);
+    for (let i = 0; i < P; i++) {
+      const q = ((k + 1) * i) % P;
+      out[i] = sinT[q] * c + sinT[(q + P / 4) % P] * s;
+    }
+  };
+  const wave = new Float64Array(P);
+  const old = new Float64Array(P);
+  for (let k = 0; k < H; k++) {
+    partial(k, phases[k], wave);
+    for (let j = 0; j < FIT_PITCHES; j++) {
+      const a = amps[j * H + k];
+      if (a !== 0) for (let i = 0; i < P; i++) x[j * P + i] += a * wave[i];
+    }
+  }
+  const cost = (k: number, delta: Float64Array | null): number => {
+    let prod = 1;
+    for (let j = 0; j < FIT_PITCHES; j++) {
+      const a = delta === null ? 0 : amps[j * H + k];
+      let peak = 0;
+      for (let i = 0; i < P; i++) {
+        const y = x[j * P + i] + a * (delta === null ? 0 : delta[i]);
+        const m = y < 0 ? -y : y;
+        if (m > peak) peak = m;
+      }
+      if (peak > 0) prod *= peak;
+    }
+    return prod;
+  };
+  let best = cost(0, null);
+  const delta = new Float64Array(P);
+  for (let pass = 0; pass < FIT_PASSES; pass++) {
+    for (let k = 1; k < H; k++) {
+      let used = false;
+      for (let j = 0; j < FIT_PITCHES && !used; j++) used = amps[j * H + k] > 1e-4;
+      if (!used) continue;
+      partial(k, phases[k], old);
+      let choice = -1;
+      for (let tr = 1; tr < FIT_TRIES; tr++) {
+        let ph = phases[k] + (2 * Math.PI * tr) / FIT_TRIES;
+        if (ph >= 2 * Math.PI) ph -= 2 * Math.PI;
+        partial(k, ph, wave);
+        for (let i = 0; i < P; i++) delta[i] = wave[i] - old[i];
+        const c = cost(k, delta);
+        if (c < best) {
+          best = c;
+          choice = tr;
+        }
+      }
+      if (choice < 0) continue;
+      let ph = phases[k] + (2 * Math.PI * choice) / FIT_TRIES;
+      if (ph >= 2 * Math.PI) ph -= 2 * Math.PI;
+      phases[k] = ph;
+      partial(k, ph, wave);
+      for (let j = 0; j < FIT_PITCHES; j++) {
+        const a = amps[j * H + k];
+        if (a !== 0) for (let i = 0; i < P; i++) x[j * P + i] += a * (wave[i] - old[i]);
+      }
+    }
+  }
+  return phases;
+}
+
+/** The phase of each table partial (index 0 = the fundamental) for a timbre. */
+function tablePhases(t: Timbre): Float64Array {
+  if (usesLowCrest(t)) return lowCrestPhases(t);
+  const out = new Float64Array(MAX_HARMONICS);
+  for (let k = 0; k < MAX_HARMONICS; k++) out[k] = partialPhase(k + 1);
+  return out;
 }
 
 /**
@@ -366,7 +512,9 @@ function mipAmplitudes(
 }
 
 /** Builds the band-limited mip tables of a timbre for a sample rate. Pure. */
-export function buildWavetables(timbre: Timbre, sampleRate: number): WavetableSet {
+export function buildWavetables(given: Timbre, sampleRate: number): WavetableSet {
+  // Tone off (`noise.only`): no harmonics, so the tables (and partials) are silent.
+  const timbre = given.noise?.only === true ? { ...given, harmonics: [] } : given;
   const formants = cleanFormants(timbre);
   const mipsPerOctave = formants.length > 0 ? FORMANT_MIPS_PER_OCTAVE : 1;
   const mipCount = mipCountFor(mipsPerOctave);
@@ -383,6 +531,7 @@ export function buildWavetables(timbre: Timbre, sampleRate: number): WavetableSe
   for (let k = 0; k < MAX_HARMONICS; k++) power += ref[k] * ref[k];
   const scale = power > 0 ? 1 / Math.sqrt(power) : 0;
 
+  const phases = tablePhases(timbre);
   const amps = new Float64Array(MAX_HARMONICS);
   const prevAmps = new Float64Array(MAX_HARMONICS);
   const cycle = new Float64Array(WAVETABLE_SIZE);
@@ -409,7 +558,7 @@ export function buildWavetables(timbre: Timbre, sampleRate: number): WavetableSe
         const a = amps[k] * scale;
         if (a === 0) continue;
         const n = k + 1;
-        const phase = partialPhase(n);
+        const phase = phases[k];
         const step = (2 * Math.PI * n) / WAVETABLE_SIZE;
         for (let i = 0; i < WAVETABLE_SIZE; i++) cycle[i] += a * pmath.sin(step * i + phase);
       }
@@ -430,6 +579,7 @@ export function buildWavetables(timbre: Timbre, sampleRate: number): WavetableSe
     sampleRate,
     mipsPerOctave,
     tableAmps,
+    phases,
     partialRatio,
     partialAmp,
   );
@@ -484,7 +634,7 @@ export function besselJ(z: number, kmax: number, out: Float64Array): void {
 /**
  * The coherence rows of a set (see COH_STRIDE), each at its fundamental, as the voice
  * synthesises it (the blend of the two mips there): partial n of the table (or additive partial i at R_i) is a·sin(2π·R·φ + θ)
- * with θ = partialPhase. FM at ratio r and index β (tracked and capped as in `Voice.synthExt`)
+ * with θ = the table's phase (`tablePhases`; partialPhase on the additive path). FM at ratio r and index β (tracked and capped as in `Voice.synthExt`)
  * splits it into J_k(R·β)·a at R + k·r for every k; a component on a whole multiple of f is
  * locked to the carrier phase (negative multiples fold over with their sign), anything else is
  * free-running and counts as power only. Pure.
@@ -494,6 +644,7 @@ function buildCoherence(
   sampleRate: number,
   mipsPerOctave: number,
   tableAmps: Float64Array,
+  phases: Float64Array,
   partialRatio: Float64Array,
   partialAmp: Float64Array,
 ): Float64Array<ArrayBuffer> {
@@ -538,7 +689,7 @@ function buildCoherence(
       if (a === 0) continue;
       // Additive partial q (among the nonzero ones) starts at q(q+1)/(4·MAX_PARTIALS) cycles
       // (Voice.synthExt): partialPhase(q + 1) too.
-      const theta = partialPhase(q + 1);
+      const theta = additive ? partialPhase(q + 1) : phases[q];
       const cs = pmath.cos(theta);
       const sn = pmath.sin(theta);
       const z = R * beta;

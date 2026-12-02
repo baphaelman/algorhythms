@@ -1,8 +1,8 @@
 /**
  * The Lines drawer (PLAN.md §11.3; was "Notes", phase 1 2026-12-01). Each line keeps its colour,
  * gain, mute, solo and part; each part (and the unassigned lines, or all lines in a piece without
- * parts) has a header with its name, line count, sound, pan, gain, sends and range. What sounds
- * at the start is the moment at t = 0 (M4.5-27), not a drawer setting. Wide layout only. Every
+ * parts) has a header with its name, line count, sound, pan, gain, sends, louder line and range.
+ * What sounds at the start is the moment at t = 0 (M4.5-27), not a drawer setting. Wide layout only. Every
  * change is one undo entry (`edit`), and a slider or colour drag is one gesture. Edits reach the
  * engine through the store's recompile and hot-swap, so playback keeps going.
  */
@@ -31,12 +31,14 @@ import {
   common,
   deletePart,
   freePartName,
+  lineGainOf,
   momentsTargeting,
   partNames,
   partVoices,
   patchPart,
   renameError,
   renamePart,
+  setLineGain,
   setPartRangeBound,
   setPartSend,
 } from '../editor/parts';
@@ -392,6 +394,59 @@ function PartName({ part }: { part: string }) {
 const panText = (pan: number | 'auto' | undefined): string =>
   pan === undefined ? 'Mixed' : pan === 'auto' ? 'auto' : fmtPan(pan);
 
+/**
+ * One line louder (M13, `Piece.lineGains`): which line of `part` (top, bottom or a note) and by
+ * how many dB, kept through level moments. Choosing a line starts at +3 dB.
+ */
+function LouderLine({ part, label }: { part: string; label: string }) {
+  const piece = usePlayer((s) => s.piece);
+  const rule = lineGainOf(piece, part);
+  const voices = partVoices(piece, part);
+  return (
+    <span className="vd-louder">
+      <select
+        aria-label={`Louder line of ${label}`}
+        title="One line louder or quieter; level moments keep it"
+        data-testid="part-louder"
+        value={rule === null ? '' : String(rule.line)}
+        onChange={(e) => {
+          const v = e.target.value;
+          const line = v === 'top' || v === 'bottom' ? v : Number(v);
+          edit(
+            (p) => setLineGain(p, part, v === '' ? null : { line, db: rule?.db ?? 3 }),
+            'Louder line',
+          );
+        }}
+      >
+        <option value="">No louder line</option>
+        <option value="top">Top line</option>
+        <option value="bottom">Bottom line</option>
+        {voices.map((v, i) => (
+          <option key={v.id} value={String(i + 1)}>
+            {v.name ? `${v.name} (${v.id})` : v.id}
+          </option>
+        ))}
+      </select>
+      {rule !== null && (
+        <>
+          <NumberField
+            className="vd-num"
+            value={rule.db}
+            min={-24}
+            max={24}
+            label={`Louder line of ${label}, dB`}
+            testId="part-louder-db"
+            onCommit={(db) =>
+              edit((p) => setLineGain(p, part, { line: rule.line, db }), 'Louder line')
+            }
+          />
+          <span className="vd-note">dB</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 /** A labelled control in a group header. */
 function Field({ k, children }: { k: string; children: ReactNode }) {
   return (
@@ -568,6 +623,11 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                 })}
               </span>
             </Field>
+            {(part !== '' || !grouped) && (
+              <Field k="Louder">
+                <LouderLine part={part} label={label} />
+              </Field>
+            )}
             <Field k="Range">
               <span className="vd-range">
                 <NumberField

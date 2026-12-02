@@ -74,6 +74,7 @@ import type {
   CompiledScore,
   CompiledVoice,
   EaseRef,
+  LevelChange,
   Life,
   PulseRecord,
   Segment,
@@ -141,8 +142,9 @@ export { EaseCode };
  * v3 (M4.5-29): per-voice weight records (`FlatVoice.weights`, revision 8).
  * v4 (R9-3a): per-voice pulse records (`FlatVoice.pulses`, revision 9).
  * v5 (merges and splits crossfade): LIFE_CROSS (stride 5); WEIGHT_LEAD and WEIGHT_CROSS (stride 5).
+ * v6 (M13 one line louder): per-voice trim records (`FlatVoice.trims`, LEVEL_STRIDE).
  */
-export const FLAT_LAYOUT_VERSION = 5;
+export const FLAT_LAYOUT_VERSION = 6;
 
 /** One voice's time-varying data. Every array is sorted by time. */
 export interface FlatVoice {
@@ -161,6 +163,11 @@ export interface FlatVoice {
    * gain is 1 before the first; core/pulse.ts gives the envelope (segment.ts `pulseEnvelope`).
    */
   pulses: Float64Array<ArrayBuffer>;
+  /**
+   * Trim records (M13, `CompiledVoice.trim`), LEVEL_STRIDE doubles each, read as the levels and
+   * multiplied in. The trim is 1 before the first; absent or empty: 1 throughout.
+   */
+  trims?: Float64Array<ArrayBuffer>;
 }
 
 /** A compiled score as typed arrays plus a little plain metadata (copied once per load). */
@@ -277,13 +284,17 @@ function flattenVoice(v: CompiledVoice, timbreIndex: Map<string, number>): FlatV
     lives[o + LIFE_CROSS] = (l.crossIn ? LIFE_CROSS_IN : 0) | (l.crossOut ? LIFE_CROSS_OUT : 0);
   });
 
-  const levels = new Float64Array(v.level.length * LEVEL_STRIDE);
-  v.level.forEach((c, i) => {
-    const o = i * LEVEL_STRIDE;
-    levels[o + LEVEL_T] = c.t;
-    levels[o + LEVEL_GAIN] = c.gain;
-    levels[o + LEVEL_OVER] = c.over;
-  });
+  const levelRecords = (list: readonly LevelChange[]): Float64Array<ArrayBuffer> => {
+    const out = new Float64Array(list.length * LEVEL_STRIDE);
+    list.forEach((c, i) => {
+      const o = i * LEVEL_STRIDE;
+      out[o + LEVEL_T] = c.t;
+      out[o + LEVEL_GAIN] = c.gain;
+      out[o + LEVEL_OVER] = c.over;
+    });
+    return out;
+  };
+  const levels = levelRecords(v.level);
 
   const timbres = new Float64Array(v.timbre.length * TIMBRE_STRIDE);
   v.timbre.forEach((c, i) => {
@@ -321,7 +332,9 @@ function flattenVoice(v: CompiledVoice, timbreIndex: Map<string, number>): FlatV
     pulses[o + PULSE_HIT] = r.hit ? 1 : 0;
   });
 
-  return { segments, lives, levels, timbres, weights, pulses };
+  const out: FlatVoice = { segments, lives, levels, timbres, weights, pulses };
+  if (v.trim && v.trim.length > 0) out.trims = levelRecords(v.trim);
+  return out;
 }
 
 /** Flattens a compiled score into typed arrays. Voices must be in pool order. */
@@ -366,6 +379,7 @@ export function transferList(flat: FlatScore): ArrayBuffer[] {
     out.add(v.timbres.buffer);
     out.add(v.weights.buffer);
     out.add(v.pulses.buffer);
+    if (v.trims) out.add(v.trims.buffer);
   }
   return [...out];
 }
@@ -487,6 +501,14 @@ export function unflatten(flat: FlatScore): CompiledScore {
         if (ps[o + PULSE_HIT] === 1) r.hit = true;
         return r;
       });
+    }
+    const tr = fv.trims ?? new Float64Array(0);
+    if (tr.length > 0) {
+      cv.trim = records(tr, LEVEL_STRIDE, (o) => ({
+        t: tr[o + LEVEL_T],
+        gain: tr[o + LEVEL_GAIN],
+        over: tr[o + LEVEL_OVER],
+      }));
     }
     const part = flat.voiceParts[i] ?? '';
     if (part !== '') cv.part = part;
