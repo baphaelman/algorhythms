@@ -1,9 +1,10 @@
 /**
  * The live video preview (PLAN.md §12 "Preview and layout", §15 M15 "Panels"): the video frame
- * at the preview's time, drawn by the export's own code (`export-run` preview functions) to fit
- * its box, redrawn at most once per animation frame on any change; the time and Play / Pause
- * under it (the workspace's timeline moves the time, `scrubPreview`). Playing runs the section through the app's player, the lead-in and end card
- * silently. A component of its own so the editor's piece panel (M16) can show it too.
+ * at the video's time (the app's player, or a silent card: `videoNow`), drawn by the export's own
+ * code (`export-run` preview functions) to fit its box, redrawn at most once per animation frame
+ * on any change; the time and Play / Pause under it (the workspace's timeline moves the time,
+ * `scrubPreview`). While mounted it runs the video's clock (`useVideoTicker`). Outside the video's
+ * span (music playing on from another surface) it shows the nearest end.
  *
  * In Keys, dragging the frame pans the selected key's view and the wheel zooms it
  * (`useKeyView`); the HUD readouts drag on it. In the watch view (M17) it is the video alone,
@@ -18,7 +19,7 @@ import { picturesReady, usePictures } from '../poster-picture';
 import { useQrCodes } from '../poster-qr';
 import { bookendsOf, type ExportForm } from '../export-options';
 import { previewFit } from '../video-timeline';
-import { currentTime, pause, play, seekTo, usePlayer } from '../store';
+import { usePlayer } from '../store';
 import { canFullscreen } from '../fullscreen';
 import { useKeyView } from './CameraKeys';
 import { FullIcon } from './FullIcon';
@@ -26,71 +27,15 @@ import { HudOverlay } from './ExportFields';
 import {
   cameraCtl,
   clockNow,
-  pausePreview,
   previewStats,
-  quiet,
-  silentNow,
   togglePreview,
   useExportUi,
+  useVideoClock,
+  useVideoTicker,
   videoContext,
   type Runtime,
 } from './export-state';
 import { attachIosPlayer, fullscreenFromWorkspace } from './watch-fullscreen';
-
-/** Follows the player while the preview plays; stops it at the section's end (or a card's). */
-function usePreviewClock(playing: boolean): void {
-  useEffect(() => {
-    if (!playing) return;
-    let raf = 0;
-    const tick = () => {
-      const c = clockNow();
-      if (quiet.now) {
-        // The lead-in or end card: a wall clock; the music starts at the section's start.
-        const v = silentNow(quiet.now);
-        if (v >= c.to) {
-          quiet.now = null;
-          useExportUi.setState({ previewPlaying: false, previewT: c.to });
-          return;
-        }
-        if (quiet.now.v < c.span.start && v >= c.span.start) {
-          quiet.now = null;
-          seekTo(c.span.start);
-          play();
-          useExportUi.setState({ previewT: c.span.start });
-        } else useExportUi.setState({ previewT: v });
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      const now = currentTime();
-      const span = c.span;
-      const stopped = usePlayer.getState().transport.status !== 'playing';
-      // The player stops by itself at the piece's end: that is the section's end too.
-      const atEnd = now >= span.end - (stopped ? 0.05 : 1e-3);
-      if (stopped && !atEnd) {
-        useExportUi.setState({ previewPlaying: false, previewT: now });
-        return;
-      }
-      // Only the section plays: stop at its end (or if the player left it, e.g. a loop's wrap);
-      // an end card (or ring-out) after it runs on silently.
-      if (atEnd || now < span.start - 0.05) {
-        if (!stopped) pause();
-        const at = Math.min(Math.max(now, span.start), span.end);
-        if (atEnd && c.to > span.end + 0.05) {
-          quiet.now = { v: at, at: performance.now() };
-          useExportUi.setState({ previewT: at });
-          raf = requestAnimationFrame(tick);
-          return;
-        }
-        useExportUi.setState({ previewPlaying: false, previewT: at });
-        return;
-      }
-      if (useExportUi.getState().previewT !== now) useExportUi.setState({ previewT: now });
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing]);
-}
 
 export function VideoPreview({
   form,
@@ -119,8 +64,8 @@ export function VideoPreview({
   useEffect(() => void picturesReady(piece), [piece]);
   // Over the poster the readouts are the poster's (placed in Poster), not boxes on this frame.
   const overPoster = pieceVideoFrame(piece) === 'poster';
-  const t = useExportUi((s) => s.previewT);
-  const playing = useExportUi((s) => s.previewPlaying);
+  const t = useVideoClock((s) => s.t);
+  const playing = useVideoClock((s) => s.playing);
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -129,9 +74,7 @@ export function VideoPreview({
   const frame = useRef(0);
   const job = useRef<(() => void) | null>(null);
   useKeyView(stage, cameraCtl, keys && !disabled);
-  usePreviewClock(playing);
-  // Leaving stops the preview.
-  useEffect(() => () => pausePreview(), []);
+  useVideoTicker();
   // iPhone: the canvas feeds the hidden video iOS's player shows in fullscreen (no-op elsewhere).
   useEffect(() => (canvas.current ? attachIosPlayer(canvas.current) : undefined), []);
 

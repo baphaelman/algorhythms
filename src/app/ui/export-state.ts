@@ -1,10 +1,14 @@
 /**
  * The export surfaces' shared state and actions (PLAN.md §12, §15 M14, M15): the form, the run,
- * the lazily loaded runtime and the video preview's clock, used by the workspace (Poster and
- * Video) and the audio dialog. Which surface shows lives in `../export-surface`.
+ * the lazily loaded runtime and the video's time, used by the workspace (Poster and Video) and
+ * the audio dialog. Which surface shows lives in `../export-surface`.
+ *
+ * One transport (phase 1 O1): the app's player is the only clock. The video's time is the
+ * player's, except in the silent title and end cards outside the music (`card`). Switching
+ * surfaces never pauses or moves the playhead.
  */
 
-import { useEffect } from 'react';
+import { useLayoutEffect, useEffect } from 'react';
 import { create } from 'zustand';
 import type { HudPlacement } from '../../render/hud';
 import type { TimeSpan } from '../../render/section';
@@ -45,6 +49,7 @@ import {
 import {
   cameraOf,
   currentTime,
+  isRecordClock,
   loadInfo,
   loopRegion,
   onLoadPiece,
@@ -74,10 +79,6 @@ interface ExportUi {
   video: { key: string; support: VideoSupport | null };
   /** The HUD's readout list is expanded. */
   hudOpen: boolean;
-  /** The video preview's score time (s); set when the dialog opens. */
-  previewT: number;
-  /** The video preview is playing (through the app's player). */
-  previewPlaying: boolean;
   /** Where the preview last drew the HUD readouts (layout px); null before the first draw. */
   hudPlace: HudPlacement | null;
   /** The size classes this browser encodes, by `sizesKey` (aspect and fps). */
@@ -103,8 +104,6 @@ export const useExportUi = create<ExportUi>()(() => ({
   runtime: null,
   video: { key: '', support: null },
   hudOpen: false,
-  previewT: 0,
-  previewPlaying: false,
   hudPlace: null,
   sizes: {},
   bookendsOpen: false,
@@ -204,88 +203,189 @@ function sectionFor(key: string): PerPiece {
   );
 }
 
-/** The preview plays a silent stretch (lead-in, end card): clock time `v` at wall time `at`. */
-export const quiet: { now: { v: number; at: number } | null } = { now: null };
+/**
+ * The video's own clock, outside the music: the silent lead-in or title card before the section
+ * and the end card after it. `run`: playing, clock time v at wall time `at`. `held`: paused in a
+ * card at v, while the player rests at `pos` (any other seek or play drops it).
+ */
+export const card: {
+  run: { v: number; at: number } | null;
+  held: { v: number; pos: number } | null;
+} = { run: null, held: null };
 
 export const silentNow = (q: { v: number; at: number }) => q.v + (performance.now() - q.at) / 1000;
 
-/** The editor's playhead when the dialog opened, and whether the preview has moved it since. */
-let openPlayhead = 0;
-let previewMoved = false;
+/**
+ * Play was started in the Video workspace: the video plays its section, so the music stops at
+ * the section's end (then the end card runs). Music already playing when Video opens keeps going.
+ */
+let playFrom: 'video' | null = null;
+
+const transportPlaying = () => usePlayer.getState().transport.status === 'playing';
+
+/** The video is playing: the player, or a card's silent clock. */
+export function videoPlaying(): boolean {
+  return card.run !== null || transportPlaying();
+}
+
+/** The video's time now: the player's, or a card's (on the video's clock, `clockNow`). */
+export function videoNow(): number {
+  if (card.run) return silentNow(card.run);
+  const t = currentTime();
+  if (card.held) {
+    if (!transportPlaying() && Math.abs(t - card.held.pos) < 1e-3) return card.held.v;
+    card.held = null;
+  }
+  return t;
+}
+
+/** What the Video workspace draws: the time and play state, updated every frame it shows. */
+export const useVideoClock = create<{ t: number; playing: boolean }>()(() => ({
+  t: 0,
+  playing: false,
+}));
+
+/** Copies `videoNow()` / `videoPlaying()` into `useVideoClock` when they change. */
+function syncVideoClock(): void {
+  const t = videoNow();
+  const playing = videoPlaying();
+  const s = useVideoClock.getState();
+  if (s.t !== t || s.playing !== playing) useVideoClock.setState({ t, playing });
+}
 
 /**
- * Plays the video preview from its time: the section with sound through the app's player, the
- * lead-in and end card silently on a wall clock.
+ * One frame of the video's clock: the cards' handovers and, when play started in Video, the
+ * stop at the section's end. A loop that wraps back before the section stops it there too.
+ */
+export function tickVideo(): void {
+  const c = clockNow();
+  const span = c.span;
+  if (card.run) {
+    const v = silentNow(card.run);
+    if (v >= c.to) {
+      // The end card is over.
+      card.run = null;
+      playFrom = null;
+      card.held = { v: c.to, pos: currentTime() };
+    } else if (card.run.v < span.start && v >= span.start) {
+      // The lead-in is over: the music starts at the section's start.
+      card.run = null;
+      seekTo(span.start);
+      play();
+    }
+  } else if (playFrom === 'video') {
+    const now = currentTime();
+    const stopped = !transportPlaying();
+    // The player stops by itself at the piece's end: that is the section's end too.
+    const atEnd = now >= span.end - (stopped ? 0.05 : 1e-3);
+    if (stopped && !atEnd) playFrom = null;
+    else if (atEnd || now < span.start - 0.05) {
+      if (!stopped) pause();
+      if (atEnd && c.to > span.end + 0.05) card.run = { v: span.end, at: performance.now() };
+      else playFrom = null;
+    }
+  }
+  syncVideoClock();
+}
+
+/** Runs `tickVideo` every frame while the calling component (the video preview) is mounted. */
+export function useVideoTicker(): void {
+  useLayoutEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      tickVideo();
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+}
+
+/**
+ * Plays the video from its time: the section with sound through the app's player, the lead-in
+ * and end card silently. At (or past) the video's end, or before it, from its start.
  */
 export function playPreview(): void {
   const s = useExportUi.getState();
-  if (s.previewPlaying || s.run.status === 'running') return;
-  previewMoved = true;
-  // Only the video's span plays: from the preview time, or its start when at (or past) its end.
+  if (videoPlaying() || s.run.status === 'running') return;
   const c = clockNow(s.form);
-  const from = s.previewT >= c.to - 0.05 || s.previewT < c.from ? c.from : s.previewT;
-  useExportUi.setState({ previewT: from });
+  const now = videoNow();
+  const from = now >= c.to - 0.05 || now < c.from ? c.from : now;
+  card.held = null;
+  playFrom = 'video';
   if (from >= c.span.start && from < c.span.end - 0.05) {
-    quiet.now = null;
-    seekTo(from);
+    if (Math.abs(currentTime() - from) > 1e-3) seekTo(from);
     play();
-    useExportUi.setState({ previewPlaying: usePlayer.getState().transport.status === 'playing' });
-  } else {
-    quiet.now = { v: from, at: performance.now() };
-    useExportUi.setState({ previewPlaying: true });
-  }
+    if (!transportPlaying()) playFrom = null;
+  } else card.run = { v: from, at: performance.now() };
+  syncVideoClock();
 }
 
-/** Pauses the video preview where it is. */
+/** Pauses the video where it is (the music, or a card's clock). */
 export function pausePreview(): void {
-  if (!useExportUi.getState().previewPlaying) return;
-  if (quiet.now) {
-    const v = silentNow(quiet.now);
-    quiet.now = null;
-    const c = clockNow();
-    useExportUi.setState({ previewPlaying: false, previewT: Math.min(c.to, v) });
-    return;
-  }
-  pause();
-  useExportUi.setState({ previewPlaying: false, previewT: currentTime() });
+  if (card.run) {
+    const v = Math.min(clockNow().to, silentNow(card.run));
+    card.run = null;
+    card.held = { v, pos: currentTime() };
+  } else if (transportPlaying() && !isRecordClock()) pause();
+  playFrom = null;
+  syncVideoClock();
 }
 
-/** Moves the preview to clock time x; while playing, the music follows (cards run silently). */
+/** Moves the video to clock time x; playing goes on from there (the cards run silently). */
 export function scrubPreview(x: number): void {
   const c = clockNow();
   const v = Math.min(Math.max(x, c.from), c.to);
-  useExportUi.setState({ previewT: v });
-  if (!useExportUi.getState().previewPlaying) return;
-  const span = c.span;
-  if (v >= span.start && v < span.end - 0.05) {
-    if (quiet.now) {
-      quiet.now = null;
-      seekTo(v);
-      play();
-    } else seekTo(v);
+  const { span } = c;
+  card.held = null;
+  if (videoPlaying()) {
+    if (v >= span.start && v < span.end - 0.05) {
+      if (card.run) {
+        card.run = null;
+        seekTo(v);
+        play();
+      } else seekTo(v);
+    } else {
+      if (!card.run) pause();
+      card.run = { v, at: performance.now() };
+      playFrom = 'video';
+    }
   } else {
-    if (!quiet.now) pause();
-    quiet.now = { v, at: performance.now() };
+    seekTo(Math.min(Math.max(v, span.start), span.end));
+    if (v < span.start || v > span.end) card.held = { v, pos: currentTime() };
   }
+  syncVideoClock();
 }
 
-/** Play/Pause preview, and Space anywhere in the dialog while the video preview shows. */
+/** Play/Pause the video, and Space while the Video workspace shows. */
 export function togglePreview(): void {
-  if (useExportUi.getState().previewPlaying) pausePreview();
+  if (videoPlaying()) pausePreview();
   else playPreview();
+}
+
+/**
+ * Leaving Video for another surface: the music plays on (past the section's end too). A lead-in
+ * that was playing hands over to the music at the section's start; an end card just ends.
+ */
+function leaveVideo(): void {
+  if (useExportSurface.getState().surface !== 'video') return;
+  const lead = card.run !== null && card.run.v < clockNow().span.start;
+  card.run = null;
+  card.held = null;
+  playFrom = null;
+  if (lead) {
+    seekTo(clockNow().span.start);
+    play();
+  }
 }
 
 /** What the Camera controls (CameraKeys.tsx) use of the dialog. */
 export const cameraCtl: CameraCtl = {
   time: () => {
-    const s = useExportUi.getState();
-    const { span } = clockNow(s.form);
-    return Math.min(Math.max(s.previewT, span.start), span.end);
+    const { span } = clockNow();
+    return Math.min(Math.max(videoNow(), span.start), span.end);
   },
-  seek: (t) => {
-    pausePreview();
-    useExportUi.setState({ previewT: t });
-  },
+  seek: scrubPreview,
   cameraAt: (t) => {
     const { runtime, form } = useExportUi.getState();
     if (!runtime) return null;
@@ -318,16 +418,6 @@ function posterFrameAt(t: number) {
   return runtime.previewPosterFrame({ piece, compiled }, form, videoContext(), t);
 }
 
-/** Stops the preview and puts the editor's playhead back where it was when the dialog opened. */
-function restorePlayhead(): void {
-  quiet.now = null;
-  useExportUi.setState({ previewPlaying: false });
-  if (!previewMoved) return;
-  previewMoved = false;
-  pause();
-  seekTo(openPlayhead);
-}
-
 let controller: AbortController | null = null;
 
 /** The audio format used last this session: the audio dialog opens on it. */
@@ -344,16 +434,11 @@ export function openSurface(surface: ExportSurface): void {
   const cur = useExportSurface.getState().surface;
   if (cur !== null && cur !== surface) {
     cancelExport();
-    restorePlayhead();
+    leaveVideo();
   }
   const s = useExportUi.getState();
   // A finished or cancelled run's message is stale by the next time; a running one is kept.
   const running = s.run.status === 'running' && cur === surface;
-  // The preview starts at the editor's playhead, or a third in when it is at the start.
-  const now = currentTime();
-  const { duration } = usePlayer.getState().compiled;
-  openPlayhead = now;
-  previewMoved = false;
   const format: ExportFormat =
     surface === 'audio' ? (isAudio(s.form.format) ? s.form.format : lastAudio) : surface;
   // The remembered Look and video/poster choices (none if storage is unavailable), and this
@@ -372,14 +457,10 @@ export function openSurface(surface: ExportSurface): void {
   };
   useCameraKeys.setState({ selected: null });
   const b = form.format === 'video' ? bookendsOf(form, usePlayer.getState().piece) : undefined;
-  const span = sectionNow(form);
-  const t0 = now > 0 ? now : duration / 3;
   useExportUi.setState({
-    previewPlaying: false,
     hudOpen: false,
     hudPlace: null,
     bookendsOpen: s.bookendsOpen || b !== undefined,
-    previewT: Math.min(Math.max(t0, span.start), span.end),
     run: running ? s.run : IDLE,
     form,
   });
@@ -400,35 +481,33 @@ export function switchMode(mode: ExportMode): void {
     return;
   }
   cancelExport();
-  restorePlayhead();
-  openPlayhead = currentTime();
+  leaveVideo();
   const s = useExportUi.getState();
-  const span = sectionNow({ ...s.form, format: mode });
   useCameraKeys.setState({ selected: null });
   useExportUi.setState({
     form: { ...s.form, format: mode },
     run: s.run.status === 'running' ? s.run : IDLE,
     hudPlace: null,
-    previewT: Math.min(Math.max(s.previewT, span.start), span.end),
   });
   saveExportMode(mode);
   useExportSurface.setState({ surface: mode });
 }
 
 /**
- * The watch view (M17): the Video workspace filling the window, paused on the video's first frame
- * (the lead-in's start, when there is one; the view pins it there once the engine room loads).
+ * The watch view (M17), opened by a watch link or a dropped video: the Video workspace filling
+ * the window, paused on the video's first frame (the lead-in's start, when there is one; the view
+ * pins it there once the engine room loads). An entry, so it pauses; switching never does.
  */
 export function openWatch(): void {
   openSurface('video');
-  useExportUi.setState({ previewT: watchFirstFrame(clockNow()) });
+  pausePreview();
+  scrubPreview(watchFirstFrame(clockNow()));
   useExportSurface.setState({ watch: true });
 }
 
-/** Leaves the watch view for the Video workspace, paused at the same time. */
+/** Leaves the watch view for the Video workspace at the same time, playing or not. */
 export function leaveWatch(): void {
   if (!useExportSurface.getState().watch) return;
-  pausePreview();
   useExportSurface.setState({ watch: false });
 }
 
@@ -450,7 +529,7 @@ export function openAudioExport(): void {
 /** Leaves the export surface (Back to music, a dialog closing); a running export is cancelled. */
 export function closeSurface(): void {
   cancelExport();
-  restorePlayhead();
+  leaveVideo();
   useExportSurface.setState({ surface: null });
 }
 
@@ -472,15 +551,13 @@ export function patch(p: Partial<ExportForm>): void {
   clampPreview(useExportUi.getState().form);
 }
 
-/** Keeps the preview time inside the video's clock (the section, lead-in and end card). */
+/** Keeps a card's paused time inside the video's clock when the section or cards change. */
 export function clampPreview(form: ExportForm): void {
+  const { held } = card;
+  if (!held) return;
   const c = clockNow(form);
-  const { previewT, previewPlaying } = useExportUi.getState();
-  const t = Math.min(Math.max(previewT, c.from), c.to);
-  if (t !== previewT) {
-    useExportUi.setState({ previewT: t });
-    if (previewPlaying && !quiet.now) seekTo(Math.min(Math.max(t, c.span.start), c.span.end));
-  }
+  if (held.v >= c.span.start && held.v <= c.span.end) card.held = null;
+  else card.held = { ...held, v: Math.min(Math.max(held.v, c.from), c.to) };
 }
 
 /** Applies a video preset (YouTube waits for the sizes this browser encodes at 16:9 60 fps). */

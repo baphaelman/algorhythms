@@ -154,7 +154,7 @@ test('a watch link opens the watch view: play, controls, keys, Escape, Open the 
     await expect(e.getByTestId('menu-button')).toBeVisible();
     await e.close();
 
-    // Leaving fullscreen (the browser's Escape) leaves the watch view.
+    // Leaving fullscreen (the browser's Escape) leaves the watch view, still playing.
     const f = await ctx.newPage();
     await f.goto('./#w&kite-day');
     await expectFirstFrame(f, '0.000');
@@ -163,7 +163,8 @@ test('a watch link opens the watch view: play, controls, keys, Escape, Open the 
     await f.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
     await expect(watchView(f)).toHaveCount(0);
     await expect(videoWorkspace(f)).toBeVisible();
-    await expect(f.getByTestId('preview-play')).toHaveAttribute('data-playing', 'false');
+    // One transport: leaving the watch view keeps the video playing.
+    await expect(f.getByTestId('preview-play')).toHaveAttribute('data-playing', 'true');
     await f.close();
   } finally {
     await ctx.close();

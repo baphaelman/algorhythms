@@ -41,6 +41,11 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
 async function openVideo(page: Page, example = 'kite-day'): Promise<void> {
   await page.goto(`./?example=${example}`);
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  // The video opens at the player's time (one transport): a third in, as these frames expect.
+  await page.evaluate(() => {
+    const h = window.__algorhythms!;
+    h.actions.seek(h.store.getState().compiled.duration / 3);
+  });
   await openDialog(page, 'Video (MP4)');
 }
 

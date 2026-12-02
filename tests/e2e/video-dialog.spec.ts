@@ -751,9 +751,6 @@ const previewReq = (page: Page) =>
 test('the preview draws the export’s frame; redraws on changes; the timeline strip scrubs', async ({
   page,
 }) => {
-  await openExport(page);
-  await drawn(page);
-  // The playhead is at the start, so the preview starts a third into the piece.
   const duration = await page.evaluate(
     () =>
       (
@@ -762,6 +759,10 @@ test('the preview draws the export’s frame; redraws on changes; the timeline s
         }
       ).compiled.duration,
   );
+  // One transport: the preview opens at the player's time.
+  await seekEditor(page, duration / 3);
+  await openExport(page);
+  await drawn(page);
   expect(Number(await canvasOf(page).getAttribute('data-t'))).toBeCloseTo(duration / 3, 2);
   await expect(canvasOf(page)).toHaveAttribute('aria-label', /^Preview of the video frame at /);
   const first = await comparePreview(page);
@@ -920,7 +921,7 @@ test('Space anywhere in the dialog plays and pauses the preview; the control doe
   // A slider (the timeline's playhead).
   await page.getByTestId('timeline-playhead').focus();
   await spaceToggles();
-  // The audio dialog: Space keeps the browser's (a focused switch toggles; nothing plays).
+  // The audio dialog (one transport, 2026-12-01): Space plays there too; a switch keeps its state.
   await backToMusic(page);
   await openAudioExport(page);
   await choose(page, 'export-format', 'Stems');
@@ -928,15 +929,13 @@ test('Space anywhere in the dialog plays and pauses the preview; the control doe
   await mono.focus();
   const was = await mono.isChecked();
   await page.keyboard.press('Space');
-  await expect.poll(() => mono.isChecked()).toBe(!was);
-  expect((await transport(page)).status).not.toBe('playing');
+  await expect.poll(async () => (await transport(page)).status).toBe('playing');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await transport(page)).status).not.toBe('playing');
+  expect(await mono.isChecked()).toBe(was);
 });
 
-test('leaving the workspace stops the preview and returns the editor’s playhead', async ({
-  page,
-}) => {
-  await seekEditor(page, 7);
-  await expect(page.getByTestId('time')).toHaveText(/^00:07\.0/);
+test('leaving the workspace keeps the music playing from where the video was', async ({ page }) => {
   for (const close of ['Escape', 'button'] as const) {
     await openExport(page);
     await drawn(page);
@@ -948,8 +947,10 @@ test('leaving the workspace stops the preview and returns the editor’s playhea
       await escapeOut(page);
     } else await tap(page, 'back-to-music');
     await expect(dialog(page)).toBeHidden();
+    await expect.poll(async () => (await transport(page)).status).toBe('playing');
+    await expect(page.getByTestId('time')).toHaveText(/^00:3\d/);
+    await page.getByTestId('play').click();
     await expect.poll(async () => (await transport(page)).status).not.toBe('playing');
-    await expect(page.getByTestId('time')).toHaveText(/^00:07\.0/);
   }
 });
 

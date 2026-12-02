@@ -26,7 +26,7 @@ import {
   type ExportForm,
 } from '../export-options';
 import type { VideoSupport } from '../video-export';
-import { setDialogSpace } from '../space-key';
+import { setSurfaceSpace } from '../space-key';
 import { useExportSurface, workspaceEscape } from '../export-surface';
 import { PanelSearch } from './PanelSearch';
 import { cameraOf, usePlayer } from '../store';
@@ -63,6 +63,7 @@ import {
   startExport,
   togglePreview,
   useExportUi,
+  useVideoClock,
   useRuntime,
   videoContext,
   videoKey,
@@ -331,7 +332,7 @@ function VideoOptions({
   const duration = usePlayer((s) => s.compiled.duration);
   const sizes = useExportUi((s) => s.sizes);
   const bookendsOpen = useExportUi((s) => s.bookendsOpen);
-  const t = useExportUi((s) => s.previewT);
+  const t = useVideoClock((s) => s.t);
   const sizeList = sizes[sizesKey(form)];
   const sizeOptions = VIDEO_SIZES.filter((o) =>
     sizeList
@@ -642,7 +643,7 @@ export function VideoWorkspace() {
   // Space plays and pauses the preview (a text field still types it); the watch view's own.
   useEffect(
     () =>
-      setDialogSpace(() =>
+      setSurfaceSpace(() =>
         useExportSurface.getState().watch ? watchPlayPause() : togglePreview(),
       ),
     [],

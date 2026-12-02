@@ -78,6 +78,7 @@ import {
   sectionNow,
   setReadout,
   useExportUi,
+  useVideoClock,
   type RunState,
 } from './export-state';
 
@@ -986,7 +987,10 @@ export function SectionField({
   const custom = kind === 'custom';
   const ranged = custom || timeline;
   const cspan = custom ? (form.sectionSpan ?? span) : span;
-  const previewT = useExportUi((s) => (timeline ? s.previewT : 0));
+  const clock = useVideoClock((s) => (timeline ? s.t : 0));
+  // The video's time, inside its clock (music playing on outside it shows the nearest end).
+  const c = timeline ? clockNow(form) : null;
+  const previewT = c ? Math.min(Math.max(clock, c.from), c.to) : 0;
 
   const labels = useMemo(() => {
     const out: { t: number; text: string }[] = [];
@@ -1159,7 +1163,7 @@ export function SectionField({
                   if (disabled) return;
                   const c = clockNow(form);
                   const step = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
-                  const now = useExportUi.getState().previewT;
+                  const now = previewT;
                   let t: number | null = null;
                   if (e.key === 'ArrowRight' || e.key === 'ArrowUp') t = now + step;
                   else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') t = now - step;
