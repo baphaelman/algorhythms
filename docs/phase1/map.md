@@ -40,8 +40,8 @@ Video:
 13. The AAC switch shows only where it does something (Safari).
 
 ## Questions for the owner
-- Yes to the cut list? Veto any item by number.
-- The featured song for a first visit: **Night Sleeper** (recommended: gliding chords and a fold, closest to the Nebula video, full gallery camera) or Kite Day (today's)?
+- Yes to the cut list? Veto any item by number. (Owner began a veto list on 2026-12-01; it didn't come through.)
+- **Answered 2026-12-01:** a first visit opens on **Night Sleeper**.
 
 ## Integrator calls (veto if wrong)
 - Space also toggles in number fields (they take no spaces).
