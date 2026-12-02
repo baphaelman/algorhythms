@@ -16,7 +16,7 @@ import { movesTo, type MomentEnv, type MomentPlan } from './types';
 export function unisonMoment(m: UnisonMoment, env: MomentEnv): MomentPlan | null {
   const vs = env.targeted;
   if (vs.length === 0) {
-    env.diag('info', 'no-targets', 'The unison targets no active voice.');
+    env.diag('info', 'no-targets', 'The unison targets no sounding line.');
     return null;
   }
   const dests = vs.map((v) => env.dest(v));

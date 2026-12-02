@@ -234,7 +234,7 @@ export function attachCanvasInput(canvas: HTMLCanvasElement): () => void {
     if (!r) return false;
     clearDots();
     select([id]);
-    if (!updateMoment(id, { at: r.at, notes: r.notes }, 'Add tune note')) return false;
+    if (!updateMoment(id, { at: r.at, notes: r.notes }, 'Add melody note')) return false;
     const start = tuneNoteStarts(r)[r.index];
     auditionTuneAfterEdit(id, pitch, start + r.notes[r.index].len / 2);
     return true;

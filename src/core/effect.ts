@@ -127,9 +127,9 @@ export interface EffectContext {
 
 /** Why a moment with no effect has none, for the `no-effect` message and the palette. */
 export function noEffectReason(m: Moment, c: EffectContext): string {
-  if (m.type === 'tune' && m.notes.length === 0) return 'the tune has no notes';
+  if (m.type === 'tune' && m.notes.length === 0) return 'the melody has no notes';
   // Silent voices count for a timbre change; the compiler raises `no-targets` when it has none.
-  if (m.type === 'timbre') return 'the notes already have this timbre';
+  if (m.type === 'timbre') return 'the lines already have this sound';
   const n = c.active.length;
   // A silent part (composing.md §3 #4): a chord, unison or tune brings it in.
   const scope = partScope(m.target);
@@ -137,17 +137,17 @@ export function noEffectReason(m: Moment, c: EffectContext): string {
     const name = scopeName(scope);
     const is = scope.names.length === 1 && !scope.except ? 'is' : 'are';
     return c.dormant === 0 && bringsIn(m)
-      ? `${name} ${is} silent here and ${is === 'is' ? 'has' : 'have'} no free voice`
-      : `${name} ${is} silent here; bring ${is === 'is' ? 'it' : 'them'} in with a chord, a unison or a tune`;
+      ? `${name} ${is} silent here and ${is === 'is' ? 'has' : 'have'} no free line`
+      : `${name} ${is} silent here; bring ${is === 'is' ? 'it' : 'them'} in with a chord, a unison or a melody`;
   }
   if (n === 0 && m.type !== 'key') {
     // Nothing sounds yet (M4.5-27): only a chord or a unison can start the sound.
     return isEstablishing(m) || m.type === 'level' || m.type === 'pulse'
-      ? 'no note is sounding'
-      : 'no note is sounding; start with a chord or a unison';
+      ? 'no line is sounding'
+      : 'no line is sounding; start with a chord or a unison';
   }
   if (c.targeted.length === 0 && m.type !== 'key' && m.type !== 'split' && m.type !== 'merge') {
-    return 'it targets no sounding note';
+    return 'it targets no sounding line';
   }
   const onePitch = distinctPitches(c.targeted) <= 1;
   switch (m.type) {
@@ -159,7 +159,7 @@ export function noEffectReason(m: Moment, c: EffectContext): string {
           : 'the notes are already there';
     case 'merge':
       if (c.deaths === 0) {
-        return n === 1 ? 'only one note is sounding' : `only ${n} notes are sounding`;
+        return n === 1 ? 'only one line is sounding' : `only ${n} lines are sounding`;
       }
       return distinctPitches(c.active) === 1
         ? 'all notes already on one pitch'
@@ -167,8 +167,8 @@ export function noEffectReason(m: Moment, c: EffectContext): string {
     case 'split':
       if (c.births === 0) {
         return c.dormant === 0
-          ? 'every pool note is already sounding'
-          : `${n} notes are already sounding`;
+          ? 'every line is already sounding'
+          : `${n} lines are already sounding`;
       }
       return 'the new notes only double their parents';
     case 'shift':
@@ -176,7 +176,7 @@ export function noEffectReason(m: Moment, c: EffectContext): string {
         return m.seq!.every((x) => x.by === 0) ? 'every step is 0' : 'no note moves';
       return m.by === 0 ? 'shift by 0' : 'no note moves';
     case 'spread':
-      if (c.targeted.length === 1) return 'only one note is sounding';
+      if (c.targeted.length === 1) return 'only one line is sounding';
       if (onePitch) return 'all notes already on one pitch';
       return m.factor === 1 ? 'factor 1' : 'no note moves';
     case 'chord':
@@ -190,11 +190,11 @@ export function noEffectReason(m: Moment, c: EffectContext): string {
     case 'level':
       return 'the notes are already at this level';
     case 'walk':
-      return 'no note is sounding';
+      return 'no line is sounding';
     case 'pulse':
-      return 'it targets no sounding note';
+      return 'it targets no sounding line';
     case 'tune':
-      return 'the line already plays every note of the tune';
+      return 'the line already plays every note of the melody';
     case 'progression':
       return m.chords.length === 0
         ? 'the progression has no chords'

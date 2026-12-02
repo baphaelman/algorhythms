@@ -9,11 +9,11 @@ import { IntentKind, type MomentEnv, type MomentPlan } from './types';
 export function pinMoment(m: PinMoment, env: MomentEnv): MomentPlan | null {
   const v = env.indexOf(m.voice);
   if (v < 0) {
-    env.diag('error', 'unknown-voice', `Pin: there is no voice '${m.voice}'.`);
+    env.diag('error', 'unknown-voice', `Pin: there is no line '${m.voice}'.`);
     return null;
   }
   if (!env.targeted.includes(v)) {
-    env.diag('error', 'pin-inactive', `Pin: voice '${m.voice}' is not active at ${m.at} s.`);
+    env.diag('error', 'pin-inactive', `Pin: line '${m.voice}' is not sounding at ${m.at} s.`);
     return null;
   }
   if (!Number.isFinite(m.pitch)) {

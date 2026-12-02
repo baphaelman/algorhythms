@@ -743,7 +743,7 @@ export function SoundDrawer() {
         type="file"
         className="visually-hidden"
         accept=".json,application/json"
-        aria-label="Load a timbre preset file"
+        aria-label="Load a sound preset file"
         data-testid="preset-file-input"
         tabIndex={-1}
         onChange={(e) => {

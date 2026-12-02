@@ -141,7 +141,7 @@ test('a chord block: Notes: 1, Arrive Float, Relative "Upside down"', async ({ p
 test('editing a legacy unison rewrites it as a chord, in one undo entry', async ({ page }) => {
   await open(page, [{ id: 'u1', type: 'unison', at: 8, pitch: 'center', octaves: false }]);
   await H(page).select(['u1']);
-  await expect(insp(page).getByRole('heading')).toContainText('Chord');
+  await expect(insp(page).getByRole('heading')).toContainText('Unison');
   // Selecting it changes nothing.
   expect((await H(page).moment('u1'))?.type).toBe('unison');
   expect(await H(page).undoLabel()).toBe('');

@@ -133,7 +133,7 @@ describe('short score', () => {
       const { ctx } = countingCtx();
       const g = ctx as unknown as Record<string, unknown>;
       const fill = vi.fn((s: string, _x: number, y: number) => {
-        if (/^(f\(n\)|notes|t {2})/.test(s)) ys.push(y);
+        if (/^(f\(n\)|lines|t {2})/.test(s)) ys.push(y);
       });
       const proxy = new Proxy(g, {
         get: (t, k: string) => (k === 'fillText' ? fill : t[k]),

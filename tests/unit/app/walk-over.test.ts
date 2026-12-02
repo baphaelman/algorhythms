@@ -81,9 +81,9 @@ describe('undo', () => {
   it('each switch is one entry; Key drops the field', () => {
     loadPiece(withWalk({ over: undefined }));
     const walk = (): WalkMoment => walkOf(usePlayer.getState().piece);
-    expect(updateMoment('w1', { over: 'chord' }, 'Walk over')).toBe(true);
+    expect(updateMoment('w1', { over: 'chord' }, 'Wander over')).toBe(true);
     expect(walk().over).toBe('chord');
-    updateMoment('w1', { over: undefined }, 'Walk over');
+    updateMoment('w1', { over: undefined }, 'Wander over');
     expect('over' in walk()).toBe(false);
     undo();
     expect(walk().over).toBe('chord');

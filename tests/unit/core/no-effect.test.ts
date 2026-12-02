@@ -30,10 +30,10 @@ describe('no-effect diagnostic', () => {
   it('merge on a unison', () => {
     // Start voices on one pitch are one line, and merge counts lines (owner, 2026-11-21).
     expect(check(UNI, { type: 'merge', at: 1, count: 1, which: 'top', fade: 1 })).toEqual([
-      'No effect: only one note is sounding.',
+      'No effect: only one line is sounding.',
     ]);
     expect(check([57], { type: 'merge', at: 1, count: 1, which: 'top', fade: 1 })).toEqual([
-      'No effect: only one note is sounding.',
+      'No effect: only one line is sounding.',
     ]);
   });
 
@@ -46,7 +46,7 @@ describe('no-effect diagnostic', () => {
 
   it('split at the pool size', () => {
     expect(check(CHORD, { type: 'split', at: 1, count: 6, voicing: 'even' }, { pool: 4 })).toEqual([
-      'No effect: every pool note is already sounding.',
+      'No effect: every line is already sounding.',
     ]);
   });
 
@@ -185,7 +185,7 @@ describe('momentEffectsAt (palette)', () => {
   it('one voice on the tonic', () => {
     const r = effects(piece({ start: [57], pool: 4 }), 2);
     expect(off(r)).toEqual(['merge', 'spread', 'unison']);
-    expect(r.merge.reason).toBe('only one note is sounding');
+    expect(r.merge.reason).toBe('only one line is sounding');
     expect(r.unison.reason).toBe('the note is already on that pitch');
   });
 
@@ -198,7 +198,7 @@ describe('momentEffectsAt (palette)', () => {
     const r = effects(p, 10);
     // One line now: merge counts lines, and the default unison (one note: the tonic) moves it.
     expect(off(r)).toEqual(['merge', 'spread']);
-    expect(r.merge.reason).toBe('only one note is sounding');
+    expect(r.merge.reason).toBe('only one line is sounding');
     // Mid-glide (moves still pending or running), the unison's targets already count.
     expect(off(effects(p, 1.2))).toEqual(['merge', 'spread', 'unison']);
   });
@@ -206,7 +206,7 @@ describe('momentEffectsAt (palette)', () => {
   it('a full pool greys split', () => {
     const r = effects(piece({ start: CHORD, pool: 4 }), 2);
     expect(off(r)).toEqual(['split']);
-    expect(r.split.reason).toBe('every pool note is already sounding');
+    expect(r.split.reason).toBe('every line is already sounding');
   });
 
   it('nothing sounding', () => {
@@ -221,8 +221,8 @@ describe('momentEffectsAt (palette)', () => {
       ['level', 'merge', 'note', 'pin', 'shift', 'split', 'spread', 'walk'].sort(),
     );
     for (const t of ['merge', 'note', 'pin', 'shift', 'split', 'spread', 'walk'] as const)
-      expect(r[t].reason, t).toBe('no note is sounding; start with a chord or a unison');
-    expect(r.level.reason).toBe('no note is sounding');
+      expect(r[t].reason, t).toBe('no line is sounding; start with a chord or a unison');
+    expect(r.level.reason).toBe('no line is sounding');
   });
 
   it('agrees with the compiler at settled times', () => {

@@ -59,7 +59,7 @@ function listed(m: Moment, env: MomentEnv): number[] | null {
   const out: number[] = [];
   for (const id of t.voices) {
     const v = env.indexOf(id);
-    if (v < 0) env.diag('warn', 'unknown-voice', `The target names no voice '${id}'.`);
+    if (v < 0) env.diag('warn', 'unknown-voice', `The target names no line '${id}'.`);
     else if (free.has(v) && !out.includes(v)) out.push(v);
   }
   return out;
@@ -79,7 +79,7 @@ function take(cands: readonly number[], want: number, env: MomentEnv): number[] 
     env.diag(
       'warn',
       'pool-exhausted',
-      `The moment needs ${want} voices but only ${cands.length} are free; it was truncated.`,
+      `The moment needs ${want} lines but only ${cands.length} are free; it was truncated.`,
     );
   }
   return cands.slice(0, Math.max(0, want));
@@ -152,7 +152,7 @@ function establishChord(m: ChordMoment, env: MomentEnv): MomentPlan | null {
     env.diag(
       'info',
       'targets-dropped',
-      `${q.length - vs.length} of ${q.length} notes have no voice and were dropped.`,
+      `${q.length - vs.length} of ${q.length} notes have no line and were dropped.`,
     );
   }
   // Fewer notes than voices (a short pitch list): the extras double the notes evenly.

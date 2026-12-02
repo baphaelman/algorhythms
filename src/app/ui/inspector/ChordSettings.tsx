@@ -41,7 +41,7 @@ export function RegisterFields({ m }: { m: WithRegister }) {
   return (
     <>
       <CheckField
-        label="Automatic register (note ranges)"
+        label="Automatic register (line ranges)"
         checked={!m.register}
         onChange={(auto) =>
           updateMoment(m.id, { register: auto ? undefined : [48, 84] }, 'Change register')

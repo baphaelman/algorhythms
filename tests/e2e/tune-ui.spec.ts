@@ -350,9 +350,9 @@ test('Melody on: pick a sounding note, the tune moves to its line; highest; undo
   const menu = inspector(page).getByTestId('insp-melody-on');
   const options = inspector(page).getByTestId('insp-melody-option');
   await expect(menu).toHaveAttribute('data-value', 'line:low');
-  await expect(menu).toHaveText(/Lowest note/);
+  await expect(menu).toHaveText(/Lowest line/);
   await menu.click();
-  await expect(options).toHaveText(['Highest note', 'G4', 'E4', 'G3', 'C3', 'Lowest note']);
+  await expect(options).toHaveText(['Highest line', 'G4', 'E4', 'G3', 'C3', 'Lowest line']);
   await page.keyboard.press('Escape');
   await expect(options).toHaveCount(0);
   await expect(menu).toBeFocused();

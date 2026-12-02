@@ -55,7 +55,14 @@ export const ROW_PALETTE: readonly RowPaletteEntry[] = [
     icon: '♪',
     hint: 'A melody on one line',
   },
-  { row: 'level', type: 'level', key: 'L', name: 'Level', icon: '◢', hint: 'Fade notes' },
+  {
+    row: 'level',
+    type: 'level',
+    key: 'L',
+    name: 'Level',
+    icon: '◢',
+    hint: 'Fade lines in and out',
+  },
   {
     row: 'sound',
     type: 'timbre',

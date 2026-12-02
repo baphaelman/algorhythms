@@ -358,7 +358,7 @@ function composerNext(
   const walk = (): void => {
     if (unison) return;
     const len = WALK_LENGTHS[Math.floor(draw() * WALK_LENGTHS.length)];
-    add('walk', `Walk ${len} s`, {
+    add('walk', `Wander ${len} s`, {
       type: 'walk',
       until: round3(at + len),
       grid: 1,

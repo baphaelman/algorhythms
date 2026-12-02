@@ -298,7 +298,7 @@ test('typed notes in seconds without a tempo; a merge edits as a chord block', a
 
   // A merge is a Chords block (§6.4): its Notes: n, no merge Fade.
   await H(page).select(['merge1']);
-  await expect(page.getByTestId('inspector').getByRole('heading')).toContainText('Chord');
+  await expect(page.getByTestId('inspector').getByRole('heading')).toContainText('Merge');
   await expect(page.getByTestId('insp-chord-count-slider')).toBeVisible();
 });
 
@@ -328,7 +328,7 @@ test('tune selected: a double-click adds a note (split inside a note, append aft
   await page.mouse.dblclick(q.x, q.y);
   expect(await pitches(page)).toEqual([60, 62, 64, 67]);
   expect(await lens(page)).toEqual([1, 1, 1, 1]);
-  expect(await H(page).undoLabel()).toBe('Add tune note');
+  expect(await H(page).undoLabel()).toBe('Add melody note');
   expect(await sel()).toEqual(['tune1']);
   await expect(dots(page)).toHaveCount(4);
   // After the end (8 s), at 10.3 s on F4: appended at 10, the last note stretched to it, a beat.

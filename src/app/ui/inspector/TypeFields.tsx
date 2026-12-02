@@ -126,7 +126,7 @@ export function WalkFields({
   piece: Piece;
   region?: boolean;
 }) {
-  const region = fieldSetter<number>(m.id, 'Edit walk region', (x, v) => ({ until: x.at + v }));
+  const region = fieldSetter<number>(m.id, 'Edit wander region', (x, v) => ({ until: x.at + v }));
   const grid = field<number>(m.id, 'grid', 'Edit grid');
   const density = fieldSetter<number>(m.id, 'Edit density', (_x, v) => ({ density: v / 100 }));
   const stepGlide = field<number>(m.id, 'stepGlide', 'Edit step glide');
@@ -146,7 +146,7 @@ export function WalkFields({
           <button
             type="button"
             data-testid="insp-unfreeze"
-            onClick={() => updateMoment(m.id, { fixed: undefined }, 'Unfreeze walk')}
+            onClick={() => updateMoment(m.id, { fixed: undefined }, 'Unfreeze wander')}
           >
             Unfreeze
           </button>
@@ -206,7 +206,7 @@ export function WalkFields({
         disabled={frozen}
         aria-describedby={frozen ? `${m.id}-frozen-note` : undefined}
       >
-        <legend className="sr-only">Walk generator</legend>
+        <legend className="sr-only">Wander generator</legend>
         {frozen && (
           <p className="insp-note" id={`${m.id}-frozen-note`}>
             Unfreeze to change
@@ -225,14 +225,14 @@ export function WalkFields({
           testId="insp-walk-density"
         />
         <Chips
-          legend="Walk over"
+          legend="Wander over"
           testId="insp-walk-over"
           options={WALK_OVER}
           pressed={(o) => (m.over ?? 'key') === o}
           onPick={(o) => {
             if ((m.over ?? 'key') === o) return;
             // 'key' is the default: drop the field so the piece reads as before.
-            updateMoment(m.id, { over: o === 'chord' ? 'chord' : undefined }, 'Walk over');
+            updateMoment(m.id, { over: o === 'chord' ? 'chord' : undefined }, 'Wander over');
           }}
         />
         <Chips
@@ -450,10 +450,10 @@ function TimbreFields({ m, piece }: { m: TimbreMoment; piece: Piece }) {
   return (
     <>
       <SelectField
-        label="Timbre"
+        label="Sound"
         value={m.preset}
         options={timbreOptions(piece, m.preset).map((t) => [t, presetText(piece, t)] as const)}
-        onChange={(preset) => updateMoment(m.id, { preset }, 'Change timbre')}
+        onChange={(preset) => updateMoment(m.id, { preset }, 'Change sound')}
         testId="insp-timbre-preset"
       />
       <NumberField

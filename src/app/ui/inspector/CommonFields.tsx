@@ -66,17 +66,17 @@ export function PartField({ m, piece }: { m: Moment; piece: Piece }) {
             type="button"
             aria-pressed={ticked.includes(p)}
             data-part={p}
-            title={parts.includes(p) ? undefined : 'No notes in this part'}
+            title={parts.includes(p) ? undefined : 'No lines in this part'}
             onClick={() => write(pickTarget(togglePart(pick, p), parts))}
           >
-            {p === '' ? 'Unassigned' : parts.includes(p) ? p : `${p} (no notes)`}
+            {p === '' ? 'Unassigned' : parts.includes(p) ? p : `${p} (no lines)`}
           </button>
         ))}
         {pick === null && <span className="insp-part-adv">Advanced</span>}
       </fieldset>
       <label
         className="insp-check insp-part-except"
-        title="Target every note outside the ticked parts"
+        title="Target every line outside the ticked parts"
       >
         <input
           type="checkbox"
@@ -150,7 +150,7 @@ export function TargetField({ m, piece }: { m: Moment; piece: Piece }) {
     >
       <summary>Advanced</summary>
       <Chips
-        legend="Notes"
+        legend="Lines"
         className="target-modes"
         testId="insp-target"
         options={TARGET_MODES}
@@ -159,7 +159,7 @@ export function TargetField({ m, piece }: { m: Moment; piece: Piece }) {
       />
       {target && target !== 'all' && 'voices' in target && (
         <fieldset className="insp-voices">
-          <legend className="sr-only">Target notes</legend>
+          <legend className="sr-only">Target lines</legend>
           {piece.voices.map((v) => {
             const on = target.voices.includes(v.id);
             return (
@@ -264,7 +264,7 @@ export function GlideFields({ m, piece }: { m: Moment; piece: Piece }) {
       />
       {tune ? (
         <p className="insp-note" data-testid="insp-tune-glide-note">
-          Each note glides in over this, at most its length.
+          Each melody note glides in over this, at most its length.
         </p>
       ) : (
         <>

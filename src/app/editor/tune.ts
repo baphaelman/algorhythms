@@ -434,7 +434,7 @@ export function melodyOptions(
     scope !== null
       ? ` of ${scopeLabel(scope)}`
       : target === undefined || target === 'all'
-        ? ' note'
+        ? ' line'
         : ' of the target';
   const line = (l: TuneLine, word: string): MelodyOption => ({
     value: melodyValue({ kind: 'line', line: l }),

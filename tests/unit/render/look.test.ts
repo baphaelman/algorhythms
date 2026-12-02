@@ -380,7 +380,7 @@ describe('HUD readouts', () => {
     expect(ps.length).toBeGreaterThan(1);
     const text = (it: HudItem): string => hudText(it, SCORE, view, { pieceName: 'Kite Day' });
     expect(text('formula')).toBe('f(n) = 440·2^((n−69)/12)');
-    expect(text('notes')).toMatch(/^notes {3}[ \d]\d \/ \d+$/);
+    expect(text('notes')).toMatch(/^lines {3}[ \d]\d \/ \d+$/);
     expect(text('time')).toMatch(/^t {7}\d\d:\d\d\.\d \/ \d\d:\d\d\.\d$/);
     expect(text('key')).toMatch(/ · following$/);
     expect(text('hz')).toMatch(/^\d+\.\d–\d+\.\d Hz$/);

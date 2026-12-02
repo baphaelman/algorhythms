@@ -167,7 +167,7 @@ export function noteMoment(m: NoteMoment, env: MomentEnv, returning = false): Mo
       env.diag(
         'warn',
         'note-not-sounding',
-        `No targeted voice is sounding ${missing.join(', ')} at ${env.t} s.`,
+        `No targeted line is sounding ${missing.join(', ')} at ${env.t} s.`,
       );
     }
   }

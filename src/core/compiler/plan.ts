@@ -199,7 +199,7 @@ export function planMoment(
     host.diag(
       'info',
       'range-fold',
-      `${folded} target(s) outside a voice's range were folded by octave.`,
+      `${folded} target(s) outside a line's range were folded by octave.`,
     );
   }
   if (clamped > 0) {
@@ -764,7 +764,7 @@ export function planMoment(
       host.diag(
         'info',
         'crossing-unresolved',
-        `${left} pair(s) of voices still cross mid-glide after timing merges.`,
+        `${left} pair(s) of lines still cross mid-glide after timing merges.`,
       );
     }
   }
@@ -876,7 +876,7 @@ export function planMoment(
         host.diag(
           'info',
           'crossing-untargeted',
-          `Moves cross voices outside the target: ${[...crossed].join(', ')}.`,
+          `Moves cross lines outside the target: ${[...crossed].join(', ')}.`,
         );
       }
     }

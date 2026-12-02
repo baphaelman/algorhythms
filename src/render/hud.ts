@@ -139,7 +139,7 @@ export function hudText(
     case 'formula':
       return `f(n) = ${Math.round(compiled.referenceHz * 100) / 100}·2^((n−69)/12)`;
     case 'notes':
-      return `notes   ${String(activeAt(compiled, t).length).padStart(2, ' ')} / ${compiled.voices.length}`;
+      return `lines   ${String(activeAt(compiled, t).length).padStart(2, ' ')} / ${compiled.voices.length}`;
     case 'time':
       return `t       ${formatTime(t)} / ${formatTime(view.duration)}`;
     case 'chord':

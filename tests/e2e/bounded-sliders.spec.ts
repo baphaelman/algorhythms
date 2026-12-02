@@ -77,7 +77,7 @@ test("a split's Notes is a slider; a drag rewrites it as a chord in one undo ent
   const app = h(page);
   const insp = page.getByTestId('inspector');
   await app.select([SPLIT]);
-  await expect(insp.getByRole('heading')).toContainText('Chord');
+  await expect(insp.getByRole('heading')).toContainText('Split');
   const slider = insp.getByTestId('insp-chord-count-slider');
   // A small count: slider and value label, no text box.
   await expect(slider).toHaveAttribute('min', '1');

@@ -17,7 +17,7 @@ import { movesTo, type MomentEnv, type MomentPlan } from './types';
 export function shiftMoment(m: ShiftMoment, env: MomentEnv): MomentPlan | null {
   const vs = env.targeted;
   if (vs.length === 0) {
-    env.diag('info', 'no-targets', 'The shift targets no active voice.');
+    env.diag('info', 'no-targets', 'The shift targets no sounding line.');
     return null;
   }
   if (!Number.isFinite(m.by)) {

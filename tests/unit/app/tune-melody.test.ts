@@ -49,7 +49,7 @@ describe('tune: Melody on', () => {
   it('lists the sounding notes high to low between Highest and Lowest; absent line = Lowest', () => {
     const p = make(tune());
     const { options, current } = menu(p);
-    expect(options.map((o) => o.label)).toEqual(['Highest note', 'E4', 'C4', 'A3', 'Lowest note']);
+    expect(options.map((o) => o.label)).toEqual(['Highest line', 'E4', 'C4', 'A3', 'Lowest line']);
     expect(current).toBe('line:low');
     // The tune's own line is listed where it was before the tune moved it.
     expect(options.find((o) => o.label === 'A3')?.value).toBe(`voice:${p.voices[0].id}`);

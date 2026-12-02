@@ -136,7 +136,7 @@ describe('establishing from silence', () => {
 });
 
 describe('transitional moments from silence: no effect', () => {
-  const HINT = 'No effect: no note is sounding; start with a chord or a unison.';
+  const HINT = 'No effect: no line is sounding; start with a chord or a unison.';
   const cases: [MomentType, MomentInput][] = [
     ['note', { type: 'note', at: 1, from: 57, to: 59 }],
     ['note', { type: 'note', at: 1, changes: [{ from: 57, to: 59 }] } as MomentInput],
@@ -162,7 +162,7 @@ describe('transitional moments from silence: no effect', () => {
   it('a chord on the current notes is not establishing: nothing to set', () => {
     const s = compile(silent([chord(1, { kind: 'current' }, { id: 'x' })]));
     expect(noEffect(s, 'x')).toEqual([
-      'No effect: no note is sounding; start with a chord or a unison.',
+      'No effect: no line is sounding; start with a chord or a unison.',
     ]);
   });
 
@@ -183,7 +183,7 @@ describe('transitional moments from silence: no effect', () => {
     const r = momentEffectsAt(p, s, 1, (type, at) => defaultMoment(type, at, 'new1', p, s));
     const on = (Object.keys(r) as MomentType[]).filter((k) => r[k].effect).sort();
     expect(on).toEqual(['chord', 'key', 'unison']);
-    expect(r.split.reason).toBe('no note is sounding; start with a chord or a unison');
+    expect(r.split.reason).toBe('no line is sounding; start with a chord or a unison');
     // The palette's check agrees with the compiler for the establishing ones.
     const c = defaultMoment('chord', 1, 'new1', p, s);
     expect(momentEffectAt(p, s, c)).toEqual({ effect: true });

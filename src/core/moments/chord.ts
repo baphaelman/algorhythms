@@ -248,7 +248,7 @@ function voiceChord(
   dying: readonly number[] = [],
 ): MomentPlan | null {
   if (vs.length === 0) {
-    env.diag('info', 'no-targets', 'The chord targets no active voice.');
+    env.diag('info', 'no-targets', 'The chord targets no sounding line.');
     return null;
   }
   const p = vs.map((v) => env.dest(v));
@@ -296,7 +296,7 @@ function voiceChord(
     env.diag(
       'info',
       'targets-dropped',
-      `${q.length - vs.length} of ${q.length} notes have no voice and were dropped.`,
+      `${q.length - vs.length} of ${q.length} notes have no line and were dropped.`,
     );
   }
   return {
@@ -313,7 +313,7 @@ function withBirths(m: ChordMoment, env: MomentEnv, want: number): MomentPlan | 
     env.diag(
       'warn',
       'pool-exhausted',
-      `The chord needs ${births} new voices but only ${pool.length} are free; it was truncated.`,
+      `The chord needs ${births} new lines but only ${pool.length} are free; it was truncated.`,
     );
     births = pool.length;
   }
@@ -373,7 +373,7 @@ function withDeaths(m: ChordMoment, env: MomentEnv, want: number): MomentPlan | 
     env.diag(
       'info',
       'count-limited',
-      `The chord targets ${vs.length} voices, so only ${n} can die; ${env.active.length - n} remain.`,
+      `The chord targets ${vs.length} lines, so only ${n} can die; ${env.active.length - n} remain.`,
     );
   }
   if (n <= 0) return voiceChord(m, env, vs);

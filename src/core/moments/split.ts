@@ -28,7 +28,7 @@ export function splitMoment(m: SplitMoment, env: MomentEnv): MomentPlan | null {
     env.diag(
       'warn',
       'pool-exhausted',
-      `The split needs ${births} new voices but only ${pool.length} are free; it was truncated.`,
+      `The split needs ${births} new lines but only ${pool.length} are free; it was truncated.`,
     );
     births = pool.length;
   }
@@ -36,7 +36,7 @@ export function splitMoment(m: SplitMoment, env: MomentEnv): MomentPlan | null {
     env.diag(
       'info',
       'split-no-births',
-      `${env.active.length} voices are already active, so the split adds none.`,
+      `${env.active.length} lines are already sounding, so the split adds none.`,
     );
     if (!m.notes) return null;
     births = 0;
@@ -44,7 +44,7 @@ export function splitMoment(m: SplitMoment, env: MomentEnv): MomentPlan | null {
   const newborns = pool.slice(0, births);
   const k = vs.length + newborns.length;
   if (k === 0) {
-    env.diag('info', 'no-targets', 'The split has no voices to voice.');
+    env.diag('info', 'no-targets', 'The split has no lines to fill.');
     return null;
   }
   const p = vs.map((v) => env.dest(v));

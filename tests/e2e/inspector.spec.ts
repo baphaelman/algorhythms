@@ -432,7 +432,7 @@ test('a frozen walk shows its badge, locks the generator and unfreezes', async (
   // Unfreeze restores exactly the generated walk.
   await expect.poll(() => walkSteps(page)).toBe(generated);
   expect(generated).not.toBe(frozen);
-  expect(await undoLabel(page)).toBe('Unfreeze walk');
+  expect(await undoLabel(page)).toBe('Unfreeze wander');
   await hook(page, 'undo');
   expect((await walk(page))?.fixed).toHaveLength(2);
   await expect(insp.getByTestId('insp-walk-frozen')).toBeVisible();

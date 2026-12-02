@@ -17,12 +17,12 @@ export function mergeMoment(m: MergeMoment, env: MomentEnv): MomentPlan | null {
   const vs = env.targeted;
   let n = env.active.length - Math.max(0, Math.floor(m.count));
   if (n <= 0) {
-    env.diag('info', 'merge-nothing', `Only ${env.active.length} voices are active; none die.`);
+    env.diag('info', 'merge-nothing', `Only ${env.active.length} lines are sounding; none end.`);
     return null;
   }
   if (n > vs.length) n = vs.length;
   if (n === 0) {
-    env.diag('info', 'no-targets', 'The merge targets no active voice.');
+    env.diag('info', 'no-targets', 'The merge targets no sounding line.');
     return null;
   }
   const dying = chooseDying(env, vs, m.which, n);

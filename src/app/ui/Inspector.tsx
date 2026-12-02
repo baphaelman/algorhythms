@@ -31,15 +31,15 @@ import { KeyFields, TypeFields } from './inspector/TypeFields';
 import { Overrides } from './inspector/Overrides';
 import './inspector.css';
 
-/** The heading: the block's row (§6.4); note and pin are dots. */
+/** The heading: the moment's own type (Chords-row types too); note and pin are dots. */
 const TYPE_NAMES: Record<Moment['type'], string> = {
   chord: 'Chord',
-  unison: 'Chord',
-  split: 'Chord',
-  merge: 'Chord',
-  shift: 'Chord',
-  spread: 'Chord',
-  progression: 'Chord',
+  unison: 'Unison',
+  split: 'Split',
+  merge: 'Merge',
+  shift: 'Shift',
+  spread: 'Spread',
+  progression: 'Progression',
   walk: 'Texture',
   pulse: 'Texture',
   note: 'Note',
@@ -147,7 +147,7 @@ function Empty() {
     <div className="insp-empty">
       <h2>No moment selected</h2>
       <p data-testid="insp-empty-keys">
-        Select a block to edit it, or add one:{' '}
+        Select a moment to edit it, or add one:{' '}
         {PALETTE.map((e, i) => (
           <Fragment key={e.type}>
             {i > 0 && ', '}

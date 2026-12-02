@@ -531,7 +531,7 @@ export class Compiler {
       this.diag(
         'error',
         'too-many-voices',
-        `The pool has ${defs.length} voices; only the first ${MAX_VOICES} are used.`,
+        `The piece has ${defs.length} lines; only the first ${MAX_VOICES} are used.`,
       );
     }
     for (let i = 0; i < defs.length && i < MAX_VOICES; i++) {
@@ -540,7 +540,7 @@ export class Compiler {
         this.diag(
           'error',
           'duplicate-voice-id',
-          `Voice id '${def.id}' is used twice; the second is ignored.`,
+          `Line id '${def.id}' is used twice; the second is ignored.`,
         );
         // Keep pool indices stable: the duplicate stays in the pool but is never addressable.
         this.voices.push(new VoiceRun(i, def, sanitizeRange(def.range), hash32(def.id)));
@@ -611,7 +611,7 @@ export class Compiler {
           Number.isFinite(m.until) &&
           m.until > m.at;
         if (!ok) {
-          this.diag('error', 'walk-invalid', 'A walk needs grid > 0 and until > at.', m.id);
+          this.diag('error', 'walk-invalid', 'A wander needs grid > 0 and until > at.', m.id);
           return;
         }
       }
@@ -632,7 +632,7 @@ export class Compiler {
       }
       if (m.type === 'timbre') {
         if (!(typeof m.preset === 'string' && m.preset !== '')) {
-          this.diag('error', 'invalid-moment', 'A timbre change needs a preset name.', m.id);
+          this.diag('error', 'invalid-moment', 'A sound change needs a preset name.', m.id);
           return;
         }
         // Validity reads `piece.timbres` (incremental.ts `sameSetup` compares its names).
@@ -640,7 +640,7 @@ export class Compiler {
           this.diag(
             'warn',
             'unknown-timbre',
-            `No timbre is named '${m.preset}'; the change is skipped.`,
+            `No sound is named '${m.preset}'; the change is skipped.`,
             m.id,
           );
           return;
@@ -704,7 +704,7 @@ export class Compiler {
       }
       const v = this.byId.get(n.voice);
       if (v === undefined) {
-        this.diag('warn', 'unknown-voice', `A fixed note names no voice '${n.voice}'.`, w.id);
+        this.diag('warn', 'unknown-voice', `A fixed note names no line '${n.voice}'.`, w.id);
         continue;
       }
       if (!(w.at + k * w.grid < w.until)) {
@@ -723,7 +723,7 @@ export class Compiler {
       this.diag(
         'info',
         'walk-note-ignored',
-        `${bad} fixed note(s) are invalid or repeat a voice on a tick; they are ignored.`,
+        `${bad} fixed note(s) are invalid or repeat a line on a tick; they are ignored.`,
         w.id,
       );
     }
@@ -731,7 +731,7 @@ export class Compiler {
       this.diag(
         'info',
         'walk-note-ignored',
-        `${past} fixed note(s) lie at or past the walk's end; they are ignored.`,
+        `${past} fixed note(s) lie at or past the wander's end; they are ignored.`,
         w.id,
       );
     }
@@ -865,7 +865,7 @@ export class Compiler {
         const v = this.byId.get(id);
         if (v === undefined) {
           if (momentId !== null) {
-            this.diag('warn', 'unknown-voice', `The target names no voice '${id}'.`, momentId);
+            this.diag('warn', 'unknown-voice', `The target names no line '${id}'.`, momentId);
           }
         } else {
           want.add(v);
@@ -1049,7 +1049,7 @@ export class Compiler {
         }
         this.levelMerging(vs, change);
         if (vs.length === 0)
-          this.diag('info', 'no-targets', 'The level targets no active voice.', m.id);
+          this.diag('info', 'no-targets', 'The level targets no sounding line.', m.id);
         this.span(i, T, T + ramp);
         this.activity(T + ramp);
         this.traceMoment(i, vs, m.target !== undefined && m.target !== 'all', null, null);
@@ -1320,8 +1320,7 @@ export class Compiler {
     const fade = typeof m.fade === 'number' && Number.isFinite(m.fade) && m.fade > 0 ? m.fade : 0;
     const vs = this.timbreTargets(m);
     for (const v of vs) this.voices[v].timbre.push({ t: T, preset: m.preset, fade, moment: i });
-    if (vs.length === 0)
-      this.diag('info', 'no-targets', 'The timbre change targets no voice.', m.id);
+    if (vs.length === 0) this.diag('info', 'no-targets', 'The sound change targets no line.', m.id);
     this.span(i, T, T + fade);
     this.activity(T + fade);
     this.traceMoment(i, vs, m.target !== undefined && m.target !== 'all', null, null);
@@ -1342,7 +1341,7 @@ export class Compiler {
       for (const id of sel.voices) {
         const v = this.byId.get(id);
         if (v === undefined)
-          this.diag('warn', 'unknown-voice', `The target names no voice '${id}'.`, m.id);
+          this.diag('warn', 'unknown-voice', `The target names no line '${id}'.`, m.id);
         else want.add(v);
       }
       return [...want].sort(byIndex);
@@ -1602,7 +1601,7 @@ export class Compiler {
       this.diag(
         'info',
         'pool-exhausted',
-        `${col.exhausted} note(s) could not split off: no free voice in the pool.`,
+        `${col.exhausted} note(s) could not split off: no free line.`,
         m.id,
       );
     }
@@ -1815,7 +1814,7 @@ export class Compiler {
     this.diag(
       'warn',
       'pool-exhausted',
-      `${drop.size} note(s) found no free voice in their line's part; they were dropped.`,
+      `${drop.size} note(s) found no free line in their part; they were dropped.`,
       id,
     );
   }
@@ -1899,7 +1898,7 @@ export class Compiler {
       this.diag(
         'info',
         'range-fold',
-        `${folded} target(s) outside a voice's range were folded by octave.`,
+        `${folded} target(s) outside a line's range were folded by octave.`,
         m.id,
       );
     }
@@ -1962,7 +1961,7 @@ export class Compiler {
     this.diag(
       'warn',
       'fold-apart',
-      `${n} target(s) outside a voice's range would fold onto another line of their part and ` +
+      `${n} target(s) outside a line's range would fold onto another line of their part and ` +
         'merge with it; they took the nearest free note instead. Widen the range to keep the shape.',
       id,
     );
@@ -2143,7 +2142,7 @@ export class Compiler {
           this.diag(
             'warn',
             'pool-exhausted',
-            `The tune needs a voice but none in ${scopeName(scope!)} is free; it was dropped.`,
+            `The melody needs a line but none in ${scopeName(scope!)} is free; it was dropped.`,
             m.id,
           );
         }
@@ -2160,7 +2159,7 @@ export class Compiler {
         this.diag(
           'info',
           'tune-lost',
-          `The tune's line stopped sounding at ${starts[k]} s; ${n - k} note(s) are skipped.`,
+          `The melody's line stopped sounding at ${starts[k]} s; ${n - k} note(s) are skipped.`,
           m.id,
         );
       }
@@ -3180,7 +3179,7 @@ export class Compiler {
       this.diag(
         'info',
         'walk-note-ignored',
-        `Tick ${k}: fixed notes for ${inactive.join(', ')} are ignored (not active in the walk).`,
+        `Tick ${k}: fixed notes for ${inactive.join(', ')} are ignored (not active in the wander).`,
         w.id,
       );
     }
@@ -3188,7 +3187,7 @@ export class Compiler {
       this.diag(
         'info',
         'walk-note-ignored',
-        `Tick ${k}: fixed notes for ${busy.join(', ')} are ignored (still moving, or another walk drives them).`,
+        `Tick ${k}: fixed notes for ${busy.join(', ')} are ignored (still moving, or another wander drives them).`,
         w.id,
       );
     }

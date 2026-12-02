@@ -19,7 +19,7 @@ const TEXTURES: readonly (readonly [TextureChoice, string])[] = [
 ];
 
 const HINTS: Record<TextureChoice, string> = {
-  hold: 'The chords just hold (removes this block)',
+  hold: 'The chords just hold (removes this moment)',
   wander: 'Lines step around the chord tones',
   arpeggio: 'One line at a time, up and down, each bar',
   pulse: 'All lines together, in a rhythm',

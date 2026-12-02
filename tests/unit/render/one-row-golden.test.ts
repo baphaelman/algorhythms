@@ -77,17 +77,17 @@ function frameHash(o: VideoOptions, k: number): string {
 
 const FRAMES = [0, 900, 2400, 5000];
 
-/** SVG hashes at a3a68ec, per case, for FRAMES. */
+/** SVG hashes at a3a68ec, per case, for FRAMES; re-pinned in phase 1 O5 for the HUD's "notes" → "lines" only. */
 const GOLDEN: Record<string, string[]> = {
-  follow: ['16f7b49048d2477d', '9a7f0cecb1a5e183', '8685f9f4d0f13d96', '94cadd3bcd32f77b'],
-  whole: ['418737a68089b011', '9f24a9e836c4fd79', 'b161968f2aefbdc9', '6767c5260ca2981d'],
-  auto: ['4022c9223089aa8e', '1d3e6494b55d7ef7', '78af1b5e016059d5', '6767c5260ca2981d'],
-  portrait: ['b7f1aade26b4693b', 'f2cab17c9ccb1822', '9da377a7f3243510', '399aa202591528af'],
-  square: ['c8ffec80815888df', 'f9c2b6736465deec', 'd9b6f61f0689947e', '48cf2cbd4c2409ec'],
-  keys: ['b26141a1157a3685', '5ba6d20266a39c5f', '5adc836892029bcf', '2b7374d3f080a326'],
-  section: ['1a4d94bf2785ba9b', '093e6336781ab90f', '4d4030657791bc63', '4d4030657791bc63'],
-  look: ['c4842af18d1c2f00', '4116685640127022', '386bf3377497e704', '69a8f42cfb730fd4'],
-  bookends: ['26c50ceaade178f6', '18648e7e661804fa', 'e5ab86d2195e6116', 'cc6efe3725360e6a'],
+  follow: ['54ddd3270d0516f0', '2b83cc516afcbe1b', 'b897553db59efd4f', '7071503038052a29'],
+  whole: ['1a14b1400e7c997c', '87f76cda0fcbd25b', '7a66937663a43d93', '30f5e90a22bec856'],
+  auto: ['50416568d5b068fe', '26c7267cce93988d', '0fc60d4e25088081', '30f5e90a22bec856'],
+  portrait: ['c9fd0e6061632a9f', 'de8da611140f7d4b', 'a1aadc00b885d2e1', 'c2e847e79c1a4890'],
+  square: ['a5a77e70ddc7c3ba', '57f7c634d153d86f', 'a0dd04101ce845bf', 'cad1fe57a22d06d8'],
+  keys: ['0547581949b988d6', '5ca82503570dd9b5', '81a8f62a0a4e43c0', '7a9bb4ab645b1cdf'],
+  section: ['d1e9e2bf3b2f95df', 'b2ec7e6174ac6fc0', 'acd5113afd5e9ba2', 'acd5113afd5e9ba2'],
+  look: ['6cde4645707848cf', 'e0fd7f38a33f94ba', '59c37c1d0359e3cc', '0411bdc3480e1324'],
+  bookends: ['bc9780d9748fa9db', 'c289289184191455', 'a54e381e7ced79f5', 'cc6efe3725360e6a'],
 };
 const THUMB = '522a1bb57e85a117';
 const END = 'cc6efe3725360e6a';

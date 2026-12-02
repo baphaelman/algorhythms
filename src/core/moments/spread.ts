@@ -26,7 +26,7 @@ const SAME = 1e-6;
 export function spreadMoment(m: SpreadMoment, env: MomentEnv): MomentPlan | null {
   const vs = env.targeted;
   if (vs.length === 0) {
-    env.diag('info', 'no-targets', 'The spread targets no active voice.');
+    env.diag('info', 'no-targets', 'The spread targets no sounding line.');
     return null;
   }
   if (!Number.isFinite(m.factor)) {

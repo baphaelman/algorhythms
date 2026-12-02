@@ -119,7 +119,7 @@ test('add a timbre change, edit preset and fade, see it on the Sound row, undo',
   await expect(preset.locator('option[value="glass"]')).toHaveCount(1);
   await preset.selectOption('bell');
   expect((await timbres(page))[0].preset).toBe('bell');
-  expect(await H(page).undoLabel()).toBe('Change timbre');
+  expect(await H(page).undoLabel()).toBe('Change sound');
   await expect(item.locator('.lane-label')).toHaveText('bell');
   const fade = insp.getByTestId('insp-timbre-fade');
   await expect(fade).toHaveValue('2');

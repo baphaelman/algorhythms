@@ -228,7 +228,7 @@ export function TuneOptions({ m }: { m: TuneMoment }) {
         label="Follow key"
         checked={m.writtenIn !== undefined}
         testId="tune-follow-key"
-        title="Move the tune with the key in effect at its start"
+        title="Move the melody with the key in effect at its start"
         onChange={(on) => {
           const patch = followKeyPatch(compiled, m, on);
           if (patch) updateMoment(m.id, patch, on ? 'Follow key' : 'Stop following key');
@@ -426,7 +426,7 @@ export function TuneNotes({ m, piece }: { m: TuneMoment; piece: Piece }) {
         <button
           type="button"
           data-testid="tune-random"
-          title="A new melody that fits the chords, as long as the tune"
+          title="A new melody that fits the chords, as long as this one"
           onClick={() => {
             // A new seed each press; a roll equal to the current notes is rolled again.
             const same = JSON.stringify(m.notes);

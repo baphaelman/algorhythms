@@ -164,7 +164,7 @@ describe('timbre moment: compile', () => {
     );
     expect(diagsOf(s, 'same')).toEqual([['info', 'no-effect']]);
     expect(s.diagnostics.find((d) => d.momentId === 'same')?.message).toBe(
-      'No effect: the notes already have this timbre.',
+      'No effect: the lines already have this sound.',
     );
     expect(diagsOf(s, 'b1')).toEqual([]);
     expect(diagsOf(s, 'b2')).toEqual([['info', 'no-effect']]);
@@ -415,7 +415,7 @@ describe('timbre moment: palette effect', () => {
     expect(momentEffectAt(p, s, at(1, 'bell'))).toEqual({ effect: true });
     expect(momentEffectAt(p, s, at(1, 'glass'))).toEqual({
       effect: false,
-      reason: 'the notes already have this timbre',
+      reason: 'the lines already have this sound',
     });
     expect(momentEffectAt(p, s, at(5, 'bell', { voices: ['v4'] })).effect).toBe(false);
     expect(momentEffectAt(p, s, at(3, 'bell', { voices: ['v4'] })).effect).toBe(true);

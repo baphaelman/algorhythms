@@ -54,7 +54,7 @@ export function parseTimbrePreset(input: unknown): TimbrePresetResult {
     }
   }
   if (json === null || typeof json !== 'object' || Array.isArray(json)) {
-    return { ok: false, errors: ['Not a timbre preset (expected a JSON object).'] };
+    return { ok: false, errors: ['Not a sound preset (expected a JSON object).'] };
   }
   const format = (json as { format?: unknown }).format;
   if (format !== TIMBRE_PRESET_FORMAT) {
@@ -62,8 +62,8 @@ export function parseTimbrePreset(input: unknown): TimbrePresetResult {
       ok: false,
       errors: [
         format === 'algorhythms'
-          ? 'This is a piece, not a timbre preset (open it from the menu).'
-          : `Not a timbre preset: "format" must be "${TIMBRE_PRESET_FORMAT}".`,
+          ? 'This is a piece, not a sound preset (open it from the menu).'
+          : `Not a sound preset: "format" must be "${TIMBRE_PRESET_FORMAT}".`,
       ],
     };
   }

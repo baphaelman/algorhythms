@@ -83,7 +83,7 @@ const NOTES_MODES = [
 
 const NOTES_HINTS: Record<(typeof NOTES_MODES)[number][0], string> = {
   chord: 'Pick the chord',
-  relative: 'Change the block before: move it, widen it or turn it upside down',
+  relative: 'Change the chord before: move it, widen it or turn it upside down',
 };
 
 type ShapeKind = RelativeShape['kind'];

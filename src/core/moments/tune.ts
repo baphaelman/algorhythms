@@ -18,12 +18,12 @@ export function isRest(n: TuneNote): n is TuneRest {
 
 /** Why a tune can't run (`tune-invalid`), or null. An empty tune is valid (it does nothing). */
 export function tuneProblem(m: TuneMoment): string | null {
-  if (!Array.isArray(m.notes)) return 'A tune needs a list of notes.';
+  if (!Array.isArray(m.notes)) return 'A melody needs a list of notes.';
   for (const n of m.notes) {
     if (!n || typeof n !== 'object' || !(isRest(n) || Number.isFinite(n.pitch)))
-      return 'Every note of a tune needs a numeric pitch.';
+      return 'Every note of a melody needs a numeric pitch.';
     if (!(typeof n.len === 'number' && Number.isFinite(n.len) && n.len > 0))
-      return 'Every note of a tune needs a length > 0.';
+      return 'Every note of a melody needs a length > 0.';
   }
   return null;
 }

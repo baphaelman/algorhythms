@@ -257,7 +257,7 @@ describe('chordPickerRanks', () => {
 describe('suggestNext: keys without theory keep the composer grammar', () => {
   const LOC: Key = { tonic: 'B', scale: 'locrian' };
 
-  it('opens a unison, moves, walks; from silence, an opening', () => {
+  it('opens a unison, moves, wanders; from silence, an opening', () => {
     const uni = piece({ start: [59, 59, 59, 59], key: LOC });
     const su = suggestNext(uni, compile(uni), 2);
     expect(su[0].kind).toBe('open');
@@ -266,7 +266,7 @@ describe('suggestNext: keys without theory keep the composer grammar', () => {
     const ch = piece({ start: [47, 53, 59, 62, 65, 69], key: LOC });
     const labels = suggestNext(ch, compile(ch), 2).map((x) => x.label);
     expect(labels.some((l) => /^Move to [A-G]/.test(l))).toBe(true);
-    expect(labels.some((l) => /^Walk (8|12|16) s$/.test(l))).toBe(true);
+    expect(labels.some((l) => /^Wander (8|12|16) s$/.test(l))).toBe(true);
     const silent = piece({ start: [], moments: [], key: { tonic: 'C', scale: 'whole-tone' } });
     expect(suggestNext(silent, compile(silent), 1).map((x) => x.label)[0]).toMatch(/^Start on /);
   });

@@ -149,7 +149,7 @@ describe('layers', () => {
     const line = at((c) => c.op === 'stroke' && c.stroke === RED);
     const head = at((c) => c.op === 'arc');
     const headLabel = at(text(/^\d+\.\d\d Hz/));
-    const hud = at(text(/^notes/));
+    const hud = at(text(/^lines/));
     // the playhead is the last rule-coloured stroke before the HUD
     let playhead = -1;
     calls.forEach((c, i) => {
@@ -300,7 +300,7 @@ describe('heads', () => {
     expect(labels.filter((l) => l === '261.63 Hz')).toHaveLength(1);
     expect(labels.some((l) => l.includes('×'))).toBe(false);
     expect(labels).toContain('392.00 Hz');
-    expect(labels.some((l) => /^notes +3 \/ 4$/.test(l))).toBe(true);
+    expect(labels.some((l) => /^lines +3 \/ 4$/.test(l))).toBe(true);
   });
 
   it('draws a motion ring with opacity = motionAt while gliding, none while holding', () => {

@@ -324,7 +324,7 @@ export function revertTimbre(piece: Piece, name: string): Piece {
 /** `base` if it names nothing yet, else `base 2`, `base 3`, … */
 export function freeTimbreName(piece: Piece, base: string): string {
   const taken = (n: string) => n in piece.timbres || n in BUILTIN_TIMBRES;
-  const stem = base.replace(/ \d+$/, '').trim() || 'timbre';
+  const stem = base.replace(/ \d+$/, '').trim() || 'sound';
   if (!taken(base)) return base;
   for (let k = 2; ; k++) if (!taken(`${stem} ${k}`)) return `${stem} ${k}`;
 }
@@ -332,10 +332,10 @@ export function freeTimbreName(piece: Piece, base: string): string {
 /** Why the piece's own timbre `from` can't be renamed `to`, or null when it can. */
 export function timbreRenameError(piece: Piece, from: string, to: string): string | null {
   const name = to.trim();
-  if (name === '') return 'A timbre needs a name';
+  if (name === '') return 'A sound needs a name';
   if (name === from) return null;
   if (Object.hasOwn(piece.timbres, name) || Object.hasOwn(BUILTIN_TIMBRES, name)) {
-    return `A timbre named ${name} exists`;
+    return `A sound named ${name} exists`;
   }
   return null;
 }

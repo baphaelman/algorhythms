@@ -84,13 +84,13 @@ export const RATES: readonly { id: ExportRate; label: string }[] = [
 export const MIDI_MODES: readonly { id: ExportMidiMode; label: string; hint: string }[] = [
   {
     id: 'perVoice',
-    label: 'Per-note tracks',
-    hint: 'One track per note, each with its own pitch-bend range. Use one monophonic synth per track.',
+    label: 'Per-line tracks',
+    hint: 'One track per line, each with its own pitch-bend range. Use one monophonic synth per track.',
   },
   {
     id: 'mpe',
     label: 'MPE',
-    hint: 'For one MPE synth (bend range fixed at ±48). More than 15 notes make several files.',
+    hint: 'For one MPE synth (bend range fixed at ±48). More than 15 lines make several files.',
   },
   {
     id: 'notesOnly',
@@ -384,7 +384,7 @@ export const LOOK_WIDTHS: readonly { id: LookLineWidth; label: string }[] = [
 export const HUD_CHOICES: readonly { id: HudItem; label: string; sample: string }[] = (() => {
   const info: Record<HudItem, [string, string]> = {
     formula: ['Formula', 'f(n) = 440·2^((n−69)/12)'],
-    notes: ['Notes sounding / pool', 'notes 5 / 8'],
+    notes: ['Lines sounding / all lines', 'lines 5 / 8'],
     time: ['Time / length', 't 01:23.4 / 03:00.0'],
     chord: ['Chord', 'Dm7'],
     key: ['Key and follow mode', 'd dorian · following'],

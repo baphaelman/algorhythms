@@ -218,7 +218,7 @@ describe('tune: targeting', () => {
     const s = compile(make([tune({ target: { voices: ['v6'] } })]));
     expect(codes(s)).toContain('no-effect');
     expect(s.diagnostics.find((d) => d.code === 'no-effect')!.message).toMatch(
-      /targets no sounding note/,
+      /targets no sounding line/,
     );
   });
 
@@ -409,7 +409,7 @@ describe('tune: the palette check', () => {
 
   it('agrees with the compiler', () => {
     expect(at(tune()).effect).toBe(true);
-    expect(at(tune({ notes: [] }))).toEqual({ effect: false, reason: 'the tune has no notes' });
+    expect(at(tune({ notes: [] }))).toEqual({ effect: false, reason: 'the melody has no notes' });
     expect(at(tune({ notes: [{ pitch: 48, len: 1 }] })).effect).toBe(false);
     expect(at(tune({ target: { voices: ['v6'] } })).effect).toBe(false);
     for (const m of [tune(), tune({ notes: [] }), tune({ notes: [{ pitch: 48, len: 1 }] })]) {

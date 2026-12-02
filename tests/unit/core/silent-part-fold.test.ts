@@ -167,7 +167,7 @@ describe('a silent part brought in partway through (#4)', () => {
     });
     expect(at({ type: 'shift', at: 4, target: BELLS, by: 2, unit: 'semitones' })).toEqual({
       effect: false,
-      reason: "the part 'Bells' is silent here; bring it in with a chord, a unison or a tune",
+      reason: "the part 'Bells' is silent here; bring it in with a chord, a unison or a melody",
     });
   });
 
@@ -215,7 +215,7 @@ describe('moments that still do nothing on a silent target warn (#4)', () => {
         code: 'no-effect',
         momentId: 'm0',
         message:
-          "No effect: the part 'Bells' is silent here; bring it in with a chord, a unison or a tune.",
+          "No effect: the part 'Bells' is silent here; bring it in with a chord, a unison or a melody.",
       },
     ]);
   });
@@ -244,12 +244,12 @@ describe('moments that still do nothing on a silent target warn (#4)', () => {
         level: 'warn',
         code: 'no-effect',
         momentId: 'm0',
-        message: 'No effect: no note is sounding; start with a chord or a unison.',
+        message: 'No effect: no line is sounding; start with a chord or a unison.',
       },
     ]);
     expect(
       one({ type: 'shift', at: 4, target: { voices: ['v5'] }, by: 2, unit: 'semitones' }),
-    ).toMatchObject([{ level: 'warn', message: 'No effect: it targets no sounding note.' }]);
+    ).toMatchObject([{ level: 'warn', message: 'No effect: it targets no sounding line.' }]);
   });
 
   it('level moments on a silent part stay info', () => {

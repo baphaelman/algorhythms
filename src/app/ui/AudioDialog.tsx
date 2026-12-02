@@ -155,7 +155,7 @@ export function AudioDialog() {
                     <span>Mono stems (half the size; the mix stays stereo)</span>
                   </label>
                   <small>
-                    A zip of the mix, one stereo WAV per note and the effect returns. They add up to
+                    A zip of the mix, one stereo WAV per line and the effect returns. They add up to
                     the mix.
                   </small>
                 </div>
