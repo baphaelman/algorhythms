@@ -60,29 +60,19 @@ describe('look-controls', () => {
       future: 0,
       'follow-at': 80,
       playhead: true,
-      level: true,
-      thickness: true,
       pulse: true,
       heads: ['dots', 'rings', 'hz'],
       width: 1,
       glow: 0,
       vignette: 0,
-      'min-opacity': 0,
     });
   });
 
   it('continuous values are sliders, yes/no switches, small sets segments; no dropdowns', () => {
     const by = (t: LookControl['type']) =>
       LOOK_CONTROLS.filter((c) => c.type === t).map((c) => c.id);
-    expect(by('slider')).toEqual([
-      'future',
-      'follow-at',
-      'width',
-      'glow',
-      'vignette',
-      'min-opacity',
-    ]);
-    expect(by('toggle')).toEqual(['playhead', 'level', 'thickness', 'pulse']);
+    expect(by('slider')).toEqual(['future', 'follow-at', 'width', 'glow', 'vignette']);
+    expect(by('toggle')).toEqual(['playhead', 'pulse']);
     expect(by('segments')).toEqual(['guides', 'beats', 'moments']);
     expect(by('flags')).toEqual(['heads']);
     for (const c of LOOK_CONTROLS) {
@@ -120,8 +110,6 @@ describe('look-controls', () => {
     expect(pick(f0, 'moments', 'markers').look).toMatchObject({ markers: true, sections: false });
     expect(pick(f0, 'moments', 'all').look).toMatchObject({ markers: true, sections: true });
     expect(pick(f0, 'moments', 'off').look).toMatchObject({ markers: false, sections: false });
-    expect(flip(f0, 'level', false).look.levelOpacity).toBe(false);
-    expect(flip(f0, 'thickness', false).look.thickness).toBe(false);
     expect(flip(f0, 'pulse', false).look.pulseMarks).toBe(false);
     expect(flip(f0, 'playhead', false).look.playhead).toBe(false);
     expect(pick(f0, 'beats', 'auto').look.beats).toBe('auto');

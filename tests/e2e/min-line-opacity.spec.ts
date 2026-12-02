@@ -2,7 +2,8 @@
  * Minimum line opacity (PLAN.md §12 "Ready for YouTube", revision 17; §15 M11): the Look slider
  * reaches the preview, an exported video frame and the poster PNG, and each draws Kite Day's
  * pulsed lines (pulse floor 0.5, 48–86 s) brighter between hits; the preview is the export's
- * frame. M15: the slider is the poster's (Poster mode); the video reads it.
+ * frame. M15: the value is the poster's; the video reads it. O4: no slider (fixed at its
+ * default, Off); a stored value still applies, so this sets it in the piece's poster.
  */
 
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,8 @@ import type * as VideoExport from '../../src/app/video-export';
 
 interface HookWindow {
   __algorhythms: {
-    store: { getState(): { piece: unknown } };
+    store: { getState(): { piece: { poster?: { look?: Record<string, unknown> } } } };
+    actions: { setPiece(p: unknown): void };
     exportRun(): Promise<typeof ExportRun>;
     videoExport(): Promise<typeof VideoExport>;
   };
@@ -45,6 +47,17 @@ async function pngInk(page: Page, path: string): Promise<number> {
   );
 }
 
+/** Stores a minimum line opacity in the piece's poster (Poster mode shows it in the form). */
+async function storeMin(page: Page, min: number): Promise<void> {
+  await page.evaluate((min) => {
+    const h = (window as unknown as HookWindow).__algorhythms;
+    const p = structuredClone(h.store.getState().piece);
+    const doc = p.poster ?? { look: { theme: 'light' } };
+    p.poster = { ...doc, look: { ...doc.look, minLineOpacity: min } };
+    h.actions.setPiece(p);
+  }, min);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
@@ -59,10 +72,8 @@ test('the preview, a video frame and the poster PNG draw gated lines at the mini
   page,
 }) => {
   test.setTimeout(90_000);
-  const slider = page.getByTestId('look-min-opacity');
   await switchMode(page, 'Poster');
-  await expect(slider).toHaveValue('0');
-  await expect(page.getByTestId('look-min-opacity-value')).toHaveText('Off');
+  await expect(page.getByTestId('look-min-opacity')).toHaveCount(0);
   await switchMode(page, 'Video');
   const canvas = page.getByTestId('preview-canvas');
   const previewInk = () =>
@@ -90,10 +101,8 @@ test('the preview, a video frame and the poster PNG draw gated lines at the mini
   const plain = await previewInk();
   // Set in Poster; the video's preview reads it.
   await switchMode(page, 'Poster');
-  await slider.fill('90');
-  await expect(page.getByTestId('look-min-opacity-value')).toHaveText('90 %');
+  await storeMin(page, 0.9);
   await switchMode(page, 'Video');
-  await expect(slider).toHaveCount(0);
   // One row (the edit gave the piece a poster, whose frame is Over the poster).
   const row = page.getByTestId('video-frame').getByLabel('One row', { exact: true });
   await row.click();
@@ -132,12 +141,10 @@ test('the preview, a video frame and the poster PNG draw gated lines at the mini
   expect(r.bad, 'preview vs export frame').toBeLessThan(0.002);
   expect(r.on, 'video frame').toBeGreaterThan(r.off * 1.05);
 
-  // The poster: the same slider; brighter than at 0.
+  // The poster: brighter than at 0.
   await switchMode(page, 'Poster');
-  await expect(slider).toHaveValue('90');
   const on = await pngInk(page, (await (await clickExportForDownload(page)).path())!);
-  await slider.fill('0');
-  await expect(page.getByTestId('look-min-opacity-value')).toHaveText('Off');
+  await storeMin(page, 0);
   const off = await pngInk(page, (await (await clickExportForDownload(page)).path())!);
   expect(on, 'poster PNG').toBeGreaterThan(off * 1.05);
 });

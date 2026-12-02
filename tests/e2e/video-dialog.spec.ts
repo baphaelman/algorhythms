@@ -390,7 +390,7 @@ test('remembers the video choices across closing and other formats', async ({ pa
   await openExport(page);
   await inPoster(page, async () => {
     await choose(page, 'export-vtheme', 'Light');
-    await setSwitch(page, 'look-thickness', false);
+    await setSwitch(page, 'look-pulse', false);
   });
   await choose(page, 'export-aspect', '1:1');
   await choose(page, 'export-vsize', '720p');
@@ -416,7 +416,7 @@ test('remembers the video choices across closing and other formats', async ({ pa
   await expect(
     page.getByTestId('export-vtheme').getByLabel('Light', { exact: true }),
   ).toBeChecked();
-  await expect(page.getByTestId('look-thickness')).not.toBeChecked();
+  await expect(page.getByTestId('look-pulse')).not.toBeChecked();
 });
 
 test('fits a phone screen with Video selected, in both themes', async ({ page }) => {
@@ -470,8 +470,6 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   };
   const posterSliders: Record<string, [string, string]> = { 'look-width': ['1', '1×'] };
   const posterSwitches: Record<string, boolean> = {
-    'look-level': true,
-    'look-thickness': true,
     'look-pulse': true,
   };
   /** The video's own (Moving). */
@@ -508,7 +506,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
     await expectSwitches(posterSwitches);
   };
   const expectVideoDefaults = async () => {
-    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-level']) {
+    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-pulse']) {
       await expect(d.getByTestId(t), `${t} is the poster's`).toHaveCount(0);
     }
     await expectSliders(videoSliders);
