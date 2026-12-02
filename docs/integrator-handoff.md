@@ -2,48 +2,35 @@
 
 For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep **Now** current: overwrite it, don't append. Also read `CLAUDE.md` (the rules for every agent) and the traps list at the top of `docs/build-log.md`. `PLAN.md` is the spec; read only the sections a task needs. Owner rulings are in `docs/owner-decisions.md` and PLAN; older text is in git.
 
-## Now (2026-11-27)
-- **main:** d3472a8 = M13 K1–K3 (hover to hear; fold axes, widths, Cross at one point, Next's closed loop, melodies clear of lydian rubs; shift sequences, walk Glide to next tick and Step past a neighbour) + fullscreen button (iPhone via iOS's player, untested) + two-finger poster pan + side panel search (layout fixed: not pinned in the stacked layout; inside the Sound drawer's scroll). Verified (lint, typecheck, unit 3553, build, test:perf 12/12, 197 e2e). **Live:** d3472a8 (CI green; Pages `main-Cbh9S8Mh.js`). **Preview artifact:** v98.
-- **PAUSED (owner, 2026-11-27, back in about two days; owner's tokens).** Nothing runs. On return, resume from here:
-  1. **K4 sound** is on branch `t3/m13-k4-sound`, worktree `/Users/raps/.t3/worktrees/algorhythms/t3-4ceae69e-4e59deb73bfbaee4`, thread [M13 K4: sound]. Committed on d3472a8: 4f97a77 harmonic phases (**the only commit that moves goldens**: preset-choir, dense-24, timbre-moments, Crease, Night Sleeper; formant crest −3…5 dB, sections ±0.35 dB RMS), 51810ff noise-only, 375625e roll, 52bd2ab per-hit syllables, 66c2f43 one line louder (flat layout v6, `FlatVoice.trims`), 9cd63cc build log. Tip **caabae1** (handoff note, K4 section of that branch's `docs/build-log.md`). **Fades by default is uncommitted WIP in that worktree** (typecheck passes; 46 core/golden tests still pin the old fades; a rest's fade-out now comes from the resting tune, `VoiceRun.restOut`, in incremental checkpoints; `FADES_CLASSIC` = old 20/10 ms) — files: `src/core/compiler/fades.ts`, `compile.ts`, `voice.ts`, `rests.ts`, `incremental.ts`, `types.ts`, `schema.ts`, `canonical.ts`).
-  2. **Left in K4:** fades (commit with its goldens), fades UI (piece-wide switch + per-moment fields) + e2e, per-section numbers, share round-trip tests for all K4 fields, the A/B share links (phases off/on, fades off/on, 2–3 examples each) for the owner, `pnpm test:perf`, full `pnpm test`, e2e score-min / video-dialog / poster-workspace (Voices drawer header gained a select), sound-k4, timbre-editor, sound-fx, inspector, pulse-ui on chromium + firefox. Continue it with `t3_thread_send` + `freshContext: true` on that thread (keeps the worktree), or a new builder told not to reset.
-  3. **Integrator:** merge the K4 tip onto main (a test merge of 9cd63cc onto 7ca0fb4 was clean), verify per the routine (unverified so far), push, republish the preview, send the owner the A/B links; the phases and fades defaults stand unless the owner prefers the old sound.
-  4. Then K5 acceptance.
-- **Queue:** M13, one builder at a time (owner yes 2026-11-27): K5 acceptance (the gallery pieces drop their workarounds, within 0.5 dB per section). M16 after the owner's screen reorganization.
-- **Open owner questions** (also in owner-decisions "Needs you"):
-  - Device checks: real fullscreen on the Mac; iPhone fullscreen (iOS's player: does the picture move, does its Play give sound?); a phone camera scanning a poster's QR code; a first listen to hover to hear.
-  - The owner's reorganization of the screens (for M16).
-  - Integrator call (veto): the drop hint takes no room and hides when it doesn't fit (hidden on square/A4 for 7 of 13 bundled pieces with long titles).
-  - Push the composer's `late-bloom` branch (b27f38c "Songs: add Late Bloom" plus copies of ba08e99/06afce4)?
-  - Once Late Bloom is settled, put `~/algorhythms` back on `main`, after checking that no session is using it.
-- **Small open items:**
-  - hover to hear: Add-card labels compile once per chord card each time the stopped playhead moves;
-  - poster: a split line doesn't follow its part's in-row move;
-  - poster: Layers doesn't highlight a row piece's part;
-  - poster: old wide text boxes keep their width until edited;
-  - poster: a text box corner resize can land 1–2 px off a guide;
-  - poster: gradient handles have no keyboard path;
-  - poster: in the Poster section strip, a press moves the nearer handle;
-  - video: the One-row camera hides only whole parts.
-- **Ports** in use up to 6250/4250; the next builder gets 6260/4260. The integrator verifies on 5490/4490.
+## Now (2026-12-01)
+- **Direction changed (owner, 2026-12-01; `docs/owner-decisions.md` → Answered → "Direction"):** freeze presentation work; phase 0 wrap-up → phase 1 One app (replaces M16) → phase 2 writing a song is fast → phase 3 announce or not. One focus at a time: new ideas go to owner-decisions "Ideas waiting". The owner's notes for phases 1–2 are in owner-decisions.
+- **main / live:** d3472a8 live (M13 K1–K3); main = be1cfa1 (docs). Preview artifact v98.
+- **Phase 0 (running):**
+  - Late Bloom: cherry-picked onto main as 5c8c360 in `<scratchpad>/integrate` (owner: push). Verifying, then push.
+  - K4 sound: builder [M13 K4 sound: finish (resume)] works in the old worktree `/Users/raps/.t3/worktrees/algorhythms/t3-4ceae69e-4e59deb73bfbaee4` (branch `t3/m13-k4-sound`, from caabae1 + fades WIP), merges 5c8c360, ports 6260/4260. Fades UI = one piece-wide switch (integrator call). Writes `docs/k4-ab-links.md`; reports every new control (for the phase-1 cut list). Then merge, verify (+ `test:perf`), push, send the owner the A/B links.
+  - K5 dropped (owner). After K4: prune stale local branches and T3 worktrees (all merged ones), put `~/algorhythms` back on `main` (check no session uses it).
+- **Phase 1 mapping (running):** two read-only research agents write to `<scratchpad>/phase1/`: `inventory.md` (every control by screen, first-pass keep/hide/cut, naming inconsistencies) and `architecture.md` (one transport design; gallery looks → bundled songs, per piece). Then the integrator sends the owner the phase-1 map (scope, builder split, cut list to approve, open questions, the bar). Launch nothing for phase 1 before the owner's yes.
+- **Small open items** (frozen with presentation unless they block phase 1): hover-to-hear Add-card labels compile once per chord card on each stopped-playhead move; poster: split line doesn't follow its part's in-row move, Layers doesn't highlight a row piece's part, old wide text boxes keep their width, text box corner resize 1–2 px off a guide, gradient handles have no keyboard path, Section strip press moves the nearer handle; video: One-row camera hides only whole parts.
+- **Ports** in use up to 6260/4260; the next builder gets 6270/4270. The integrator verifies on 5490/4490.
 
 | Milestone | State |
 |---|---|
 | M0–M3 | done / feature-complete 2026-11-20–21 (scaffold, compiler, sound + WAV, player + Generate + audio exports). Compile ~8 ms vs the strict 5 ms target. |
 | M4, M4.5, M5 | Editor: done 2026-11-20–21 (`docs/m4.5-acceptance.md`, `docs/m5-acceptance.md`). |
 | M6, M7 | Timbre depth, live instrument: done 2026-11-22 (`docs/m6-…`, `docs/m7-acceptance.md`). |
-| M8, M9 | Video and poster export: feature-complete 2026-11-22–23. Known gap: macOS WebKit transparent posters' translucent colours. |
+| M8, M9 | Video and poster export: feature-complete 2026-11-22–23. |
 | M10, M11, M11.5 | Editor overhaul, exports you can shape, camera path: done 2026-11-23. |
 | M12 | Directed Compose: done 2026-11-25. |
-| M14 | Poster workspace: done 2026-11-25. Owner follow-ups (Save/Revert bar, selection panel, per-row placements, Text tool, round 3 incl. zoom and per-row hiding) live at b871add. |
-| M15 | Play the poster: done 2026-11-26 (`docs/m15-acceptance.md`). |
-| M17 | Pieces that travel: done 2026-11-27 (`docs/m17-acceptance.md`); owner device checks open (fullscreen, QR scan). |
-| M13, then M16 | M13 in progress 2026-11-27 (K1–K3 live, K4 running, K5 acceptance next); M16 after the owner's screen reorganization. |
+| M14, M15, M17 | Poster workspace, play the poster, pieces that travel: done 2026-11-25–27. Frozen (owner, 2026-12-01). |
+| M13 | K1–K3 live 2026-11-27; K4 finishing (phase 0); K5 dropped. |
+| M16 | Replaced by phase 1 (One app). |
+| Phase 1, 2, 3 | One app; writing a song is fast; announce or not (owner, 2026-12-01). Phase 1 being mapped. |
 
 ## Standing rules (owner)
 - **Don't write code.** Builders write all of it. You assign, verify, merge, push and report. You own PLAN.md, this file, `docs/owner-decisions.md` and the build log's traps list.
 - **New milestones:** map each one first (scope, builder split, open questions, acceptance), and launch nothing for it before the owner's yes. Fixes the owner asks for, and their notes on live work, don't need a map. When the owner asks for your thoughts first, answer before launching.
 - **Decisions:** make technical calls yourself. Product calls go in `docs/owner-decisions.md`.
+- **Focus (owner, 2026-12-01):** one focus at a time. A new owner idea goes to owner-decisions "Ideas waiting" (say so in one line) unless it serves the current phase or is a fix to live work. Each milestone also deletes something. Presentation work (poster, video, watch view, exports) is frozen until phase 2 is done.
 - **Messaging:**
   - one line per builder result;
   - otherwise only when something is testable or a decision is needed;

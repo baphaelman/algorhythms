@@ -3,16 +3,38 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
-- **M17 device checks:** play a watch link in real fullscreen on the Mac (and an iPhone if handy), e.g. https://baphaelman.github.io/algorhythms/#w&kite-day; scan a poster's QR code with a phone camera (on screen or printed).
-- **Your reorganization** of the Music, Poster and Video screens: M16 is mapped against it once you send it.
-- **Late Bloom:** the song is on its own branch; push it? (asked 2026-11-26)
+- **Phase 1 map** (One app): coming from the integrator; nothing starts before your yes.
+- **K4 A/B listen** (harmonic phases off/on, fades off/on): share links once K4 is pushed.
+- **Optional, M17 device checks:** play a watch link in real fullscreen on the Mac (and an iPhone if handy), e.g. https://baphaelman.github.io/algorhythms/#w&kite-day; scan a poster's QR code with a phone camera.
 
-Dropped 2026-11-26 as overtaken: the M8 video and M9 poster viewing checks (the M14/M15 workspaces replaced both) and the 2026-11-21 "When you're back" list (v30 to v41 features).
+Dropped 2026-12-01 as overtaken: "your reorganization of the screens" (phase 1 is the reorganization). Dropped 2026-11-26: the M8 video and M9 poster viewing checks and the 2026-11-21 "When you're back" list.
 
-## Owner notes (parked: don't implement until the owner asks to "get back to my notes")
-- (none parked)
+## Ideas waiting (owner, 2026-12-01: one focus at a time)
+New ideas go here, not straight into PLAN as a milestone. They're picked up only when they serve the current phase, or when the current phase is done.
+- (empty)
+
+## Owner notes for phases 1 and 2 (given 2026-12-01, written 2026-11-27; owner: "take it all with a grain of salt")
+General:
+- Process the songs on the site so the video and poster settings from the gallery move into them: the video preview should look like the gallery's. → phase 1
+- Sync playtime across the three editors: playing and switching editors keeps playing, in the new editor. A play/time bar in the Poster editor too. → phase 1
+- The 90210 editor notes (`gallery/notes/editor/90210-synths-editor-notes.md`, local). → phase 2
+
+Music editor:
+- Space always toggles the player, unless typing in a text box. → phase 1
+- Drawing chords is painful; rethink Add / Next. Maybe adding something moves the playhead ahead by its length (integrator: yes, step entry). → phase 2
+- Two-finger scroll should pan further horizontally when zoomed in: as far as vertically, at every zoom level. → phase 2
+- A chord's Time should be a slider, not a text box; change similar fields too; keep the text box? (integrator: slider plus number, like Tempo.) → phase 2
+- Bringing a note up means doing it line by line, because the editor doesn't scroll while dragging. → phase 2
+- Clicking is line-based: it selects the moment and, within it, the line. Delete on a selected chord note removes that note only, and the selection falls back to the moment. The right panel stays about the moment, under the line's own settings (e.g. melody changes). → phase 2
 
 ## Answered
+- **Direction (2026-12-01).** Owner: "this is a pile of slop right now … I added stuff kind of randomly, on whims. Reconsider the project, and the next steps." Integrator's proposal, owner: "yes, yes":
+  - **Freeze** on presentation (poster, video, watch view, QR, exports) until phase 2 is done. The engine (compiler, sound, renderer, WAV/stems/MIDI, live, composer) is the asset; the editor is the weak point.
+  - **Phase 0, wrap-up:** finish K4 (sound), skip K5 (acceptance), push Late Bloom (yes), prune stale branches, put `~/algorhythms` back on `main`.
+  - **Phase 1, One app** (replaces M16): one transport across Music, Poster and Video; Space rule; the site opens on a featured song in the watch view with its gallery look; one naming (lines, parts); cut every setting that doesn't earn its place, and its tests. Bar: fewer controls on screen than today.
+  - **Phase 2, writing a song is fast:** line-level selection, step entry, sane chord defaults (some are bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands ~4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody / import MIDI, multi-moment editing, pan range and drag autoscroll. Bar: 90210's verse made in the editor without code.
+  - **Phase 3:** decide whether to announce it.
+  - **Process:** one focus at a time ("Ideas waiting" above); each milestone also deletes something; PLAN.md rewritten as a short current spec (history in git); each phase ends with the owner making something in the app, not an acceptance doc.
 - **Notes on live work (2026-11-27):** (1) a YouTube-style fullscreen button at the bottom right of the video (Video workspace preview and the watch view); true fullscreen on phones too where the browser allows it, with our exit button at the bottom right (Android, iPad; iPhone only has iOS's own video player). (2) Two fingers always pan the Poster artboard, even at fit. (3) A clickable link inside the video: not possible in an MP4; owner: leave it (no QR in the video; the description link and dropping the MP4 stay). (4) Search: a box at the top of each editor's side panel filters its settings as you type; ⌘F focuses it.
 - **M13 builder split (2026-11-27):** yes. One builder at a time: K1 hover to hear, K2 folds/widths/Next, K3 shift sequences + walks, K4 sound (harmonic phases need an A/B listen), K5 acceptance.
 - **Pieces that travel (2026-11-27, PLAN M17):** the owner's idea: send a piece as a picture that plays when dropped on the site (all three: metadata in the file, a "drop on the site" hint, a QR code). Watching is the Video workspace filling the window, paused on the first frame; Escape lands in the Video workspace; a clear way back to the music. (1) Each piece keeps its own video settings: yes. (2) A small MIT QR library: yes. (3) The watch view, only it, works properly on phones: yes. Order: M17 now with M13 alongside; M16 after the owner's reorganization of the screens.
@@ -58,6 +80,7 @@ Dropped 2026-11-26 as overtaken: the M8 video and M9 poster viewing checks (the 
 - 2026-11-22: Sunday Lane ships in Compositions whole, although its link is about 2,530 characters, over the 2,000 limit; Share offers a file instead. The alternatives were dropping the second whistle, the pad and the colours, or cutting sections.
 
 ## Decided by the integrator (veto if wrong)
+- **K4 fades UI (2026-12-01):** with the new direction, fades by default get one piece-wide "Fades" switch (on; off = the old 20/10 ms), and no per-moment fade fields in the inspector.
 - **M13 K2–K4 (2026-11-27):** Next's closed loop shows only where the chord itself comes back (not just the key); the lydian-rub rule applies to the editor's melody fit only (Generate/Compose unchanged); Step past a neighbour never passes the walk's bass or other parts' lines, and "Keep lines in order" governs hand edits only; harmonic phases and fades by default apply to every piece, old ones included, each switchable per piece, pending the owner's A/B listen.
 - **Drop hint on posters (M17 W3, 2026-11-27):** the "Drop this picture on baphaelman.github.io/algorhythms to play it" line takes no room: it sits right-aligned beside the title or credit and hides when it doesn't fit or when anything lands on it. It shows on every bundled piece at 16:9; on square and A4 it hides for 7 of 13 bundled pieces (long titles). Options if it should show more: a smaller hint or a shorter text. Watch link: `#w&p=…`; once open, the address bar shows the editor link (W1). Leaving fullscreen with the player's own button keeps the watch view; Escape or the browser's exit lands in the Video workspace (W2).
 - **Video bitrate (2026-11-23, M11):** the Quality presets set a bitrate *cap*; browsers spend far less on these frames and more bits barely improve them, so M11 gates decoded quality (≥ 40 dB PSNR) instead of "≥ 70 % of the target bitrate".
