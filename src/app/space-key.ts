@@ -1,10 +1,11 @@
 /**
- * Space always plays and pauses (PLAN.md §11.5, owner 2026-11-21): one decision for every Space
- * keydown and keyup, whatever has focus. Focused controls never act on Space (the caller cancels
- * the event in the capture phase); only a text field types it. In the editor layout Space-drag
- * pans (rev 7), so play/pause waits for the release and is skipped if the press panned. A modal
- * dialog keeps the browser's Space, unless it registers its own play/pause (`setDialogSpace`: the
- * Export dialog's video preview, §12), which then takes Space the same way.
+ * Space always plays and pauses (PLAN.md §11.5, owner 2026-11-21 and 2026-12-01): one decision for
+ * every Space keydown and keyup, whatever has focus, on every surface and in every dialog. Focused
+ * controls never act on Space (the caller cancels the event in the capture phase); only a field
+ * that types text takes it (number fields don't: they take no spaces). In the editor layout and
+ * on the workspace artboards Space-drag pans (rev 7), so play/pause waits for the release and is
+ * skipped if the press panned. The Video workspace registers its own play/pause
+ * (`setSurfaceSpace`: its title and end cards play silently), which then takes Space the same way.
  */
 
 import { takesText } from './editor/shortcuts';
@@ -24,10 +25,8 @@ export interface SpaceEvent {
 export interface SpaceContext {
   /** The wide (editor) layout is shown. */
   editor: boolean;
-  /** A modal dialog is open: it keeps the browser's own Space unless `dialogPlay`. */
+  /** A modal dialog or the export workspace is open: no Space-drag pan unless `pan`. */
   dialog: boolean;
-  /** The open dialog plays and pauses on Space itself (`dialogSpace()`); a text field still types. */
-  dialogPlay?: boolean;
   /** Space-drag pans here too (the poster workspace's artboard), as in the editor layout. */
   pan?: boolean;
 }
@@ -43,8 +42,9 @@ const PASS: SpaceOutcome = { consume: false, toggle: false };
 /** True if `target` types a space itself: text-like inputs, textarea, contenteditable. */
 export function typesSpace(target: unknown): boolean {
   if (!takesText(target)) return false;
-  const tag = (target as { tagName?: unknown }).tagName;
-  return !(typeof tag === 'string' && tag.toLowerCase() === 'select');
+  const el = target as { tagName?: unknown; type?: unknown };
+  const tag = typeof el.tagName === 'string' ? el.tagName.toLowerCase() : '';
+  return tag !== 'select' && !(tag === 'input' && el.type === 'number');
 }
 
 /** True for a Space key event. */
@@ -55,35 +55,34 @@ export function isSpace(e: { key: string; code?: string }): boolean {
 /** The one Space hold (canvas-input keeps it; the poster artboard pans while it is down). */
 export const spaceHold: SpaceHeld = { down: false, panned: false };
 
-let dialogToggle: (() => void) | null = null;
+let surfaceToggle: (() => void) | null = null;
 
 /**
- * Registers the open dialog's own play/pause for Space; returns the unregister function. Only
- * one at a time (dialogs are modal).
+ * Registers the open surface's own play/pause for Space (the Video workspace); returns the
+ * unregister function. Only one at a time.
  */
-export function setDialogSpace(toggle: () => void): () => void {
-  dialogToggle = toggle;
+export function setSurfaceSpace(toggle: () => void): () => void {
+  surfaceToggle = toggle;
   return () => {
-    if (dialogToggle === toggle) dialogToggle = null;
+    if (surfaceToggle === toggle) surfaceToggle = null;
   };
 }
 
-/** The open dialog's play/pause for Space, if one is registered. */
-export function dialogSpace(): (() => void) | null {
-  return dialogToggle;
+/** The surface's play/pause for Space, if one is registered (else the player's). */
+export function surfaceSpace(): (() => void) | null {
+  return surfaceToggle;
 }
 
-/** Decides one Space keydown or keyup; updates `held`. `toggle` means the dialog's when `dialogPlay`. */
+/** Decides one Space keydown or keyup; updates `held`. */
 export function spaceKey(e: SpaceEvent, held: SpaceHeld, ctx: SpaceContext): SpaceOutcome {
-  const pass = ctx.dialog && !ctx.dialogPlay;
   if (e.type === 'keyup') {
     if (held.down) {
       held.down = false;
       return { consume: true, toggle: !held.panned && (!ctx.dialog || ctx.pan === true) };
     }
-    return pass || typesSpace(e.target) ? PASS : { consume: true, toggle: false };
+    return typesSpace(e.target) ? PASS : { consume: true, toggle: false };
   }
-  if (pass || typesSpace(e.target)) return PASS;
+  if (typesSpace(e.target)) return PASS;
   if (e.repeat || held.down) return { consume: true, toggle: false };
   // A dialog has no Space-drag pan: it toggles on the press.
   if (!ctx.pan && (!ctx.editor || ctx.dialog)) return { consume: true, toggle: true };

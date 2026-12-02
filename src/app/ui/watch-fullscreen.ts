@@ -21,7 +21,14 @@ import {
   unlockOrientation,
   videoFullscreenOnly,
 } from '../fullscreen';
-import { leaveWatch, pausePreview, playPreview, useExportUi } from './export-state';
+import {
+  leaveWatch,
+  pausePreview,
+  playPreview,
+  useExportUi,
+  useVideoClock,
+  videoPlaying,
+} from './export-state';
 
 /**
  * `played`: Play has been pressed in this watch view (the large Play and the first frame's pin
@@ -160,7 +167,7 @@ export function attachIosPlayer(canvas: HTMLCanvasElement): () => void {
   );
   const onEvent = (e: Event): void => {
     if (!ios.active) return;
-    const act = nativePlayerAction(e.type, useExportUi.getState().previewPlaying);
+    const act = nativePlayerAction(e.type, videoPlaying());
     if (act === 'play') playPreview();
     else if (act === 'pause') pausePreview();
     else if (act === 'exit') {
@@ -170,9 +177,9 @@ export function attachIosPlayer(canvas: HTMLCanvasElement): () => void {
   };
   for (const t of ['play', 'pause', 'webkitendfullscreen']) v.addEventListener(t, onEvent);
   // Ours drives its play and pause (a paused stream shows the frame it stopped on).
-  const off = useExportUi.subscribe((s, p) => {
-    if (s.previewPlaying === p.previewPlaying || !ios.active) return;
-    if (s.previewPlaying) void v.play().catch(() => undefined);
+  const off = useVideoClock.subscribe((s, p) => {
+    if (s.playing === p.playing || !ios.active) return;
+    if (s.playing) void v.play().catch(() => undefined);
     else v.pause();
   });
   ios.video = v;
@@ -201,5 +208,5 @@ function enterIosPlayer(): void {
   }
   ios.active = true;
   useWatchUi.setState({ fullscreen: true });
-  if (useExportUi.getState().previewPlaying) void v.play().catch(() => undefined);
+  if (videoPlaying()) void v.play().catch(() => undefined);
 }

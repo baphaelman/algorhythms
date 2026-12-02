@@ -124,9 +124,15 @@ export function ComposeSetup() {
             runCompose();
           }}
           onKeyDown={(e) => {
-            // Enter on a chip composes too (radios and checkboxes don't submit by themselves).
+            // Enter on a radio chip composes too (radios don't submit by themselves). A checkbox
+            // takes Enter to tick (Space plays and pauses, even here: canvas-input).
             const t = e.target as HTMLInputElement;
-            if (e.key === 'Enter' && t.tagName === 'INPUT' && t.type !== 'number') {
+            if (
+              e.key === 'Enter' &&
+              t.tagName === 'INPUT' &&
+              t.type !== 'number' &&
+              t.type !== 'checkbox'
+            ) {
               e.preventDefault();
               runCompose();
             }

@@ -3,7 +3,7 @@ import { live } from '../dom';
 import { clampLoop } from '../ruler';
 import { RecordToggle } from './LiveDrawer';
 import { pressPlay } from '../live-ui';
-import { scrubEnd, scrubTo, toggleLoop, usePlayer } from '../store';
+import { currentTime, scrubEnd, scrubTo, toggleLoop, usePlayer } from '../store';
 
 /** Play/pause, the time readout, the meter and the key and line status. */
 export function Transport({
@@ -73,12 +73,36 @@ export function Transport({
   );
 }
 
-/** The position slider under the score. Silent while dragging; resumes on release. */
-export function Scrubber() {
+/** The mounted position sliders, newest last: the loop drives the newest (`live.scrub`). */
+const scrubs: HTMLInputElement[] = [];
+
+/** Points `live.scrub` at the newest slider, set to the playhead now (the loop writes changes). */
+function liveScrub(): void {
+  const el = scrubs.at(-1) ?? null;
+  live.scrub = el;
+  if (!el) return;
+  el.max = String(usePlayer.getState().compiled.duration);
+  el.value = currentTime().toFixed(2);
+}
+
+/**
+ * The position slider: under the score in the player layout, and in the poster workspace's top
+ * bar (phase 1 O1). Silent while dragging; resumes on release.
+ */
+export function Scrubber({
+  testId = 'scrubber',
+  className = 'scrub',
+}: {
+  testId?: string;
+  className?: string;
+}) {
   const input = useRef<HTMLInputElement | null>(null);
   const ref = useCallback((el: HTMLInputElement | null) => {
+    const old = input.current;
+    if (old) scrubs.splice(scrubs.indexOf(old), 1);
     input.current = el;
-    live.scrub = el;
+    if (el) scrubs.push(el);
+    liveScrub();
   }, []);
 
   useEffect(() => {
@@ -95,7 +119,7 @@ export function Scrubber() {
   }, []);
 
   return (
-    <div className="scrub">
+    <div className={className}>
       <input
         ref={ref}
         type="range"
@@ -103,7 +127,7 @@ export function Scrubber() {
         max={1}
         step={0.01}
         defaultValue={0}
-        data-testid="scrubber"
+        data-testid={testId}
         aria-label="Position in the piece"
       />
     </div>

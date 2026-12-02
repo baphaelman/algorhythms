@@ -2,16 +2,15 @@
 
 For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep **Now** current: overwrite it, don't append. Also read `CLAUDE.md` (the rules for every agent) and the traps list at the top of `docs/build-log.md`. `PLAN.md` is the spec; read only the sections a task needs. Owner rulings are in `docs/owner-decisions.md` and PLAN; older text is in git.
 
-## Now (2026-12-01)
-- **Direction changed (owner, 2026-12-01; `docs/owner-decisions.md` → Answered → "Direction"):** freeze presentation work; phase 0 wrap-up → phase 1 One app (replaces M16) → phase 2 writing a song is fast → phase 3 announce or not. One focus at a time: new ideas go to owner-decisions "Ideas waiting". The owner's notes for phases 1–2 are in owner-decisions.
-- **main / live:** b704a17 live (Late Bloom, CI green, Pages `main-DcQcluTc.js`). Preview artifact v99.
-- **Phase 0 (running):**
-  - Late Bloom: live at b704a17 (5c8c360 + app.spec count b704a17).
-  - K4 sound: builder [M13 K4 sound: finish (resume 2)] (the first resume died on a network outage) works in the old worktree `/Users/raps/.t3/worktrees/algorhythms/t3-4ceae69e-4e59deb73bfbaee4` (branch `t3/m13-k4-sound`, from caabae1 + fades WIP), merges b704a17, ports 6280/4280. Fades UI = one piece-wide switch (integrator call). Writes `docs/k4-ab-links.md`; reports every new control (for the phase-1 cut list). Then merge, verify (+ `test:perf`), push, send the owner the A/B links.
-  - K5 dropped (owner). After K4: prune stale local branches and T3 worktrees (all merged ones), put `~/algorhythms` back on `main` (check no session uses it).
-- **Phase 1 One app: approved 2026-12-01, no vetoes** (`docs/phase1/map.md`; research in `docs/phase1/`). First visit opens on Night Sleeper. Builders (≤ 3 at once incl. K4): **O1** one transport and **O6** menu + Library running (ports 6290/4290, 6300/4300); **O2** Music cuts + naming and **O3** gallery looks + first-visit watch view (+ More songs on the watch view's end screen) when K4 is done; **O4** Poster/Video cuts after O1; **O5** leftover naming + control count last; then the owner makes a piece, poster and video. Integrator: rewrite PLAN.md as a short current spec during phase 1.
+## Now (2026-12-01, evening)
+- **Direction (owner, 2026-12-01; `docs/owner-decisions.md` → "Direction"):** presentation frozen; phase 0 wrap-up → phase 1 One app (approved, no vetoes: `docs/phase1/map.md`) → phase 2 writing a song is fast → phase 3 announce or not. New ideas go to owner-decisions "Ideas waiting".
+- **Live:** b704a17 (Late Bloom). **main = 91c0144** (O6 menu + Library) pushed, but **CI red**: `surprise.spec:103` phone layout (Compose setup top at y = −17 at 390 px; Linux fonts) on chromium + firefox; `tune-ui:142` flaky. Fix is with O2 (below). Preview artifact v100 = 91c0144.
+- **Integrate worktree** (`<scratchpad>/integrate`) = **50154f0** = 91c0144 + K4 (19f468f; verified: unit green with load timeouts passing alone, K4 e2e green; `test:perf` failed under load 15–30, CI's timing job decides) + O1 one transport (cf71bf0; verifying). Push it together with O2's CI fix.
+- **K4:** done (5052768). A/B links in `docs/k4-ab-links.md`: send them to the owner once K4 is live. Controls it added: Timbre tab Tone / Noise on + centre / Phases; inspector Roll + Every, Syllables; Voices drawer Louder line; Master → Level Fades switch.
+- **Running (all relaunched after API outages):** [O2 finish] in `t3-282c5b74…` (branch `t3/editor-cuts-and-naming`, 11e4de2 + build-log; also the surprise.spec phone fix); [O3 resume] in `t3-910e31a1…` (branch `t3/gallery-looks-bundled-songs`, uncommitted looks for the 5 pieces; then merges 50154f0, first visit on Night Sleeper, More songs); [O4 retry] Poster/Video cuts from 50154f0 (ports 6330/4330). Next: **O5** leftover naming + control count, then the owner makes a piece, poster and video.
+- **Phase 0 leftovers:** prune stale local branches and T3 worktrees (merged ones), put `~/algorhythms` back on `main` (it's on `late-bloom`; check no session uses it).
 - **Small open items** (frozen with presentation unless they block phase 1): hover-to-hear Add-card labels compile once per chord card on each stopped-playhead move; poster: split line doesn't follow its part's in-row move, Layers doesn't highlight a row piece's part, old wide text boxes keep their width, text box corner resize 1–2 px off a guide, gradient handles have no keyboard path, Section strip press moves the nearer handle; video: One-row camera hides only whole parts.
-- **Ports** in use up to 6300/4300; the next builder gets 6310/4310. The integrator verifies on 5490/4490.
+- **Ports** in use up to 6330/4330; the next builder gets 6340/4340. The integrator verifies on 5490/4490.
 
 | Milestone | State |
 |---|---|
