@@ -208,7 +208,15 @@ export function pickChord(id: string, symbol: string) {
     }
     m.notes = { kind: 'chord', symbol };
     delete m.frozenFrom;
+    closeVoicing(m);
   }
+}
+/** A chord the UI edits sounds close in its part's range: 'even' over a wide range leaps across it. */
+function closeVoicing(m: any) {
+  if (m.type !== 'chord' || m.notes?.kind !== 'chord') return;
+  const part = singlePart(m.target);
+  m.voicing = 'close';
+  if (part !== null && !m.register) m.register = partRange(part);
 }
 /** Whole-shape moves: the block becomes a shift (moved) or a spread (wider, closer, upside down). */
 export function setShape(id: string, shape: { kind: 'moved'; by: number } | { kind: 'spread'; factor: number }) {
@@ -247,6 +255,7 @@ export function setCount(id: string, n: number) {
     const pool = part !== null ? poolOf(part) : S.piece.voices.length;
     if (part !== null && poolOf(part) < n && S.model.strips.find((s) => s.id === part)) ensureVoices(part, n);
     if (m.type === 'chord' || m.type === 'progression') m.count = clamp(n, 1, part !== null ? Math.max(poolOf(part), pool) : 32);
+    closeVoicing(m);
   }
 }
 export function moveBlock(id: string, at: number) {
