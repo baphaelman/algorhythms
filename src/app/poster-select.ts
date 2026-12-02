@@ -305,16 +305,16 @@ export function alignBox(box: Rect, content: Rect, how: AlignTo): Rect {
 
 export const GROUP_NAMES: Readonly<Record<PosterGroup, string>> = {
   sectionLabels: 'Section labels',
-  momentLabels: 'Moment labels',
+  momentLabels: 'Moment mark labels',
   rowLabels: 'Row times',
-  guideLabels: 'Hz labels',
+  guideLabels: 'Octave guide labels',
   pitchLabels: 'Pitch guide labels',
   hud: 'HUD readouts',
   sectionLines: 'Section lines',
-  momentLines: 'Moment lines',
+  momentLines: 'Moment marks',
   guideLines: 'Octave guides',
   pitchLines: 'Pitch guides',
-  beatLines: 'Bar and beat lines',
+  beatLines: 'Beat lines',
   rowNames: 'Row labels',
   pulseMarks: 'Pulse marks',
 };

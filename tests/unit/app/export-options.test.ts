@@ -31,7 +31,6 @@ import {
   posterPixels,
   posterPreset,
   posterSideMax,
-  resetLook,
   sanitizeFileName,
   saveExportPrefs,
   sliderToFollowWindow,
@@ -409,36 +408,6 @@ describe('look', () => {
       const cam = videoCamera('follow', compiled, 30, { ...o, pitchRange: [40, 80] });
       expect(cam.window).toBeCloseTo(7, 9);
     }
-  });
-
-  it('Reset restores the Look, the playhead place and the open format’s HUD', () => {
-    const changed = form({
-      format: 'video',
-      videoFollowAt: 50,
-      videoHud: ['gaps'],
-      posterHud: ['title'],
-      videoAspect: '1:1',
-      look: {
-        ...DEFAULT_LOOK_FORM,
-        guides: true,
-        theme: 'dark',
-        lineWidth: 'thin',
-        colours: { ...DEFAULT_COLOURS, lines: 'pitch', hud: '#ffffff' },
-      },
-    });
-    const r = resetLook(changed);
-    expect(r.look.colours).toEqual(DEFAULT_COLOURS);
-    expect(r).toMatchObject({
-      look: DEFAULT_LOOK_FORM,
-      videoFollowAt: null,
-      videoHud: DEFAULT_HUD,
-      posterHud: ['title'],
-      videoAspect: '1:1',
-    });
-    expect(resetLook({ ...changed, format: 'poster' })).toMatchObject({
-      posterHud: [],
-      videoHud: ['gaps'],
-    });
   });
 
   it('HUD choices list every readout in order with a sample', () => {

@@ -34,7 +34,6 @@ interface Base {
   /** A tooltip. */
   hint?: string;
   /** Words that find it in the panel's search but aren't shown. */
-  keywords?: string;
   /** The formats that show it. */
   kinds: readonly LookKind[];
 }
@@ -145,7 +144,6 @@ export const posterAheadControl: LookSlider = {
   apply: (_form, n) =>
     Number.isFinite(n) ? { videoAheadPoster: Math.min(100, Math.max(0, Math.round(n))) } : {},
   text: (n) => (n <= 0 ? 'Hidden' : n >= 100 ? 'Full' : `${Math.round(n)} %`),
-  keywords: 'future reveal draw',
   hint: 'Over the poster: 0 % draws the poster as the music plays; 100 % shows it whole.',
 };
 
@@ -160,14 +158,12 @@ const futureControl: LookSlider = {
   value: (form) => futurePercent(form.look),
   apply: (form, n) => (Number.isFinite(n) ? look(form, futureFromPercent(n)) : {}),
   text: (n) => (n <= 0 ? 'Hidden' : n >= 100 ? 'Full' : `${Math.round(n)} %`),
-  keywords: 'future reveal',
 };
 
 const followAtControl: LookSlider = {
   type: 'slider',
   id: 'follow-at',
   label: 'Playhead at',
-  keywords: 'follow position',
   kinds: VIDEO,
   min: FOLLOW_AT_MIN,
   max: FOLLOW_AT_MAX,
@@ -187,7 +183,6 @@ const widthControl: LookSlider = {
   type: 'slider',
   id: 'width',
   label: 'Line width',
-  keywords: 'thickness stroke',
   kinds: BOTH,
   min: LINE_SCALE_MIN,
   max: LINE_SCALE_MAX,
@@ -199,12 +194,7 @@ const widthControl: LookSlider = {
 };
 
 /** A 0..100 % slider over a 0..1 Look amount (absent = 0, and 0 leaves the field out). */
-function amount(
-  id: string,
-  label: string,
-  key: 'glow' | 'vignette' | 'minLineOpacity',
-  hint: string,
-): LookSlider {
+function amount(id: string, label: string, key: 'glow' | 'vignette', hint: string): LookSlider {
   return {
     type: 'slider',
     id,
@@ -229,30 +219,7 @@ function amount(
  * The Look's controls in dialog order (Theme, the HUD and the Colours group, which holds line
  * colours and the poster's transparent background, are separate controls).
  */
-/** Search keywords (the panels' search) of the controls made by `segments` and `onOff`. */
-const KEYWORDS: Readonly<Record<string, string>> = {
-  guides: 'hz pitch grid',
-  beats: 'bars grid tempo',
-  moments: 'markers sections labels',
-  playhead: 'cursor',
-  level: 'loudness brightness opacity',
-  thickness: 'width weight',
-  pulse: 'rhythm hits',
-  'min-opacity': 'brightness',
-};
-
-const CONTROLS: readonly LookControl[] = [
-  segments(
-    'guides',
-    'Guides',
-    BOTH,
-    [
-      { value: 'off', label: 'Off', set: { guides: false, guideLabels: false } },
-      { value: 'lines', label: 'Lines', set: { guides: true, guideLabels: false } },
-      { value: 'labels', label: 'Lines + labels', set: { guides: true, guideLabels: true } },
-    ],
-    (l) => (!l.guides ? 'off' : l.guideLabels ? 'labels' : 'lines'),
-  ),
+export const LOOK_CONTROLS: readonly LookControl[] = [
   segments(
     'beats',
     'Beat lines',
@@ -264,29 +231,14 @@ const CONTROLS: readonly LookControl[] = [
     ],
     (l) => l.beats,
   ),
-  segments(
-    'moments',
-    'Moments',
-    BOTH,
-    [
-      { value: 'off', label: 'Off', set: { markers: false, sections: false } },
-      { value: 'labels', label: 'Labels', set: { markers: false, sections: true } },
-      { value: 'markers', label: 'Markers', set: { markers: true, sections: false } },
-      { value: 'all', label: 'Both', set: { markers: true, sections: true } },
-    ],
-    (l) => (l.markers ? (l.sections ? 'all' : 'markers') : l.sections ? 'labels' : 'off'),
-  ),
   futureControl,
   followAtControl,
   onOff('playhead', 'Playhead line', 'playhead', VIDEO),
-  onOff('level', 'Louder lines brighter', 'levelOpacity', BOTH),
-  onOff('thickness', 'Thicker when merged or weighted', 'thickness', BOTH),
   onOff('pulse', 'Pulse marks', 'pulseMarks', BOTH),
   {
     type: 'flags',
     id: 'heads',
     label: 'Heads',
-    keywords: 'readout labels frequency',
     kinds: VIDEO,
     flags: [
       { id: 'dots', label: 'Dots', key: 'dots' },
@@ -295,23 +247,9 @@ const CONTROLS: readonly LookControl[] = [
     ],
   },
   widthControl,
-  { ...amount('glow', 'Glow', 'glow', 'Soft light around the lines.'), keywords: 'bloom' },
-  { ...amount('vignette', 'Vignette', 'vignette', 'Darkens the corners.'), keywords: 'corners' },
-  amount(
-    'min-opacity',
-    'Minimum line opacity',
-    'minLineOpacity',
-    'Sounding lines are drawn at least this bright, so gated parts stay bold between hits.',
-  ),
+  amount('glow', 'Glow', 'glow', 'Soft light around the lines.'),
+  amount('vignette', 'Vignette', 'vignette', 'Darkens the corners.'),
 ];
-
-/**
- * The Look's controls in dialog order (Theme, the HUD and the Colours group, which holds line
- * colours and the poster's transparent background, are separate controls).
- */
-export const LOOK_CONTROLS: readonly LookControl[] = CONTROLS.map((c) =>
-  KEYWORDS[c.id] ? { ...c, keywords: c.keywords ?? KEYWORDS[c.id] } : c,
-);
 
 /** The controls a format shows. */
 export function lookControls(kind: LookKind): LookControl[] {

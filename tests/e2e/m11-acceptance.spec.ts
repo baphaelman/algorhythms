@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { openPoster, openVideoExport, surface, switchMode } from './export-open';
+import { openPoster, openVideoExport, showGroup, surface, switchMode } from './export-open';
 import { clickExportForDownload, guarded } from './export-diag';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as Poster from '../../src/app/poster-export';
@@ -262,17 +262,20 @@ test('a HUD layout made at 16:9 keeps each readout on its corner at 9:16 and 1:1
   }
 });
 
-/** Every element's own colour, a solid background, glow, vignette and guide notes. */
+/**
+ * Every element's own colour (O4: the Night scheme sets them; the element swatches went), a solid
+ * background, glow, vignette and guide notes.
+ */
 const SWATCHES: [string, string][] = [
-  ['heads', '#00e0c0'],
-  ['playhead', '#ff40ff'],
-  ['hud', '#ffffff'],
-  ['markers', '#ff9020'],
-  ['labels', '#a0ff80'],
-  ['guides', '#8090ff'],
-  ['beats', '#ff5050'],
-  ['title', '#ffe070'],
-  ['glow', '#40c0ff'],
+  ['heads', '#f3f0e6'],
+  ['playhead', '#3c4668'],
+  ['hud', '#c8d2e8'],
+  ['markers', '#2b3456'],
+  ['labels', '#8e9cc0'],
+  ['guides', '#1d2542'],
+  ['beats', '#1d2542'],
+  ['title', '#eef2fa'],
+  ['glow', '#6f7dff'],
 ];
 
 async function setHex(page: Page, id: string, hex: string): Promise<void> {
@@ -283,13 +286,13 @@ async function setHex(page: Page, id: string, hex: string): Promise<void> {
 }
 
 async function shapeLook(page: Page): Promise<void> {
+  await page.getByTestId('scheme-night').click();
   await choose(page, 'look-bg', 'Solid');
   await setHex(page, 'swatch-bg', '#14233a');
   await choose(page, 'look-colors', 'One');
   await setHex(page, 'swatch-one', '#ffd000');
-  for (const [k, hex] of SWATCHES) await setHex(page, `swatch-${k}`, hex);
-  await choose(page, 'look-guides', 'Lines + labels');
-  await choose(page, 'look-moments', 'Both');
+  for (const g of ['guideLines', 'guideLabels', 'momentLines', 'sectionLines'])
+    await showGroup(page, g);
   await choose(page, 'look-beats', 'Bars and beats');
   for (const id of ['look-glow', 'look-vignette']) {
     await page.getByTestId(id).focus();
@@ -430,7 +433,6 @@ test('colours, glow, vignette and guide notes: the preview, the video frame and 
   // The workspace's artboard is a new canvas: wait for its first draw.
   await switchMode(page, 'Poster');
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-draws', /\d+/);
-  await expect(page.getByTestId('swatch-hud')).toHaveAttribute('data-set', 'yes');
   const png = await clickExportForDownload(page);
   const pngUrl = `data:image/png;base64,${readFileSync(await png.path()).toString('base64')}`;
   await choose(page, 'export-pformat', 'SVG');

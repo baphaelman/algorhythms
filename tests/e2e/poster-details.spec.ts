@@ -1,6 +1,6 @@
 /**
  * The poster workspace's details (PLAN.md §15 M14, the owner's notes; M14 P6): a switch's
- * disclosure styles its group in place (remembered); Full revert in the right panel's bar resets the poster as
+ * disclosure styles its group in place (remembered); Reset in the right panel's bar resets the poster as
  * one undo step; the background gradient's handles on the artboard (linear ends and stops,
  * radial centre), each drag one undo step and shown in the PNG.
  */
@@ -182,15 +182,9 @@ test("a switch's disclosure styles its group in place; remembered; one undo step
   await expect(page.getByTestId('details-panel-pulseMarks')).toBeVisible();
   await page.getByTestId('details-pulseMarks').click();
   await expect(page.getByTestId('details-panel-pulseMarks')).toHaveCount(0);
-
-  // Labels and lines: each switch has one too.
-  await page.getByTestId('details-guideLabels').click();
-  await expect(
-    page.getByTestId('details-panel-guideLabels').getByTestId('det-guideLabels-size'),
-  ).toBeVisible();
 });
 
-test('Full revert stays visible, resets to the default poster and undoes in one step', async ({
+test('Reset stays visible, resets to the default poster and undoes in one step', async ({
   page,
 }) => {
   await setRange(page, 'margin-all', 12);
@@ -205,14 +199,13 @@ test('Full revert stays visible, resets to the default poster and undoes in one 
   await page.getByTestId('poster-options').evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect(page.getByTestId('look-reset')).toBeInViewport();
   await expect(page.getByTestId('poster-savebar')).toBeInViewport();
   await expect(page.getByTestId('ws-bar').getByTestId('poster-revert')).toHaveCount(0);
   const full = page.getByTestId('poster-full-revert');
   await expect(full).toBeInViewport();
   await full.click();
   expect(await posterOf(page)).toEqual({ look: { theme: 'light' } });
-  await expect(page.getByTestId('poster-reverted')).toContainText('Reverted');
+  await expect(page.getByTestId('poster-reverted')).toContainText('Reset');
   await expect(page.getByTestId('poster-revert-undo')).toBeFocused();
   // The panel shows the defaults again.
   await expect(page.getByTestId('rows-by').getByLabel('Equal', { exact: true })).toBeChecked();
@@ -264,7 +257,7 @@ test('Save makes a save point, Revert returns to it, each undoes', async ({ page
   await redo(page);
   expect(await posterOf(page)).toEqual(one);
 
-  // Full revert goes past the save point to the defaults; Revert then returns to it.
+  // Reset goes past the save point to the defaults; Revert then returns to it.
   await page.getByTestId('poster-full-revert').click();
   expect(await posterOf(page)).toEqual({ look: { theme: 'light' } });
   await revert.click();

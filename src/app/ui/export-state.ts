@@ -19,7 +19,6 @@ import { addReadout, removeReadout, sampleWidth } from '../hud-place';
 import {
   DEFAULT_EXPORT_FORM,
   HUD_CHOICES,
-  bookendsOf,
   cameraChoice,
   exportFileName,
   formatBytes,
@@ -83,8 +82,8 @@ interface ExportUi {
   hudPlace: HudPlacement | null;
   /** The size classes this browser encodes, by `sizesKey` (aspect and fps). */
   sizes: Record<string, VideoSize[]>;
-  /** The Opening & ending group is expanded. */
-  bookendsOpen: boolean;
+  /** The selected timeline card (its settings show in the right panel), if any. */
+  videoCard: 'opening' | 'ending' | null;
 }
 
 export const RUN_LABEL: Record<ExportForm['format'], string> = {
@@ -106,7 +105,7 @@ export const useExportUi = create<ExportUi>()(() => ({
   hudOpen: false,
   hudPlace: null,
   sizes: {},
-  bookendsOpen: false,
+  videoCard: null,
 }));
 
 export const sizesKey = (f: Pick<ExportForm, 'videoAspect' | 'videoFps'>) =>
@@ -456,11 +455,9 @@ export function openSurface(surface: ExportSurface): void {
     videoCamera: cameraChoice(recorded, piece),
   };
   useCameraKeys.setState({ selected: null });
-  const b = form.format === 'video' ? bookendsOf(form, usePlayer.getState().piece) : undefined;
   useExportUi.setState({
     hudOpen: false,
     hudPlace: null,
-    bookendsOpen: s.bookendsOpen || b !== undefined,
     run: running ? s.run : IDLE,
     form,
   });
@@ -582,7 +579,6 @@ export async function choosePreset(preset: 'youtube' | 'shorts'): Promise<void> 
     videoEndCard,
     videoTitleCard: form.videoTitleCard,
   });
-  if (preset === 'youtube') useExportUi.setState({ bookendsOpen: true });
 }
 
 /** The open format's readouts and the field that holds them. */

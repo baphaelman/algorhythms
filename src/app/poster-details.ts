@@ -16,15 +16,9 @@ export interface DetailsSpec {
 }
 
 export const DETAILS = {
-  sectionLabels: { id: 'sectionLabels', name: 'Section labels', groups: ['sectionLabels'] },
-  sectionLines: { id: 'sectionLines', name: 'Section lines', groups: ['sectionLines'] },
-  momentLabels: { id: 'momentLabels', name: 'Moment labels', groups: ['momentLabels'] },
-  momentLines: { id: 'momentLines', name: 'Moment lines', groups: ['momentLines'] },
-  guideLabels: { id: 'guideLabels', name: 'Hz labels', groups: ['guideLabels'] },
-  guideLines: { id: 'guideLines', name: 'Octave guides', groups: ['guideLines'] },
   beatLines: { id: 'beatLines', name: 'Beat lines', groups: ['beatLines'] },
   pulseMarks: { id: 'pulseMarks', name: 'Pulse marks', groups: ['pulseMarks'] },
-  pitchGuides: { id: 'pitchGuides', name: 'Guide notes', groups: ['pitchLines', 'pitchLabels'] },
+  pitchGuides: { id: 'pitchGuides', name: 'Pitch guides', groups: ['pitchLines', 'pitchLabels'] },
   hud: { id: 'hud', name: 'HUD readouts', groups: ['hud'] },
   rowNames: { id: 'rowNames', name: 'Row labels', groups: ['rowNames'] },
   rowLabels: { id: 'rowLabels', name: 'Row times', groups: ['rowLabels'] },

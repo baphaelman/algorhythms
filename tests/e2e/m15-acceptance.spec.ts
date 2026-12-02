@@ -16,6 +16,7 @@ import {
   videoWorkspace,
   workspace,
   seekPreview,
+  selectCard,
 } from './export-open';
 import type { PieceCamera, PosterDoc } from '../../src/core/types';
 import type * as ExportRun from '../../src/app/export-run';
@@ -121,7 +122,7 @@ const rowOf = (rows: RowInfo[], t: number) =>
 async function posterPiece(page: Page, rows = 3): Promise<void> {
   await openPoster(page);
   await setRange(page, 'export-prows', rows);
-  await chooseSegment(page, 'look-guides', 'Lines');
+  await chooseSegment(page, 'look-beats', 'Every beat');
   await switchMode(page, 'Video');
 }
 
@@ -503,7 +504,7 @@ test('every video option of the old Export dialog is reachable', async ({ page }
     'look-heads',
     'look-hud-button',
     'export-loudness',
-    'bookends',
+    'timeline-cards',
     'export-thumbnail',
     'export-description',
     'export-run',
@@ -522,10 +523,12 @@ test('every video option of the old Export dialog is reachable', async ({ page }
   await choose(page, 'export-camera', 'Keys');
   for (const id of ['camera-keys', 'camera-key-add', 'camera-key-delete', 'camera-key-count'])
     await expect(v.getByTestId(id), id).toBeVisible();
-  // Opening & ending's fields.
-  const be = v.getByTestId('bookends-button');
-  if ((await be.getAttribute('aria-expanded')) !== 'true') await be.click();
-  for (const id of ['vb-title-card', 'vb-lead-in', 'vb-fade-in', 'vb-fade-out', 'vb-end-card'])
+  // Opening and ending: their fields show when their timeline card is selected.
+  await selectCard(page, 'opening');
+  for (const id of ['vb-title-card', 'vb-lead-in', 'vb-fade-in'])
+    await expect(v.getByTestId(id).first(), id).toBeVisible();
+  await selectCard(page, 'ending');
+  for (const id of ['vb-fade-out', 'vb-end-card'])
     await expect(v.getByTestId(id).first(), id).toBeVisible();
   // The HUD list: None, Default, Reset layout.
   await v.getByTestId('look-hud-button').click();
@@ -536,15 +539,9 @@ test('every video option of the old Export dialog is reachable', async ({ page }
   await switchMode(page, 'Poster');
   const inVideo = new Set(['future', 'follow-at', 'heads', 'playhead']);
   const look = LOOK_CONTROLS.filter((c) => c.kinds.includes('video') && !inVideo.has(c.id));
-  expect(look.length).toBeGreaterThan(5);
+  expect(look.length).toBeGreaterThan(3);
   const w = workspace(page);
-  for (const id of [
-    'export-vtheme',
-    ...look.map((c) => `look-${c.id}`),
-    'look-pitch-guides',
-    'colours',
-    'look-reset',
-  ])
+  for (const id of [...look.map((c) => `look-${c.id}`), 'look-pitch-guides', 'colours'])
     await expect(w.getByTestId(id).first(), id).toBeVisible();
 });
 
@@ -588,9 +585,8 @@ test('the ending zooms out to the finished poster: the same after a Window chang
 }) => {
   test.setTimeout(120_000);
   await posterPiece(page, 3);
-  const be = videoWorkspace(page).getByTestId('bookends-button');
-  if ((await be.getAttribute('aria-expanded')) !== 'true') await be.click();
-  await chooseSegment(page, 'vb-end-card', '5 s');
+  await selectCard(page, 'ending');
+  await page.getByTestId('vb-end-card').check();
   const { end, el } = await clockOf(page);
   expect(el).toBe(true);
   const playhead = page.getByTestId('timeline-playhead');

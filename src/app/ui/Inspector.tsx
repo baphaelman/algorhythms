@@ -181,7 +181,7 @@ function PieceKey({ piece }: { piece: Piece }) {
       data-moment-type="key"
       data-piece-key=""
     >
-      <header className="insp-head" data-search-ignore>
+      <header className="insp-head">
         <h2>
           Key <span className="insp-at">@ {formatTime(0)}</span>
         </h2>
@@ -257,7 +257,7 @@ function One({ m, piece }: { m: Moment; piece: Piece }) {
 
   return (
     <div className="insp-one" data-moment-id={m.id} data-moment-type={m.type}>
-      <header className="insp-head" data-search-ignore>
+      <header className="insp-head">
         <h2>
           {TYPE_NAMES[m.type]} <span className="insp-at">@ {formatTime(m.at)}</span>
           {scope !== null && (

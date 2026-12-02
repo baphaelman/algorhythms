@@ -7,7 +7,6 @@ import {
   EXPORT_PREFS_VERSION,
   loadExportPrefs,
   parsePrefs,
-  resetLook,
   saveExportPrefs,
 } from '../../../src/app/export-options';
 import {
@@ -136,13 +135,5 @@ describe('remembered layout', () => {
     expect(
       parsePrefs({ videoHud: [], hudLayout: { chord: { anchor: 'tl', x: 0, y: 0 } } }).hudLayout,
     ).toEqual({});
-  });
-
-  it('Reset to defaults clears the layout', () => {
-    const f = {
-      ...DEFAULT_EXPORT_FORM,
-      hudLayout: { chord: { anchor: 'tl' as const, x: 0, y: 0 } },
-    };
-    expect(resetLook(f).hudLayout).toEqual({});
   });
 });

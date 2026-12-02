@@ -477,13 +477,6 @@
   margin-top: 8px;
 }
 
-.ws-split-row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
 /* ---- right panel ------------------------------------------------------------------------- */
 
 .ws-side {
@@ -1079,6 +1072,11 @@
   border-style: dashed;
   background: none;
   color: var(--ink-2);
+}
+
+.timeline-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .video-timeline .timeline-foot {

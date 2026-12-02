@@ -6,7 +6,6 @@
  */
 
 import type { BackgroundPaint } from './background';
-import type { ThemeTokens } from './types';
 import { svgColor } from './svg';
 
 export type { BackgroundPaint, GradientDir } from './background';
@@ -139,20 +138,4 @@ export function stylePaint(
     if (v) p[k] = v;
   }
   return Object.keys(p).length > 0 ? p : undefined;
-}
-
-/** A theme's colour for each element swatch, as drawn with nothing set (hex). */
-export function themeSwatch(key: PaintKey, t: ThemeTokens): string {
-  switch (key) {
-    case 'hud':
-    case 'title':
-    case 'end':
-    case 'heads':
-    case 'glow':
-      return t.ink;
-    case 'labels':
-      return t.ink2;
-    default:
-      return t.rule;
-  }
 }

@@ -6,7 +6,7 @@
  * details are open is remembered per viewer (../poster-details).
  */
 
-import type { PosterGroup, PosterLabelGroup, PosterLineGroup } from '../../core/types';
+import type { PosterGroup } from '../../core/types';
 import { setGroupStyle } from '../../render/poster-edit';
 import { DETAILS, toggleDetails, useDetails, type DetailsId } from '../poster-details';
 import { GROUP_NAMES } from '../poster-select';
@@ -14,17 +14,13 @@ import { editPoster } from '../poster-sync';
 import { useWorkspace } from '../poster-workspace';
 import { usePlayer } from '../store';
 import { Switch } from './export-controls';
-import { useSearchReveal, useSearching } from './PanelSearch';
 import { GroupStyleFields, groupVisible } from './PosterEditing';
 
 const panelId = (id: DetailsId) => `details-${id}-panel`;
 
 /** The disclosure beside a switch: opens its group's style below. */
 export function DetailsButton({ id, disabled }: { id: DetailsId; disabled?: boolean }) {
-  const open = useSearchReveal(
-    `details-${id}`,
-    useDetails((s) => s.open.includes(id)),
-  );
+  const open = useDetails((s) => s.open.includes(id));
   const { name } = DETAILS[id];
   return (
     <button
@@ -48,9 +44,7 @@ export function DetailsPanel({ id }: { id: DetailsId }) {
   const open = useDetails((s) => s.open.includes(id));
   const layout = useWorkspace((s) => s.layout);
   const doc = usePlayer((s) => s.piece.poster);
-  // While searching, closed details render too, so a match inside shows (the search hides the rest).
-  const searching = useSearching();
-  if (!(open || searching) || !layout) return null;
+  if (!open || !layout) return null;
   const { name, groups } = DETAILS[id];
   return (
     <div
@@ -59,7 +53,6 @@ export function DetailsPanel({ id }: { id: DetailsId }) {
       role="group"
       aria-label={`${name} style`}
       data-testid={`details-panel-${id}`}
-      data-search-reveal={`details-${id}`}
     >
       {groups.map((g: PosterGroup) => (
         <div key={g} className="ws-details-group">
@@ -108,45 +101,5 @@ export function GroupSwitch({
       </div>
       <DetailsPanel id={details} />
     </>
-  );
-}
-
-type SplitLabels = PosterLabelGroup & DetailsId;
-type SplitLines = PosterLineGroup & DetailsId;
-
-const SPLIT: readonly { name: string; labels: SplitLabels; lines: SplitLines }[] = [
-  { name: 'Sections', labels: 'sectionLabels', lines: 'sectionLines' },
-  { name: 'Moments', labels: 'momentLabels', lines: 'momentLines' },
-  { name: 'Guides', labels: 'guideLabels', lines: 'guideLines' },
-];
-
-/** Labels and their lines, switched apart, for sections, moments and guides; each with details. */
-export function LabelLineToggles({ disabled }: { disabled: boolean }) {
-  const layout = useWorkspace((s) => s.layout);
-  if (!layout) return null;
-  return (
-    <fieldset className="field ws-split" disabled={disabled} data-testid="label-line-toggles">
-      <legend>Labels and lines</legend>
-      {SPLIT.map((r) => (
-        <div key={r.name} className="ws-split-block" data-search="">
-          <div className="ws-split-row">
-            <span data-search-label>{r.name}</span>
-            {[r.labels, r.lines].map((g) => (
-              <span key={g} className="look-switch-row">
-                <Switch
-                  label={g === r.labels ? 'Labels' : 'Lines'}
-                  checked={groupVisible(layout, g)}
-                  testId={`show-${g}`}
-                  onChange={(on) => showGroup(g, on)}
-                />
-                <DetailsButton id={g} />
-              </span>
-            ))}
-          </div>
-          <DetailsPanel id={r.labels} />
-          <DetailsPanel id={r.lines} />
-        </div>
-      ))}
-    </fieldset>
   );
 }

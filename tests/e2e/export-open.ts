@@ -135,3 +135,31 @@ export async function seekPreview(page: Page, t: number): Promise<void> {
     t,
   );
 }
+
+/**
+ * Shows or hides a poster group (guides, moment marks, labels…) with its eye in the Layers list,
+ * the one place visibility is set (O4); the list slides back if it was down.
+ */
+export async function showGroup(page: Page, group: string, on = true): Promise<void> {
+  const caret = page.getByTestId('layers-toggle');
+  const wasUp = (await caret.getAttribute('aria-expanded')) === 'true';
+  await openLayers(page);
+  const eye = page.locator(
+    `[data-testid="layer-group"][data-group="${group}"] [data-testid="layer-eye"]`,
+  );
+  if ((await eye.getAttribute('aria-checked')) !== String(on)) await eye.click();
+  await expect(eye).toHaveAttribute('aria-checked', String(on));
+  if (!wasUp) await closeLayers(page);
+}
+
+/**
+ * Selects the Video timeline's opening or ending card (or its "+" card): its settings (fades,
+ * lead-in, title card, end card, credit) show in the right panel (O4: the one place for them).
+ */
+export async function selectCard(page: Page, card: 'opening' | 'ending'): Promise<void> {
+  const fields = page.getByTestId('card-fields');
+  if ((await fields.count()) > 0 && (await fields.getAttribute('data-card')) === card) return;
+  const real = page.getByTestId(`card-${card}`);
+  await ((await real.count()) > 0 ? real : page.getByTestId(`card-add-${card}`)).click();
+  await expect(fields).toHaveAttribute('data-card', card);
+}

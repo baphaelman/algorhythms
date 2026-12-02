@@ -14,7 +14,6 @@ import {
   BACKGROUND_MODES,
   BUILTIN_SCHEMES,
   DEFAULT_COLOURS,
-  ELEMENT_SWATCHES,
   LINE_MODES,
   contrastWarning,
   deleteScheme,
@@ -24,7 +23,6 @@ import {
   pitchEnds,
   saveScheme,
   schemeOf,
-  swatchValue,
   type BackgroundMode,
   type ColourScheme,
   type ColoursForm,
@@ -51,7 +49,7 @@ export function Segs<T extends string>({
   const id = useId();
   return (
     <>
-      <span className="look-label" id={`${id}-label`} data-search="">
+      <span className="look-label" id={`${id}-label`}>
         {label}
       </span>
       <div
@@ -121,9 +119,7 @@ export function Swatch({
   };
   return (
     <>
-      <label htmlFor={id} data-search="">
-        {label}
-      </label>
+      <label htmlFor={id}>{label}</label>
       <div className="field-row swatch" data-testid={testId} data-set={set ? 'yes' : 'no'}>
         <input
           id={id}
@@ -169,29 +165,40 @@ export function Swatch({
 
 const hex = (c: string) => toHex(c) ?? '#000000';
 
-/** The scheme picker: Theme, the built-ins, the saved ones (each deletable), Custom. */
+/** The scheme picker: Light and Dark (the theme's own colours), the built-ins, the saved ones (each deletable), Custom. */
 function Schemes({
   colours,
+  dark,
   saved,
   onApply,
   onSaved,
 }: {
   colours: ColoursForm;
+  /** The theme drawn with. */
+  dark: boolean;
   saved: readonly ColourScheme[];
-  onApply: (c: ColoursForm) => void;
+  /** A scheme's colours; Light and Dark also set the theme (the others keep it). */
+  onApply: (c: ColoursForm, theme?: 'light' | 'dark') => void;
   onSaved: (list: ColourScheme[]) => void;
 }) {
   const id = useId();
   const [name, setName] = useState('');
-  const active = schemeOf(colours, saved);
-  const button = (key: string, label: string, c: ColoursForm, testId: string) => (
+  const of = schemeOf(colours, saved);
+  const active = of === 'theme' ? (dark ? 'dark' : 'light') : of;
+  const button = (
+    key: string,
+    label: string,
+    c: ColoursForm,
+    testId: string,
+    theme?: 'light' | 'dark',
+  ) => (
     <button
       key={key}
       type="button"
       className={active === key ? 'scheme on' : 'scheme'}
       aria-pressed={active === key}
       data-testid={testId}
-      onClick={() => onApply(c)}
+      onClick={() => onApply(c, theme)}
     >
       {label}
     </button>
@@ -204,8 +211,8 @@ function Schemes({
   };
   return (
     <>
-      <span className="look-label" id={`${id}-label`} data-search="">
-        Scheme
+      <span className="look-label" id={`${id}-label`}>
+        Colours
       </span>
       <div
         className="schemes"
@@ -214,7 +221,8 @@ function Schemes({
         data-testid="colours-scheme"
         data-value={active}
       >
-        {button('theme', 'Theme', DEFAULT_COLOURS, 'scheme-theme')}
+        {button('light', 'Light', DEFAULT_COLOURS, 'scheme-light', 'light')}
+        {button('dark', 'Dark', DEFAULT_COLOURS, 'scheme-dark', 'dark')}
         {BUILTIN_SCHEMES.map((s) => button(s.id, s.name, s.colours, `scheme-${s.id}`))}
         {saved.map((s) => (
           <span key={`saved:${s.name}`} className="scheme-saved">
@@ -236,9 +244,7 @@ function Schemes({
           </span>
         )}
       </div>
-      <label htmlFor={`${id}-name`} data-search="scheme">
-        Save as
-      </label>
+      <label htmlFor={`${id}-name`}>Save as</label>
       <div className="field-row scheme-save">
         <input
           id={`${id}-name`}
@@ -297,21 +303,18 @@ export function ColoursGroup({
   const warning = contrastWarning(c, t, transparent);
 
   return (
-    <div
-      className="colours"
-      role="group"
-      aria-labelledby={`${id}-title`}
-      data-testid="colours"
-      data-search="colors palette"
-    >
-      <h3 className="colours-title" id={`${id}-title`} data-search-label>
+    <div className="colours" role="group" aria-labelledby={`${id}-title`} data-testid="colours">
+      <h3 className="colours-title" id={`${id}-title`}>
         Colours
       </h3>
       <div className="look-grid">
         <Schemes
           colours={c}
+          dark={dark}
           saved={saved}
-          onApply={(colours) => onLook({ colours, transparent: false })}
+          onApply={(colours, theme) =>
+            onLook({ colours, transparent: false, ...(theme ? { theme } : {}) })
+          }
           onSaved={onSaved}
         />
         <Segs
@@ -398,17 +401,6 @@ export function ColoursGroup({
         {c.lines !== 'app' && (
           <small className="look-note">Colours set in the notes drawer still apply.</small>
         )}
-        {ELEMENT_SWATCHES.map((s) => (
-          <Swatch
-            key={s.key}
-            label={s.label}
-            testId={`swatch-${s.key}`}
-            value={swatchValue(c, s.key, t)}
-            set={c[s.key] !== null}
-            {...(s.hint ? { hint: s.hint } : {})}
-            onChange={(v) => set({ [s.key]: v })}
-          />
-        ))}
       </div>
       {warning && (
         <p className="colours-warning" role="status" data-testid="colours-warning">

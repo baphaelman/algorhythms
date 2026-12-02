@@ -14,18 +14,11 @@
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import {
-  POSTER_FORMATS,
-  POSTER_SIZES,
-  VIDEO_THEMES,
-  posterPreset,
-  sectionOf,
-} from '../export-options';
+import { POSTER_FORMATS, POSTER_SIZES, posterPreset, sectionOf } from '../export-options';
 import {
   cancelExport,
   closeSurface,
   patch,
-  patchLook,
   previewStats,
   startExport,
   switchMode,
@@ -77,9 +70,8 @@ import {
   workspaceKey,
 } from './PosterEditing';
 import { GradientHandles } from './GradientHandles';
-import { DetailsButton, DetailsPanel, LabelLineToggles } from './PosterDetails';
+import { DetailsButton, DetailsPanel } from './PosterDetails';
 import type { DetailsId } from '../poster-details';
-import { PanelSearch } from './PanelSearch';
 import './workspace.css';
 
 /** Back to the editor; focus returns to the menu button (where Export was chosen). */
@@ -119,13 +111,13 @@ export function WorkspaceBar() {
   );
 }
 
-/** How long "Reverted · Undo" stays (ms), unless something else is edited first. */
+/** How long "Reset · Undo" stays (ms), unless something else is edited first. */
 const REVERTED_MS = 8000;
 
 /**
- * Save, Revert and Full revert, always visible at the foot of the right panel (outside its
+ * Save, Revert and Reset, always visible at the foot of the right panel (outside its
  * scrolling options). Save stores a save point in the piece; Revert returns to it (else to the
- * poster as the workspace opened); Full revert returns to the defaults, then "Reverted · Undo"
+ * poster as the workspace opened); Reset returns to the defaults, then "Reset · Undo"
  * shows while that step is the newest. Each is one undo step.
  */
 function PosterSaveBar({ disabled }: { disabled: boolean }) {
@@ -139,7 +131,7 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
     return () => clearTimeout(t);
   }, [entry]);
   const shown = entry !== null && lastEntry() === entry;
-  // Focus stays in the bar: on Undo once fully reverted, on Full revert after.
+  // Focus stays in the bar: on Undo once reset, on Reset after.
   const focus = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   useEffect(() => {
@@ -174,7 +166,7 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
       </button>
       {shown ? (
         <span className="ws-revert-note" role="status" data-testid="poster-reverted">
-          <span>Reverted ·</span>
+          <span>Reset ·</span>
           <button
             ref={focus}
             type="button"
@@ -194,14 +186,14 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
           type="button"
           data-testid="poster-full-revert"
           disabled={disabled || posterIsDefault(piece.poster)}
-          title="Back to the default poster (one undo step)"
+          title="Back to the default poster: layout, look and colours (one undo step)"
           onClick={() => {
             if (!revertPoster()) return;
             moved.current = true;
             setEntry(lastEntry());
           }}
         >
-          Full revert
+          Reset
         </button>
       )}
     </div>
@@ -453,17 +445,7 @@ function PosterOptions({ form, disabled }: { form: ExportForm; disabled: boolean
           </Switch>
         </div>
       )}
-      <Radios
-        legend="Theme"
-        name={`${id}-vtheme`}
-        value={form.look.theme}
-        options={VIDEO_THEMES}
-        disabled={disabled}
-        testId="export-vtheme"
-        onChange={(theme) => patchLook({ theme })}
-      />
       <MarginsField disabled={disabled} />
-      <LabelLineToggles disabled={disabled} />
       <LookPanel form={form} kind="poster" disabled={disabled} details={lookDetails} />
     </div>
   );
@@ -580,11 +562,9 @@ export function PosterWorkspace() {
     >
       <Artboard form={form} runtime={runtime} />
       <aside className="ws-side export-panel" aria-label="Poster options">
-        <PanelSearch scope="poster" label="Poster options">
-          <SelectionPanel>
-            <PosterOptions form={form} disabled={running} />
-          </SelectionPanel>
-        </PanelSearch>
+        <SelectionPanel>
+          <PosterOptions form={form} disabled={running} />
+        </SelectionPanel>
         <PosterSaveBar disabled={running} />
         <div className="ws-foot">
           <RunStatus run={run}>

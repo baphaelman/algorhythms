@@ -60,7 +60,7 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
 
 /** The Look section (always shown for video and poster). */
 async function openLook(page: Page): Promise<void> {
-  await expect(page.getByTestId('look-reset')).toBeAttached();
+  await expect(page.getByTestId('look')).toBeAttached();
 }
 
 /** Expands the HUD's readout list. */
@@ -131,7 +131,7 @@ test('offers Poster: PNG 16:9 with the title, the pixel size, Look without video
 }) => {
   await openExport(page);
   const d = dialog(page);
-  for (const l of ['PNG', '16:9', 'Current']) {
+  for (const l of ['PNG', '16:9']) {
     await expect(d.getByLabel(l, { exact: true })).toBeChecked();
   }
   // Text boxes replace the Title block switch: a new poster has today's title block as two,
@@ -156,8 +156,8 @@ test('offers Poster: PNG 16:9 with the title, the pixel size, Look without video
     await expect(page.getByTestId(t)).toHaveCount(0);
   }
   await expect(page.getByTestId('look-bg')).toHaveAttribute('data-value', 'theme');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'off');
-  await expect(page.getByTestId('look-moments')).toHaveAttribute('data-value', 'labels');
+  await expect(page.getByTestId('look-guides')).toHaveCount(0);
+  await expect(page.getByTestId('look-moments')).toHaveCount(0);
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(dialog(page).locator('.look select')).toHaveCount(0);
   // A poster's HUD is off by default (it would show end-of-piece values).
@@ -182,7 +182,6 @@ test('every poster option of the old Export dialog is in the workspace', async (
     'export-pheight',
     'export-prows',
     'export-pformat',
-    'export-vtheme',
     'export-section-field',
     ...LOOK_CONTROLS.filter((c) => c.kinds.includes('poster')).map((c) => `look-${c.id}`),
     'look-pitch-guides',
@@ -190,7 +189,7 @@ test('every poster option of the old Export dialog is in the workspace', async (
     'colours',
     'colours-scheme',
     'look-bg',
-    'look-reset',
+    'poster-full-revert',
     'export-run',
   ];
   for (const id of ids) await expect(d.getByTestId(id), id).toBeVisible();
@@ -253,9 +252,9 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await page.locator('[data-testid="layer-text"][data-id="title"] .ws-layer-name').click();
   await page.keyboard.press('Delete');
   await expect(page.getByTestId('layer-text')).toHaveCount(2);
-  await choose(page, 'export-vtheme', 'Dark');
+  await tap(page, 'scheme-dark');
   await openLook(page);
-  await chooseSegment(page, 'look-guides', 'Lines + labels');
+  await chooseSegment(page, 'look-beats', 'Every beat');
   await setRange(page, 'look-width', 1.75);
   await expect(page.getByTestId('look-width-value')).toHaveText('1.75×');
   await chooseSegment(page, 'look-colors', 'One');
@@ -271,7 +270,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   expect(req.options).toMatchObject({ size: { width: 2160, height: 2160 }, theme: 'dark' });
   expect(req.options.look).toMatchObject({
     theme: 'dark',
-    guides: true,
+    beats: 'every',
     lineWidth: 1.75,
     colors: 'ink',
     lineInk: '#336699',
@@ -285,9 +284,9 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await openExport(page);
   await openLook(page);
   const d = dialog(page);
-  for (const l of ['1:1', 'Dark']) {
-    await expect(d.getByLabel(l, { exact: true })).toBeChecked();
-  }
+  await expect(d.getByLabel('1:1', { exact: true })).toBeChecked();
+  // Own line colours: the scheme row shows Custom (Light / Dark are the theme's own colours).
+  await expect(page.getByTestId('colours-scheme')).toHaveAttribute('data-value', 'custom');
   await expect(page.getByTestId('look-width')).toHaveValue('1.75');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'one');
   await expect(page.getByTestId('layer-text')).toHaveCount(2);
@@ -296,11 +295,11 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await expect(page.getByTestId('hud-title')).toBeChecked();
   await setHudOpen(page, false);
 
-  await tap(page, 'look-reset');
-  await expect(d.getByLabel('Current', { exact: true })).toBeChecked();
+  await tap(page, 'poster-full-revert');
+  await expect(page.getByTestId('colours-scheme')).toHaveAttribute('data-value', /^(light|dark)$/);
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'app');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'off');
+  await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'off');
   await expect(page.getByTestId('swatch-one')).toHaveCount(0);
   await openHud(page);
   await expect(page.getByTestId('hud-title')).not.toBeChecked();
@@ -308,8 +307,8 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await setSwitch(page, 'hud-chord', true);
   await tap(page, 'hud-default');
   await expect(page.getByTestId('hud-chord')).not.toBeChecked();
-  // Reset left the poster's other choices alone.
-  await expect(d.getByLabel('1:1', { exact: true })).toBeChecked();
+  // Reset is the whole poster's (O4: Reset to defaults merged into it): the size too.
+  await expect(d.getByLabel('16:9', { exact: true })).toBeChecked();
 });
 
 test('saves PNG and SVG to a file picked in the save dialog (Chromium)', async ({
@@ -375,7 +374,7 @@ test('fits a phone screen: panels stacked, the artboard stays in view', async ({
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(box.y + box.height).toBeLessThanOrEqual(640);
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  for (const t of ['look-bg', 'look-hud-button', 'look-reset', 'export-run']) {
+  for (const t of ['look-bg', 'look-hud-button', 'poster-full-revert', 'export-run']) {
     await page.getByTestId(t).scrollIntoViewIfNeeded();
     await expect(page.getByTestId(t)).toBeInViewport();
     await expect(page.getByTestId('preview-canvas')).toBeInViewport({ ratio: 1 });
@@ -605,7 +604,7 @@ test('the expanded HUD never covers the Export button (desktop and phone)', asyn
       await openExport(page);
     }
     await openHud(page);
-    for (const t of ['look-hud', 'hud-title', 'look-reset', 'export-run']) {
+    for (const t of ['look-hud', 'hud-title', 'poster-full-revert', 'export-run']) {
       await page.getByTestId(t).scrollIntoViewIfNeeded();
       await expectUncovered(page, t, `${w}: ${t} not covered`);
     }
@@ -624,8 +623,7 @@ test('the Look segments fit, one line each, at 375 and 1280 px; no dropdowns', a
     await openExport(page);
     await openLook(page);
     expect(await badSegments(page), `${w}`).toEqual([]);
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
-    await chooseSegment(page, 'look-moments', 'Both');
+    await chooseSegment(page, 'look-beats', 'Every beat');
     await chooseSegment(page, 'look-colors', 'One');
     expect(await badSegments(page), `${w}`).toEqual([]);
     await escapeOut(page);

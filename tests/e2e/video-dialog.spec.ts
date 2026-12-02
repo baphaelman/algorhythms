@@ -209,7 +209,7 @@ test('the choices reach exportVideo; the download plays at the WAV length', asyn
   await loadShortPiece(page, 3);
   await setZoom(page, 5);
   await openExport(page);
-  await inPoster(page, () => choose(page, 'export-vtheme', 'Dark'));
+  await inPoster(page, () => page.getByTestId('scheme-dark').click());
   await choose(page, 'export-camera', 'Follow');
   await choose(page, 'export-aspect', '9:16');
   await choose(page, 'export-vsize', '720p');
@@ -242,7 +242,7 @@ test('the choices reach exportVideo; the download plays at the WAV length', asyn
 
   // Whole piece sends no window; Light is passed as is.
   await choose(page, 'export-camera', 'Whole piece');
-  await inPoster(page, () => choose(page, 'export-vtheme', 'Light'));
+  await inPoster(page, () => page.getByTestId('scheme-light').click());
   await choose(page, 'export-fps', '60 fps');
   await clickExportForDownload(page);
   const whole = (await lastRequest(page))!.options;
@@ -389,8 +389,8 @@ test('Escape cancels a running video export and leaves the workspace', async ({ 
 test('remembers the video choices across closing and other formats', async ({ page }) => {
   await openExport(page);
   await inPoster(page, async () => {
-    await choose(page, 'export-vtheme', 'Light');
-    await setSwitch(page, 'look-thickness', false);
+    await page.getByTestId('scheme-light').click();
+    await setSwitch(page, 'look-pulse', false);
   });
   await choose(page, 'export-aspect', '1:1');
   await choose(page, 'export-vsize', '720p');
@@ -413,10 +413,8 @@ test('remembers the video choices across closing and other formats', async ({ pa
   await openHud(page);
   for (const it of DEFAULT_HUD) await expect(page.getByTestId(`hud-${it}`)).not.toBeChecked();
   await switchMode(page, 'Poster');
-  await expect(
-    page.getByTestId('export-vtheme').getByLabel('Light', { exact: true }),
-  ).toBeChecked();
-  await expect(page.getByTestId('look-thickness')).not.toBeChecked();
+  await expect(page.getByTestId('scheme-light')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('look-pulse')).not.toBeChecked();
 });
 
 test('fits a phone screen with Video selected, in both themes', async ({ page }) => {
@@ -463,15 +461,11 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expect(d.locator('.look select')).toHaveCount(0);
   /** M15: the poster's Look controls (set in Poster; the video reads them). */
   const posterSegments: Record<string, string> = {
-    'look-guides': 'off',
     'look-beats': 'off',
-    'look-moments': 'labels',
     'look-colors': 'app',
   };
   const posterSliders: Record<string, [string, string]> = { 'look-width': ['1', '1×'] };
   const posterSwitches: Record<string, boolean> = {
-    'look-level': true,
-    'look-thickness': true,
     'look-pulse': true,
   };
   /** The video's own (Moving). */
@@ -508,7 +502,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
     await expectSwitches(posterSwitches);
   };
   const expectVideoDefaults = async () => {
-    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-level', 'look-reset']) {
+    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-pulse']) {
       await expect(d.getByTestId(t), `${t} is the poster's`).toHaveCount(0);
     }
     await expectSliders(videoSliders);
@@ -551,10 +545,8 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await setRange(page, 'look-future', 50);
   await expect(page.getByTestId('look-future-value')).toHaveText('50 %');
   await inPoster(page, async () => {
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
     await setRange(page, 'look-width', 1.5);
     await expect(page.getByTestId('look-width-value')).toHaveText('1.5×');
-    await chooseSegment(page, 'look-moments', 'Both');
     await chooseSegment(page, 'look-beats', 'Every beat');
     // Switches: a click toggles; so does Enter.
     await page.getByTestId('look-pulse').focus();
@@ -580,9 +572,6 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await setRange(page, 'look-future', 50);
   const opts = await exportNow();
   expect(opts.look).toMatchObject({
-    guides: true,
-    guideLabels: true,
-    markers: true,
     sections: true,
     beats: 'every',
     playhead: false,
@@ -614,13 +603,12 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expect(d.getByLabel('720p', { exact: true })).toBeChecked();
   await setHudOpen(page, false);
   await switchMode(page, 'Poster');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'labels');
   await expect(page.getByTestId('look-width')).toHaveValue('1.5');
   await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'every');
   await expect(page.getByTestId('look-pulse')).not.toBeChecked();
 
   // Poster's Reset restores the poster's look and leaves the video's own options.
-  await tap(page, 'look-reset');
+  await tap(page, 'poster-full-revert');
   await expectPosterDefaults();
   await switchMode(page, 'Video');
   await expect(page.getByTestId('look-future')).toHaveValue('50');
@@ -770,13 +758,13 @@ test('the preview draws the export’s frame; redraws on changes; the timeline s
   expect(first.width / first.height).toBeCloseTo(16 / 9, 1);
 
   // An option redraws it with that option (the poster's, set in Poster; the Video stage is new).
-  await inPoster(page, () => chooseSegment(page, 'look-guides', 'Lines + labels'));
+  await inPoster(page, () => chooseSegment(page, 'look-beats', 'Every beat'));
   let n = await drawn(page);
   const guides = await comparePreview(page);
   expect(guides.hash).not.toBe(first.hash);
   expect(guides.bad / guides.total).toBeLessThan(0.002);
   const req = (await previewReq(page))!;
-  expect(req.kind === 'video' && req.options.look!.guides).toBe(true);
+  expect(req.kind === 'video' && req.options.look!.beats).toBe('every');
 
   // A press on the timeline's strip picks the frame (M15: no slider under the preview).
   const strip = (await page.getByTestId('section-range').boundingBox())!;
@@ -1137,8 +1125,7 @@ test('phone: the Look segments fit, one line each; no dropdowns', async ({ page 
     await switchMode(page, 'Poster');
     const poster = page.getByTestId('poster-workspace');
     expect(await badSegments(page, poster), `${w} poster`).toEqual([]);
-    await chooseSegment(page, 'look-moments', 'Both');
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
+    await chooseSegment(page, 'look-beats', 'Every beat');
     await chooseSegment(page, 'look-colors', 'By pitch');
     expect(await badSegments(page, poster), `${w} poster`).toEqual([]);
     await switchMode(page, 'Video');
@@ -1165,7 +1152,7 @@ test('HUD: expands in place, one switch per readout; each reaches the export; ke
 
   // Expands in place: the rows below move down, nothing is overlaid.
   const below = async () =>
-    (await page.getByTestId('export-loudness').boundingBox())!.y - (await button.boundingBox())!.y;
+    (await page.getByTestId('export-thumbnail').boundingBox())!.y - (await button.boundingBox())!.y;
   const gap = await below();
   await tap(page, 'look-hud-button');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
@@ -1266,8 +1253,8 @@ test('renders without storage (localStorage throws)', async ({ page }) => {
   await openExport(page);
   await openLook(page);
   await switchMode(page, 'Poster');
-  await chooseSegment(page, 'look-guides', 'Lines + labels');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'labels');
+  await chooseSegment(page, 'look-beats', 'Every beat');
+  await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'every');
   await switchMode(page, 'Video');
   await expect(page.getByTestId('look-follow-at')).toHaveValue('80');
 });

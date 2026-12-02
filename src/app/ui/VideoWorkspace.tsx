@@ -8,7 +8,7 @@
  * panels hide; the preview stays mounted, so leaving it keeps the time.
  */
 
-import { useEffect, useId, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   VIDEO_ASPECTS,
   VIDEO_FPS,
@@ -28,7 +28,6 @@ import {
 import type { VideoSupport } from '../video-export';
 import { setSurfaceSpace } from '../space-key';
 import { useExportSurface, workspaceEscape } from '../export-surface';
-import { PanelSearch } from './PanelSearch';
 import { cameraOf, usePlayer } from '../store';
 import { formatTime } from '../../render/hud';
 import { timelineCards } from '../video-timeline';
@@ -40,7 +39,8 @@ import { textsOf } from '../../render/poster-edit';
 import { edit } from '../editor/history';
 import { withCameraFrame, withRowBreak } from '../editor/camera-keys';
 import { editPoster } from '../poster-sync';
-import { BookendsGroup, LoudnessField, PresetField, PreviewActions } from './ExportYoutube';
+import { CardFields, LoudnessField, PresetField, PreviewActions } from './ExportYoutube';
+import { presetOf } from '../youtube-preset';
 import { CameraField, KeyButtons, KeyMarkers, useCameraKeys } from './CameraKeys';
 import { RunStatus, SectionField, VideoLookRows } from './ExportFields';
 import { VideoPreview } from './VideoPreview';
@@ -149,7 +149,7 @@ function WindowField({
   const text = poster && onTick ? 'One row' : windowText(shown);
   const tickLabel = poster ? 'One row’s height' : `Editor’s zoom (${windowText(zoom)})`;
   return (
-    <div className="field" data-search="zoom follow">
+    <div className="field">
       <label htmlFor={`${id}-w`}>Window</label>
       <div className="field-row look-range">
         <span className="window-track">
@@ -264,11 +264,8 @@ function TravelsFields({ disabled }: { disabled: boolean }) {
       role="group"
       aria-label="Stays or travels"
       data-testid="video-travels"
-      data-search="stays"
     >
-      <span className="field-label" data-search-label>
-        Travels with the frame
-      </span>
+      <span className="field-label">Travels with the frame</span>
       <Switch
         label="HUD readouts"
         checked={hud}
@@ -331,7 +328,7 @@ function VideoOptions({
   const piece = usePlayer((s) => s.piece);
   const duration = usePlayer((s) => s.compiled.duration);
   const sizes = useExportUi((s) => s.sizes);
-  const bookendsOpen = useExportUi((s) => s.bookendsOpen);
+  const card = useExportUi((s) => s.videoCard);
   const t = useVideoClock((s) => s.t);
   const sizeList = sizes[sizesKey(form)];
   const sizeOptions = VIDEO_SIZES.filter((o) =>
@@ -339,6 +336,9 @@ function VideoOptions({
       ? sizeList.includes(o.id) || o.id === form.videoSize
       : o.id === '720' || o.id === '1080' || o.id === form.videoSize,
   );
+  // Custom shows the settings a preset sets; picking it keeps them as they are.
+  const [pickCustom, setPickCustom] = useState(false);
+  const custom = pickCustom || presetOf(form, sizes[YOUTUBE_SIZES]) === 'custom';
   const camera = cameraChoice(form, piece);
   const span = sectionNow(form);
   const poster = pieceVideoFrame(piece) === 'poster';
@@ -347,56 +347,79 @@ function VideoOptions({
     poster && form.videoCamera === 'auto' ? { ...form, videoCamera: 'follow' } : form;
   return (
     <div className="ws-options" data-testid="video-options">
+      {card && (
+        <CardFields
+          form={form}
+          card={card}
+          disabled={disabled}
+          onClose={() => selectCard(null)}
+          onPatch={patch}
+        />
+      )}
       <PresetField
         form={form}
         sizes={sizes[YOUTUBE_SIZES]}
         disabled={disabled}
         spanLength={span.end - span.start}
-        onPreset={(p) => void choosePreset(p)}
+        custom={pickCustom}
+        onPreset={(p) => {
+          setPickCustom(false);
+          void choosePreset(p);
+        }}
+        onCustom={() => setPickCustom(true)}
       />
-      <Radios
-        legend="Aspect"
-        name={`${id}-aspect`}
-        value={form.videoAspect}
-        options={VIDEO_ASPECTS}
-        disabled={disabled}
-        testId="export-aspect"
-        onChange={(videoAspect) => patch({ videoAspect })}
-      />
-      <div className="field-pair">
-        <Radios
-          legend="Size"
-          keywords="resolution"
-          name={`${id}-vsize`}
-          value={form.videoSize}
-          options={sizeOptions}
-          disabled={disabled}
-          testId="export-vsize"
-          hint="1440p and 4K get YouTube's better encoding, even for viewers at 1080p. Only the sizes this browser can encode are shown."
-          onChange={(videoSize) => patch({ videoSize })}
-        />
-        <Radios
-          legend="Frame rate"
-          keywords="fps"
-          name={`${id}-fps`}
-          value={form.videoFps}
-          options={VIDEO_FPS}
-          disabled={disabled}
-          testId="export-fps"
-          onChange={(videoFps) => patch({ videoFps })}
-        />
-      </div>
-      <Radios
-        legend="Quality"
-        keywords="bitrate"
-        name={`${id}-quality`}
-        value={form.videoQuality}
-        options={VIDEO_QUALITIES}
-        disabled={disabled}
-        testId="export-quality"
-        hint="The bitrate cap: High is YouTube's recommended upload rate, Standard 0.6×, Max 1.5×."
-        onChange={(videoQuality) => patch({ videoQuality })}
-      />
+      {custom && (
+        <>
+          <Radios
+            legend="Aspect"
+            name={`${id}-aspect`}
+            value={form.videoAspect}
+            options={VIDEO_ASPECTS}
+            disabled={disabled}
+            testId="export-aspect"
+            onChange={(videoAspect) => patch({ videoAspect })}
+          />
+          <div className="field-pair">
+            <Radios
+              legend="Size"
+              name={`${id}-vsize`}
+              value={form.videoSize}
+              options={sizeOptions}
+              disabled={disabled}
+              testId="export-vsize"
+              hint="1440p and 4K get YouTube's better encoding, even for viewers at 1080p. Only the sizes this browser can encode are shown."
+              onChange={(videoSize) => patch({ videoSize })}
+            />
+            <Radios
+              legend="Frame rate"
+              name={`${id}-fps`}
+              value={form.videoFps}
+              options={VIDEO_FPS}
+              disabled={disabled}
+              testId="export-fps"
+              onChange={(videoFps) => patch({ videoFps })}
+            />
+          </div>
+          <Radios
+            legend="Quality"
+            name={`${id}-quality`}
+            value={form.videoQuality}
+            options={VIDEO_QUALITIES}
+            disabled={disabled}
+            testId="export-quality"
+            hint="The bitrate cap: High is YouTube's recommended upload rate, Standard 0.6×, Max 1.5×."
+            onChange={(videoQuality) => patch({ videoQuality })}
+          />
+          <LoudnessField
+            form={form}
+            runtime={runtime}
+            disabled={disabled}
+            context={videoContext}
+            videoAudio={support?.ok === true ? support.audio : 'mp4a'}
+            onChange={(loudness) => patch({ loudness })}
+          />
+        </>
+      )}
       {aacNote(support) && (
         <small
           className="export-hint"
@@ -428,21 +451,6 @@ function VideoOptions({
           Colours, lines, labels and the readouts’ style are the poster’s: set them in Poster.
         </small>
       </fieldset>
-      <LoudnessField
-        form={form}
-        runtime={runtime}
-        disabled={disabled}
-        context={videoContext}
-        videoAudio={support?.ok === true ? support.audio : 'mp4a'}
-        onChange={(loudness) => patch({ loudness })}
-      />
-      <BookendsGroup
-        form={form}
-        open={bookendsOpen}
-        disabled={disabled}
-        onToggle={(o) => useExportUi.setState({ bookendsOpen: o })}
-        onPatch={patch}
-      />
       <PreviewActions
         form={form}
         runtime={runtime}
@@ -455,12 +463,13 @@ function VideoOptions({
   );
 }
 
-/** Opens Opening & ending in the right panel and brings it into view. */
-function showBookends(): void {
-  useExportUi.setState({ bookendsOpen: true });
+/** Selects a timeline card: its settings show at the top of the right panel. */
+function selectCard(card: 'opening' | 'ending' | null): void {
+  useExportUi.setState({ videoCard: card });
+  if (!card) return;
   requestAnimationFrame(() => {
     const el = document.querySelector<HTMLElement>(
-      '[data-testid="video-workspace"] [data-testid="bookends"]',
+      '[data-testid="video-workspace"] [data-testid="card-fields"]',
     );
     el?.scrollIntoView({ block: 'nearest' });
   });
@@ -469,10 +478,12 @@ function showBookends(): void {
 /**
  * The video's own clock as cards: the opening (lead-in, title), the music (the section) and the
  * ending (end card, ring-out), each as wide as it lasts. A card moves the preview to its start;
- * the opening and ending open their options.
+ * the opening and ending are selected (their settings show in the right panel); + Opening and
+ * + Ending select them too.
  */
 function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null }) {
   const compiled = usePlayer((s) => s.compiled);
+  const selected = useExportUi((s) => s.videoCard);
   const clock = useMemo(
     () => clockNow(form),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -499,7 +510,8 @@ function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null
               className="timeline-card add"
               data-testid={i === 0 ? 'card-add-opening' : 'card-add-ending'}
               title={i === 0 ? 'Add an opening' : 'Add an ending'}
-              onClick={showBookends}
+              aria-pressed={selected === (i === 0 ? 'opening' : 'ending')}
+              onClick={() => selectCard(i === 0 ? 'opening' : 'ending')}
             >
               {i === 0 ? '+ Opening' : '+ Ending'}
             </button>
@@ -511,9 +523,10 @@ function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null
               data-testid={`card-${c.id}`}
               style={{ flexGrow: Math.max(0.0001, len(c.start, c.end)) }}
               title={`${c.label}: ${formatTime(len(c.start, c.end))}`}
+              aria-pressed={c.id === 'music' ? undefined : selected === c.id}
               onClick={() => {
                 scrubPreview(c.start);
-                if (c.id !== 'music') showBookends();
+                selectCard(c.id === 'music' ? null : c.id);
               }}
             >
               <span>{c.label}</span>
@@ -715,9 +728,7 @@ export function VideoWorkspace() {
         {watch && <WatchView form={form} runtime={runtime} stage={stage} />}
       </section>
       <aside className="ws-side export-panel" aria-label="Video options">
-        <PanelSearch scope="video" label="Video options">
-          <VideoOptions form={form} runtime={runtime} support={support} disabled={running} />
-        </PanelSearch>
+        <VideoOptions form={form} runtime={runtime} support={support} disabled={running} />
       </aside>
       <VideoTimeline form={form} runtime={runtime} support={support} />
     </main>

@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { withoutLook } from './app-hook';
 import { chooseSegment, setHudOpen, setSwitch } from './export-diag';
-import { openVideoExport, seekPreview, videoWorkspace } from './export-open';
+import { openVideoExport, seekPreview, selectCard, videoWorkspace } from './export-open';
 import type { PieceVideo } from '../../src/core/types';
 
 interface HookWindow {
@@ -69,11 +69,10 @@ async function makeVideo(page: Page): Promise<void> {
   await setHudOpen(page, true);
   await setSwitch(page, 'hud-spread', true);
   await setHudOpen(page, false);
-  if ((await page.getByTestId('bookends-button').getAttribute('aria-expanded')) !== 'true') {
-    await page.getByTestId('bookends-button').click();
-  }
+  await selectCard(page, 'opening');
   await setSwitch(page, 'vb-title-card', true);
-  await chooseSegment(page, 'vb-end-card', '10 s');
+  await selectCard(page, 'ending');
+  await setSwitch(page, 'vb-end-card', true);
   await expect
     .poll(() => video(page))
     .toMatchObject({ aspect: '9:16', titleCard: true, endCard: 10 });
@@ -112,7 +111,8 @@ test('an edited video opens the same from its share and watch links in a browser
     expect(await video(a)).toEqual(want);
     await openVideoExport(a);
     await expect(a.getByTestId('export-aspect').getByLabel('9:16', { exact: true })).toBeChecked();
-    await expect(a.getByTestId('vb-end-card')).toHaveAttribute('data-value', '10');
+    await selectCard(a, 'ending');
+    await expect(a.getByTestId('vb-end-card')).toBeChecked();
     expect(await previewAt(a, 20)).toBe(frame);
     await a.close();
 
@@ -156,9 +156,7 @@ test('each video edit is one undo step on the piece', async ({ page }) => {
   await chooseSegment(page, 'export-aspect', '1:1');
   await expect.poll(() => video(page)).toMatchObject({ aspect: '1:1' });
   await page.waitForTimeout(1100); // past the coalescing window
-  if ((await page.getByTestId('bookends-button').getAttribute('aria-expanded')) !== 'true') {
-    await page.getByTestId('bookends-button').click();
-  }
+  await selectCard(page, 'opening');
   await setSwitch(page, 'vb-title-card', true);
   await expect.poll(() => video(page)).toMatchObject({ aspect: '1:1', titleCard: true });
 
