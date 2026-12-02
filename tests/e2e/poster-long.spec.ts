@@ -64,7 +64,7 @@ test.beforeEach(async ({ page }, info) => {
     env === 'all' ? !info.project.name.endsWith('-dev') : info.project.name !== 'chromium-dev',
     'chromium-dev only (POSTER_LONG=all: every dev project)',
   );
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

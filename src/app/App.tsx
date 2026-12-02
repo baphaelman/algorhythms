@@ -5,7 +5,7 @@ import { attachLiveKeys } from './live-ui';
 import { useCompose } from './compose';
 import './naming';
 import { attachPinchZoom } from './pinch-zoom';
-import { startPersistence } from './persist';
+import { hasSavedPieces, startPersistence } from './persist';
 import { startAddressBar } from './address';
 import { startPlayer } from './store';
 import { ComposePanel } from './ui/ComposePanel';
@@ -117,7 +117,7 @@ export function App() {
   useEffect(() => {
     startPersistence();
     startAddressBar();
-    startPlayer();
+    startPlayer({ returning: hasSavedPieces });
     const detachLive = attachLiveKeys();
     const detach = attachKeys();
     const detachDrop = attachFileDrop();

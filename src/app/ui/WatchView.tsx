@@ -4,11 +4,12 @@
  * Play starts the sound and, with a mouse, real fullscreen of the stage. Controls show on hover
  * or a tap: play/pause, the seek bar, the time, fullscreen. Escape (or leaving fullscreen with the
  * browser's own key) lands in the Video workspace at the same time; the corner offers Edit video
- * and Open the music; the end screen Replay and Open the music. Rules: ../watch.ts.
+ * and Open the music; the end screen Replay, More songs (the Library) and Open the music. Rules: ../watch.ts.
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { ExportForm } from '../export-options';
+import { openLibrary } from '../persist';
 import { usePlayer } from '../store';
 import { canFullscreen as canGoFullscreen, fullscreenChangeEvent } from '../fullscreen';
 import {
@@ -58,6 +59,12 @@ export function watchPlayPause(): void {
 function openMusic(): void {
   exitFullscreen(false);
   backToMusic();
+}
+
+/** More songs (the end screen): the Library, over the watch view. */
+function moreSongs(): void {
+  exitFullscreen(false);
+  openLibrary();
 }
 
 /** Edit video: the Video workspace, at the same time. */
@@ -219,6 +226,9 @@ export function WatchView({
             onClick={watchPlayPause}
           >
             Replay
+          </button>
+          <button type="button" data-testid="watch-more-songs" onClick={moreSongs}>
+            More songs
           </button>
           <button type="button" data-testid="watch-end-music" onClick={openMusic}>
             Open the music

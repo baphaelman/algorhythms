@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { openAudioExport, openVideoExport, surface, switchMode, seekPreview } from './export-open';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as VideoExport from '../../src/app/video-export';
@@ -41,6 +42,8 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
 async function openVideo(page: Page, example = 'kite-day'): Promise<void> {
   await page.goto(`./?example=${example}`);
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  // The default video, not the song's stored look (O3).
+  await withoutLook(page);
   // The video opens at the player's time (one transport): a third in, as these frames expect.
   await page.evaluate(() => {
     const h = window.__algorhythms!;

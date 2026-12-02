@@ -22,7 +22,7 @@ test('New → Like the video: six chord blocks and one Wander, no split, merge o
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   await page.getByTestId('menu-button').click();
   await expect(page.getByTestId('new-video-piece')).toHaveText('Like the video');

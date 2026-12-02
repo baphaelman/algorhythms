@@ -182,7 +182,9 @@ test("the PNG's code: an unedited example's short watch link, an edited piece's 
   browser,
 }) => {
   test.setTimeout(180_000);
-  await open(page, 'kite-day');
+  // Moonwater: a song without a stored look (O3: Kite Day's camera is One row, so its code has no
+  // frame), so its poster makes the maker's frame Over the poster.
+  await open(page, 'moonwater');
   await expect(page.getByTestId('tool-qr')).toBeEnabled();
   await page.getByTestId('tool-qr').click();
   const here = new URL('./', page.url()).href;
@@ -204,7 +206,7 @@ test("the PNG's code: an unedited example's short watch link, an edited piece's 
             (window as unknown as HookWindow).__algorhythms.encodeWatchLink(p, { base }),
           [piece, SITE] as const,
         )
-      : `${SITE}#w&kite-day&f=poster`;
+      : `${SITE}#w&moonwater&f=poster`;
     if (edited) expect(link.startsWith(`${SITE}#w&p=`)).toBe(true);
     await expect.poll(async () => (await qr(page))?.link).toBe(link);
     await expect.poll(async () => (await qr(page))?.state).toBe('ok');
@@ -240,7 +242,7 @@ test("the PNG's code: an unedited example's short watch link, an edited piece's 
     expect(await frameOf(other)).toBe('poster');
     if (!edited) {
       // A plain example watch link plays as before: One row.
-      await other.goto(`${here}#w&kite-day`);
+      await other.goto(`${here}#w&moonwater`);
       await expect(other.getByTestId('watch-view')).toBeVisible();
       await expect.poll(() => frameOf(other)).toBe('row');
     }
@@ -262,10 +264,10 @@ test('a piece whose watch link is too long: the button is disabled and says why'
     h.actions.setPiece(p);
   });
   await expect(page.getByTestId('qr-too-long')).toContainText(
-    /Link too long for a QR code: 2,\d{3} of 1,500 characters/,
+    /Link too long for a QR code: \d,\d{3} of 1,500 characters/,
   );
   await expect(button).toBeDisabled();
-  await expect(button).toHaveAttribute('title', /watch link is 2,\d{3} characters.*1,500/);
+  await expect(button).toHaveAttribute('title', /watch link is \d,\d{3} characters.*1,500/);
 });
 
 test('a code whose link grows too long: "too long to scan", left out of the PNG with a notice', async ({

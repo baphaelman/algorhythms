@@ -3576,5 +3576,239 @@
       "articulation": { "amount": 0.95, "attack": 0.001, "decay": 1.2, "crisp": true },
       "vibrato": { "rate": 5, "depthCents": 0, "delay": 0.5 }
     }
+  },
+  "camera": {
+    "mode": "keys",
+    "frame": "row",
+    "keys": [
+      { "at": 0, "window": 7, "place": 0.6, "pitch": 53, "range": 54 },
+      { "at": 5.217, "window": 9, "place": 0.62, "pitch": 55, "range": 58 },
+      { "at": 18.261, "window": 11, "place": 0.62, "pitch": 62, "range": 72 },
+      { "at": 49.565, "window": 11, "place": 0.62, "pitch": 62, "range": 72 },
+      { "at": 52.174, "window": 12, "place": 0.6, "pitch": 62, "range": 72 },
+      { "at": 92.609, "window": 11, "place": 0.6, "pitch": 62, "range": 72 },
+      { "at": 95.217, "window": 6.5, "place": 0.5, "pitch": 63, "range": 38 },
+      { "at": 99.13, "window": 6.5, "place": 0.5, "pitch": 63, "range": 38 },
+      { "at": 103.043, "window": 11, "place": 0.62, "pitch": 62, "range": 72 },
+      { "at": 125.217, "window": 11, "place": 0.62, "pitch": 62, "range": 72 },
+      { "at": 130.435, "window": 11, "place": 0.62, "pitch": 62, "range": 72, "ease": "linear" },
+      {
+        "at": 132.051,
+        "window": 15.099,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 132.591,
+        "window": 20.727,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 133.03,
+        "window": 28.451,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 133.435,
+        "window": 39.053,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 133.84,
+        "window": 53.608,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 134.278,
+        "window": 73.586,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 134.819,
+        "window": 101.009,
+        "place": 1,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      {
+        "at": 136.435,
+        "window": 138.652,
+        "place": 0.991,
+        "pitch": 56.25,
+        "range": 83.5,
+        "ease": "linear"
+      },
+      { "at": 136.652, "window": 138.652, "place": 0.993, "pitch": 56.25, "range": 83.5 }
+    ]
+  },
+  "poster": {
+    "size": { "w": 2400, "h": 1100 },
+    "look": {
+      "sections": false,
+      "lineWidth": 1.6,
+      "glow": 0.65,
+      "vignette": 0.22,
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#0b0a12",
+        "hud": "#f3ece2",
+        "labels": "#9a93a6",
+        "title": "#f3ece2"
+      },
+      "hudLayout": { "title": { "anchor": "tl", "x": 0.035, "y": 0.0556 } }
+    },
+    "margins": { "top": 0.03, "right": 0.03, "bottom": 0.03, "left": 0.03 },
+    "texts": [
+      {
+        "id": "title",
+        "kind": "title",
+        "text": "{name}",
+        "box": { "x": 0.04, "y": 0.0488, "w": 0.3, "h": 0.0698 },
+        "sizing": "auto",
+        "style": { "size": 0.05818, "colour": "#f3ece2" }
+      },
+      {
+        "id": "subtitle",
+        "kind": "subtitle",
+        "text": "a neo-soul groove first; then a choir opens out of one note, and folds through it",
+        "box": { "x": 0.042, "y": 0.1284, "w": 0.3, "h": 0.0185 },
+        "sizing": "auto",
+        "style": { "size": 0.01545, "colour": "#9a93a6" }
+      },
+      {
+        "id": "t1",
+        "kind": "free",
+        "text": "D minor · 4/4 · 92 bpm, swung sixteenths · {length}\nB♭maj9 A7 Dm11 Cm11 F9sus",
+        "box": { "x": 0.66, "y": 0.088, "w": 0.3, "h": 0.0327 },
+        "sizing": "auto",
+        "style": { "size": 0.01364, "colour": "#9a93a6", "align": "right" }
+      },
+      {
+        "id": "t2",
+        "kind": "free",
+        "text": "intro",
+        "box": { "x": 0.0351, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t3",
+        "kind": "free",
+        "text": "groove",
+        "box": { "x": 0.1405, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t4",
+        "kind": "free",
+        "text": "theme",
+        "box": { "x": 0.281, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t5",
+        "kind": "free",
+        "text": "the bloom",
+        "box": { "x": 0.4215, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t6",
+        "kind": "free",
+        "text": "theme",
+        "box": { "x": 0.562, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t7",
+        "kind": "free",
+        "text": "the fold",
+        "box": { "x": 0.6674, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t8",
+        "kind": "free",
+        "text": "theme, sung",
+        "box": { "x": 0.7728, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "t9",
+        "kind": "free",
+        "text": "out",
+        "box": { "x": 0.8781, "y": 0.8504, "w": 0.08, "h": 0.0131 },
+        "sizing": "auto",
+        "style": { "size": 0.01091, "colour": "#9a93a6", "align": "center" }
+      },
+      {
+        "id": "credit",
+        "kind": "credit",
+        "text": "AlgoRhythms",
+        "box": { "x": 0.66, "y": 0.9304, "w": 0.3, "h": 0.0131 },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "font": "sans",
+          "weight": 600,
+          "colour": "#9a93a6",
+          "align": "right"
+        }
+      }
+    ],
+    "layers": [
+      { "id": "line:v2", "colour": "#0b0a12", "hidden": true },
+      { "id": "line:v4", "colour": "#0b0a12", "hidden": true },
+      { "id": "part:Hat", "hidden": true },
+      { "id": "part:OpenHat", "hidden": true }
+    ],
+    "rowBoxes": { "0": { "x": 0.04, "y": 0.19, "w": 0.92, "h": 0.63 } }
+  },
+  "video": {
+    "hud": ["title"],
+    "hudLayout": { "title": { "anchor": "tl", "x": 0.035, "y": 0.0556 } },
+    "look": {
+      "sections": false,
+      "future": "dimmed",
+      "futureOpacity": 0.14,
+      "hzLabels": false,
+      "playhead": false,
+      "lineWidth": 1.6,
+      "glow": 0.65,
+      "vignette": 0.22,
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#0b0a12",
+        "hud": "#f3ece2",
+        "labels": "#9a93a6",
+        "title": "#f3ece2"
+      }
+    }
   }
 }

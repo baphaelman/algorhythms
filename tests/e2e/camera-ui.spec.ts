@@ -7,6 +7,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { backToMusic, escapeOut, openVideoExport, seekPreview } from './export-open';
 import { guarded } from './export-diag';
 import type * as ExportRun from '../../src/app/export-run';
@@ -61,10 +62,11 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
   await expect(input).toBeChecked();
 }
 
-/** Kite Day, optionally with a camera; nothing played yet. */
+/** Kite Day without its stored look, optionally with a camera; nothing played yet. */
 async function load(page: Page, camera?: PieceCamera): Promise<void> {
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page);
   if (!camera) return;
   await page.evaluate((camera) => {
     const h = (window as unknown as HookWindow).__algorhythms;

@@ -78,8 +78,26 @@ export const EXAMPLES: readonly Example[] = [...SONGS, ...EXPERIMENTS, ...ORIGIN
 /** The example `/` opens with (loaded, not playing). Owner, 2026-11-20: Kite Day. */
 export const FEATURED_ID = 'kite-day';
 
+/**
+ * The example a first visit opens, in the watch view (owner, 2026-12-01: Night Sleeper). A
+ * returning visitor (see `hasStoredSettings`, persist `hasSavedPieces`) opens the featured one.
+ */
+export const FIRST_VISIT_ID = 'night-sleeper';
+
+/** True when the browser holds an AlgoRhythms setting: a returning visitor. */
+export function hasStoredSettings(storage?: Pick<Storage, 'length' | 'key'>): boolean {
+  try {
+    const s = storage ?? globalThis.localStorage;
+    if (!s) return false;
+    for (let i = 0; i < s.length; i++) if (s.key(i)?.startsWith('algorhythms')) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /** The example named by `?example=<id>` in the page URL, if any. */
-function requestedId(): string | null {
+export function requestedId(): string | null {
   try {
     return new URLSearchParams(globalThis.location?.search ?? '').get('example');
   } catch {

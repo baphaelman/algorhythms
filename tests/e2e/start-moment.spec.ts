@@ -26,7 +26,7 @@ const sounding = (page: Page) =>
 
 async function openEmpty(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   await page.getByTestId('menu-button').click();
   await page.getByTestId('new-piece').click();

@@ -7,6 +7,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { chooseSegment, setRange, setSwitch } from './export-diag';
 import {
   addressSettled,
@@ -132,6 +133,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page); // the default video and poster, not its gallery look (O3)
 });
 
 test('a piece without a poster plays One row as before; with one, Over the poster', async ({

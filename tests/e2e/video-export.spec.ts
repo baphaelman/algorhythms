@@ -68,7 +68,7 @@ test.beforeEach(async ({ page }, info) => {
     info.project.name.endsWith('-prod') && !info.title.includes('plays'),
     'once per engine',
   );
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

@@ -29,7 +29,9 @@ const SONGS = readdirSync(DIR)
   .map((f) => {
     const r = parsePiece(JSON.parse(readFileSync(join(DIR, f), 'utf8')));
     if (!r.ok) throw new Error(r.errors.join('; '));
-    return { name: f, piece: r.piece as Piece };
+    // The default poster: without a piece's own (the gallery looks, O3).
+    const { poster: _p, ...piece } = r.piece;
+    return { name: f, piece: piece as Piece };
   });
 const SIZES = [
   { w: 3840, h: 2160 },

@@ -30,7 +30,7 @@ const FFMPEG = '/usr/bin/ffmpeg';
 test.beforeEach(async ({ page }, info) => {
   test.skip(!process.env.VIDEO_LONG, 'set VIDEO_LONG=1');
   test.skip(info.project.name !== 'chromium-dev', 'chromium-dev only');
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

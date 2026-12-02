@@ -1244,5 +1244,207 @@
       "articulation": { "amount": 0.9, "attack": 0.001, "decay": 1.8, "crisp": true },
       "vibrato": { "rate": 5, "depthCents": 0, "delay": 0.5 }
     }
+  },
+  "camera": {
+    "mode": "keys",
+    "frame": "row",
+    "keys": [
+      { "at": 0, "window": 13, "place": 0, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 9.1, "window": 13, "place": 0.7, "pitch": 66.5, "range": 67 },
+      { "at": 97.8, "window": 13, "place": 0.7, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 99.012, "window": 16.863, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 99.417, "window": 21.874, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 99.746, "window": 28.374, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 100.05, "window": 36.805, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 100.354, "window": 47.742, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 100.683, "window": 61.928, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 101.088, "window": 80.33, "place": 1, "pitch": 66.5, "range": 67, "ease": "linear" },
+      { "at": 102.3, "window": 104.2, "place": 0.991, "pitch": 66.5, "range": 67 }
+    ]
+  },
+  "poster": {
+    "size": { "w": 1600, "h": 1800 },
+    "look": {
+      "sections": false,
+      "glow": 0.22,
+      "vignette": 0.1,
+      "theme": "light",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#f6f0e3",
+        "hud": "#2c2a25",
+        "labels": "#8a8273",
+        "title": "#2c2a25"
+      },
+      "hudLayout": { "title": { "anchor": "tl", "x": 0.035, "y": 0.0475 } }
+    },
+    "margins": { "top": 0.025, "right": 0.025, "bottom": 0.025, "left": 0.025 },
+    "texts": [
+      {
+        "id": "title",
+        "kind": "title",
+        "text": "{name}",
+        "box": { "x": 0.05, "y": 0.0377, "w": 0.3, "h": 0.044 },
+        "sizing": "auto",
+        "style": { "size": 0.04125, "colour": "#2c2a25" }
+      },
+      {
+        "id": "subtitle",
+        "kind": "subtitle",
+        "text": "a whistled tune, with guitar, bass and glockenspiel",
+        "box": { "x": 0.05, "y": 0.0917, "w": 0.3, "h": 0.0113 },
+        "sizing": "auto",
+        "style": { "size": 0.01063, "colour": "#8a8273" }
+      },
+      {
+        "id": "t1",
+        "kind": "free",
+        "text": "G major · 100 bpm · 4/4 · {length}\none row per section, eight bars each",
+        "box": { "x": 0.65, "y": 0.0627, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.00938, "colour": "#8a8273", "align": "right" }
+      },
+      {
+        "id": "t2",
+        "kind": "free",
+        "text": "A",
+        "box": { "x": 0.05, "y": 0.1843, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.01875, "font": "serif", "colour": "#2c2a25" }
+      },
+      {
+        "id": "t3",
+        "kind": "free",
+        "text": "the tune",
+        "box": { "x": 0.05, "y": 0.2171, "w": 0.3, "h": 0.008 },
+        "sizing": "auto",
+        "style": { "size": 0.0075, "colour": "#8a8273" }
+      },
+      {
+        "id": "t4",
+        "kind": "free",
+        "text": "A′",
+        "box": { "x": 0.05, "y": 0.3403, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.01875, "font": "serif", "colour": "#2c2a25" }
+      },
+      {
+        "id": "t5",
+        "kind": "free",
+        "text": "the tune again",
+        "box": { "x": 0.05, "y": 0.3731, "w": 0.3, "h": 0.008 },
+        "sizing": "auto",
+        "style": { "size": 0.0075, "colour": "#8a8273" }
+      },
+      {
+        "id": "t6",
+        "kind": "free",
+        "text": "B",
+        "box": { "x": 0.05, "y": 0.4963, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.01875, "font": "serif", "colour": "#2c2a25" }
+      },
+      {
+        "id": "t7",
+        "kind": "free",
+        "text": "the bridge",
+        "box": { "x": 0.05, "y": 0.5291, "w": 0.3, "h": 0.008 },
+        "sizing": "auto",
+        "style": { "size": 0.0075, "colour": "#8a8273" }
+      },
+      {
+        "id": "t8",
+        "kind": "free",
+        "text": "A″",
+        "box": { "x": 0.05, "y": 0.6523, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.01875, "font": "serif", "colour": "#2c2a25" }
+      },
+      {
+        "id": "t9",
+        "kind": "free",
+        "text": "two whistles",
+        "box": { "x": 0.05, "y": 0.6851, "w": 0.3, "h": 0.008 },
+        "sizing": "auto",
+        "style": { "size": 0.0075, "colour": "#8a8273" }
+      },
+      {
+        "id": "t10",
+        "kind": "free",
+        "text": "outro",
+        "box": { "x": 0.05, "y": 0.8083, "w": 0.3, "h": 0.02 },
+        "sizing": "auto",
+        "style": { "size": 0.01875, "font": "serif", "colour": "#2c2a25" }
+      },
+      {
+        "id": "t11",
+        "kind": "free",
+        "text": "up an octave",
+        "box": { "x": 0.05, "y": 0.8411, "w": 0.3, "h": 0.008 },
+        "sizing": "auto",
+        "style": { "size": 0.0075, "colour": "#8a8273" }
+      },
+      {
+        "id": "credit",
+        "kind": "credit",
+        "text": "AlgoRhythms",
+        "box": { "x": 0.65, "y": 0.9656, "w": 0.3, "h": 0.0087 },
+        "sizing": "auto",
+        "style": {
+          "size": 0.00813,
+          "font": "sans",
+          "weight": 600,
+          "colour": "#8a8273",
+          "align": "right"
+        }
+      }
+    ],
+    "layers": [
+      { "id": "part:Whistle", "colour": "#1f6fc5" },
+      { "id": "part:Whistle 2", "colour": "#79aee3" },
+      { "id": "part:Guitar", "colour": "#c9893b" },
+      { "id": "part:Bass", "colour": "#6e4a2d" },
+      { "id": "part:Glock", "colour": "#e2557a" },
+      { "id": "part:Pad", "colour": "#93b48a" }
+    ],
+    "section": { "start": 9.6, "end": 102.2 },
+    "rowsBy": "sections",
+    "rowSections": {
+      "sl0008": { "label": "A" },
+      "sl0009": { "join": true },
+      "sl0020": { "join": true },
+      "sl0021": { "label": "A′" },
+      "sl0030": { "label": "B" },
+      "sl0048": { "label": "A″" },
+      "sl0049": { "join": true },
+      "sl0069": { "label": "outro" }
+    },
+    "rowBoxes": {
+      "start": { "x": 0.115, "y": 0.125, "w": 0.835, "h": 0.1462 },
+      "sl0021": { "x": 0.115, "y": 0.2834, "w": 0.835, "h": 0.1462 },
+      "sl0030": { "x": 0.115, "y": 0.4419, "w": 0.835, "h": 0.1462 },
+      "sl0048": { "x": 0.115, "y": 0.6003, "w": 0.835, "h": 0.1462 },
+      "sl0069": { "x": 0.115, "y": 0.7588, "w": 0.835, "h": 0.1462 }
+    },
+    "groups": { "rowLabels": { "visible": false }, "rowNames": { "visible": false } }
+  },
+  "video": {
+    "hud": ["title"],
+    "hudLayout": { "title": { "anchor": "tl", "x": 0.035, "y": 0.0475 } },
+    "look": {
+      "sections": false,
+      "hzLabels": false,
+      "playhead": false,
+      "glow": 0.22,
+      "vignette": 0.1,
+      "theme": "light",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#f6f0e3",
+        "hud": "#2c2a25",
+        "labels": "#8a8273",
+        "title": "#2c2a25"
+      }
+    }
   }
 }

@@ -57,6 +57,21 @@ export async function seek(page: Page, t: number): Promise<void> {
 }
 
 /**
+ * Reopens the current piece without its stored look (`camera`, `video`, `poster`): the bundled
+ * songs carry their gallery looks (O3), and specs of the default video or poster use them plain.
+ */
+export async function withoutLook(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const h = window.__algorhythms!;
+    const p = structuredClone(h.store.getState().piece) as Record<string, unknown>;
+    delete p.camera;
+    delete p.video;
+    delete p.poster;
+    h.actions.loadPiece(p);
+  });
+}
+
+/**
  * Zooms as the view bar's old slider did at `pos` (0..1000, log between 2 s and the open canvas);
  * the slider went on 2026-12-01 (pinch, scroll and keys zoom).
  */

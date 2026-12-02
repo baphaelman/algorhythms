@@ -407,7 +407,11 @@ describe('Play the poster fields (M15)', () => {
 });
 
 describe('the video in the piece (M17)', () => {
-  const kite = () => example('songs/kite-day');
+  // Kite Day without its gallery look (O3): these tests need a piece with no camera, video or poster.
+  const kite = (): Piece => {
+    const { camera: _c, video: _v, poster: _p, ...plain } = example('songs/kite-day');
+    return plain;
+  };
   const video = {
     aspect: '9:16' as const,
     window: 12.5,
@@ -640,7 +644,8 @@ describe('M13 K4 sound fields', () => {
     ) as Record<string, string>;
     expect(Object.keys(OLD)).toHaveLength(3);
     for (const [name, link] of Object.entries(OLD)) {
-      const piece = example(name);
+      // The links were made before the gallery looks (O3), so compare without them.
+      const { camera: _c, video: _v, poster: _p, ...piece } = example(name);
       const back = await open(link);
       expect(back).toEqual(piece);
       expect(back.defaults).not.toHaveProperty('fades');

@@ -1,0 +1,498 @@
+{
+  "camera": {
+    "mode": "keys",
+    "frame": "row",
+    "keys": [
+      {
+        "at": 0,
+        "window": 8,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 14
+      },
+      {
+        "at": 9,
+        "window": 10,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 18
+      },
+      {
+        "at": 16.5,
+        "window": 13,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 26
+      },
+      {
+        "at": 24,
+        "window": 16,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 32
+      },
+      {
+        "at": 30,
+        "window": 18,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 50
+      },
+      {
+        "at": 72,
+        "window": 18,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 50
+      },
+      {
+        "at": 77.3,
+        "window": 9,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 38
+      },
+      {
+        "at": 81,
+        "window": 9,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 38
+      },
+      {
+        "at": 84,
+        "window": 16,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 40
+      },
+      {
+        "at": 99,
+        "window": 16,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 38
+      },
+      {
+        "at": 108,
+        "window": 14,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 24
+      },
+      {
+        "at": 109.5,
+        "window": 14,
+        "place": 0.5,
+        "pitch": 62,
+        "range": 24,
+        "ease": "linear"
+      },
+      {
+        "at": 111.386,
+        "window": 18.294,
+        "place": 0.9516,
+        "pitch": 62,
+        "range": 27.5,
+        "ease": "linear"
+      },
+      {
+        "at": 112.016,
+        "window": 23.905,
+        "place": 1,
+        "pitch": 62,
+        "range": 31,
+        "ease": "linear"
+      },
+      {
+        "at": 112.528,
+        "window": 31.236,
+        "place": 1,
+        "pitch": 62,
+        "range": 34.5,
+        "ease": "linear"
+      },
+      {
+        "at": 113,
+        "window": 40.817,
+        "place": 1,
+        "pitch": 62,
+        "range": 38,
+        "ease": "linear"
+      },
+      {
+        "at": 113.472,
+        "window": 53.335,
+        "place": 1,
+        "pitch": 62,
+        "range": 41.5,
+        "ease": "linear"
+      },
+      {
+        "at": 113.984,
+        "window": 69.693,
+        "place": 1,
+        "pitch": 62,
+        "range": 45,
+        "ease": "linear"
+      },
+      {
+        "at": 114.614,
+        "window": 91.069,
+        "place": 1,
+        "pitch": 62,
+        "range": 48.5,
+        "ease": "linear"
+      },
+      {
+        "at": 116.5,
+        "window": 119,
+        "place": 0.9874,
+        "pitch": 62,
+        "range": 52,
+        "ease": "linear"
+      },
+      {
+        "at": 117.5,
+        "window": 119,
+        "place": 0.9958,
+        "pitch": 62,
+        "range": 52
+      }
+    ]
+  },
+  "poster": {
+    "size": {
+      "w": 2400,
+      "h": 1100
+    },
+    "look": {
+      "sections": false,
+      "glow": 0.5,
+      "vignette": 0.3,
+      "pitchGuides": {
+        "pitches": [62],
+        "labels": false
+      },
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#11131a",
+        "hud": "#ece6da",
+        "labels": "#8d8a84",
+        "guides": "#3b3f4b",
+        "title": "#ece6da"
+      },
+      "hudLayout": {
+        "title": {
+          "anchor": "tl",
+          "x": 0.035,
+          "y": 0.0475
+        }
+      }
+    },
+    "margins": {
+      "top": 0.03,
+      "right": 0.03,
+      "bottom": 0.03,
+      "left": 0.03
+    },
+    "texts": [
+      {
+        "id": "title",
+        "kind": "title",
+        "text": "{name}",
+        "box": {
+          "x": 0.04,
+          "y": 0.0488,
+          "w": 0.3,
+          "h": 0.0698
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.05818,
+          "colour": "#ece6da"
+        }
+      },
+      {
+        "id": "subtitle",
+        "kind": "subtitle",
+        "text": "a piece folded from one note: D dorian is its own mirror image, so everything turns about D4",
+        "box": {
+          "x": 0.042,
+          "y": 0.1284,
+          "w": 0.3,
+          "h": 0.0185
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01545,
+          "colour": "#8d8a84"
+        }
+      },
+      {
+        "id": "t1",
+        "kind": "free",
+        "text": "D dorian · 3/4 · 120 bpm · {length}\nD → C → B♭ → D, then folded",
+        "box": {
+          "x": 0.66,
+          "y": 0.088,
+          "w": 0.3,
+          "h": 0.0327
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01364,
+          "colour": "#8d8a84",
+          "align": "right"
+        }
+      },
+      {
+        "id": "t2",
+        "kind": "free",
+        "text": "one note",
+        "box": {
+          "x": 0.0235,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t3",
+        "kind": "free",
+        "text": "bloom",
+        "box": {
+          "x": 0.0822,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t4",
+        "kind": "free",
+        "text": "bloom",
+        "box": {
+          "x": 0.1409,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t5",
+        "kind": "free",
+        "text": "wider",
+        "box": {
+          "x": 0.2173,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t6",
+        "kind": "free",
+        "text": "down a tone",
+        "box": {
+          "x": 0.323,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t7",
+        "kind": "free",
+        "text": "down a tone",
+        "box": {
+          "x": 0.4169,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t8",
+        "kind": "free",
+        "text": "up a third",
+        "box": {
+          "x": 0.5168,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t9",
+        "kind": "free",
+        "text": "upside down",
+        "box": {
+          "x": 0.6166,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t10",
+        "kind": "free",
+        "text": "the other side",
+        "box": {
+          "x": 0.6988,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t11",
+        "kind": "free",
+        "text": "closer",
+        "box": {
+          "x": 0.7693,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t12",
+        "kind": "free",
+        "text": "one note",
+        "box": {
+          "x": 0.8397,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#8d8a84",
+          "align": "center"
+        }
+      },
+      {
+        "id": "credit",
+        "kind": "credit",
+        "text": "AlgoRhythms",
+        "box": {
+          "x": 0.66,
+          "y": 0.9304,
+          "w": 0.3,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "font": "sans",
+          "weight": 600,
+          "colour": "#8d8a84",
+          "align": "right"
+        }
+      }
+    ],
+    "rowBoxes": {
+      "0": {
+        "x": 0.04,
+        "y": 0.2,
+        "w": 0.92,
+        "h": 0.62
+      }
+    }
+  },
+  "video": {
+    "hud": ["title"],
+    "hudLayout": {
+      "title": {
+        "anchor": "tl",
+        "x": 0.035,
+        "y": 0.0475
+      }
+    },
+    "look": {
+      "sections": false,
+      "future": "dimmed",
+      "futureOpacity": 0.2,
+      "hzLabels": false,
+      "playhead": false,
+      "glow": 0.5,
+      "vignette": 0.3,
+      "pitchGuides": {
+        "pitches": [62],
+        "labels": false
+      },
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#11131a",
+        "hud": "#ece6da",
+        "labels": "#8d8a84",
+        "guides": "#3b3f4b",
+        "title": "#ece6da"
+      }
+    }
+  }
+}

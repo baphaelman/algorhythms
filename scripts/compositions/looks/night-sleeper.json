@@ -1,0 +1,443 @@
+{
+  "camera": {
+    "mode": "keys",
+    "frame": "row",
+    "keys": [
+      {
+        "at": 0,
+        "window": 14,
+        "place": 0.55,
+        "pitch": 73,
+        "range": 46
+      },
+      {
+        "at": 11.111,
+        "window": 16,
+        "place": 0.55,
+        "pitch": 67,
+        "range": 74
+      },
+      {
+        "at": 46.667,
+        "window": 16,
+        "place": 0.55,
+        "pitch": 67,
+        "range": 74
+      },
+      {
+        "at": 51.922,
+        "window": 9,
+        "place": 0.5,
+        "pitch": 56,
+        "range": 40
+      },
+      {
+        "at": 56.922,
+        "window": 9,
+        "place": 0.5,
+        "pitch": 56,
+        "range": 40
+      },
+      {
+        "at": 60,
+        "window": 16,
+        "place": 0.55,
+        "pitch": 67,
+        "range": 74
+      },
+      {
+        "at": 97.778,
+        "window": 16,
+        "place": 0.55,
+        "pitch": 67,
+        "range": 74
+      },
+      {
+        "at": 104.444,
+        "window": 16,
+        "place": 0.55,
+        "pitch": 67,
+        "range": 74,
+        "ease": "linear"
+      },
+      {
+        "at": 106.33,
+        "window": 20.503,
+        "place": 0.9143,
+        "pitch": 66.75,
+        "range": 74.5,
+        "ease": "linear"
+      },
+      {
+        "at": 106.96,
+        "window": 26.273,
+        "place": 1,
+        "pitch": 66.5,
+        "range": 75,
+        "ease": "linear"
+      },
+      {
+        "at": 107.472,
+        "window": 33.668,
+        "place": 1,
+        "pitch": 66.25,
+        "range": 75.5,
+        "ease": "linear"
+      },
+      {
+        "at": 107.944,
+        "window": 43.143,
+        "place": 1,
+        "pitch": 66,
+        "range": 76,
+        "ease": "linear"
+      },
+      {
+        "at": 108.417,
+        "window": 55.285,
+        "place": 1,
+        "pitch": 65.75,
+        "range": 76.5,
+        "ease": "linear"
+      },
+      {
+        "at": 108.928,
+        "window": 70.845,
+        "place": 1,
+        "pitch": 65.5,
+        "range": 77,
+        "ease": "linear"
+      },
+      {
+        "at": 109.559,
+        "window": 90.783,
+        "place": 1,
+        "pitch": 65.25,
+        "range": 77.5,
+        "ease": "linear"
+      },
+      {
+        "at": 111.444,
+        "window": 116.333,
+        "place": 0.9666,
+        "pitch": 65,
+        "range": 78,
+        "ease": "linear"
+      },
+      {
+        "at": 113.833,
+        "window": 116.333,
+        "place": 0.9871,
+        "pitch": 65,
+        "range": 78
+      }
+    ]
+  },
+  "poster": {
+    "size": {
+      "w": 2400,
+      "h": 1100
+    },
+    "look": {
+      "sections": false,
+      "glow": 0.5,
+      "vignette": 0.32,
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#090d18",
+        "hud": "#ebe5d6",
+        "labels": "#868ca0",
+        "title": "#ebe5d6"
+      },
+      "hudLayout": {
+        "title": {
+          "anchor": "tl",
+          "x": 0.035,
+          "y": 0.0475
+        }
+      }
+    },
+    "margins": {
+      "top": 0.03,
+      "right": 0.03,
+      "bottom": 0.03,
+      "left": 0.03
+    },
+    "texts": [
+      {
+        "id": "title",
+        "kind": "title",
+        "text": "{name}",
+        "box": {
+          "x": 0.04,
+          "y": 0.0488,
+          "w": 0.3,
+          "h": 0.0698
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.05818,
+          "colour": "#ebe5d6"
+        }
+      },
+      {
+        "id": "subtitle",
+        "kind": "subtitle",
+        "text": "the dream from Sleeper Car, grown into a whole night: a harmony made of chord moves",
+        "box": {
+          "x": 0.042,
+          "y": 0.1284,
+          "w": 0.3,
+          "h": 0.0185
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01545,
+          "colour": "#868ca0"
+        }
+      },
+      {
+        "id": "t1",
+        "kind": "free",
+        "text": "E♭ lydian · 108 bpm · {length}\nE♭ → B → G → (fold) B → E♭",
+        "box": {
+          "x": 0.66,
+          "y": 0.088,
+          "w": 0.3,
+          "h": 0.0327
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01364,
+          "colour": "#868ca0",
+          "align": "right"
+        }
+      },
+      {
+        "id": "t2",
+        "kind": "free",
+        "text": "one note",
+        "box": {
+          "x": 0.0269,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t3",
+        "kind": "free",
+        "text": "bloom",
+        "box": {
+          "x": 0.0808,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t4",
+        "kind": "free",
+        "text": "wider",
+        "box": {
+          "x": 0.1527,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t5",
+        "kind": "free",
+        "text": "down a third",
+        "box": {
+          "x": 0.2694,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t6",
+        "kind": "free",
+        "text": "down a third",
+        "box": {
+          "x": 0.3772,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t7",
+        "kind": "free",
+        "text": "upside down",
+        "box": {
+          "x": 0.4346,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t8",
+        "kind": "free",
+        "text": "up a third",
+        "box": {
+          "x": 0.5568,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t9",
+        "kind": "free",
+        "text": "seven",
+        "box": {
+          "x": 0.6017,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t10",
+        "kind": "free",
+        "text": "fewer",
+        "box": {
+          "x": 0.7274,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "t11",
+        "kind": "free",
+        "text": "one note",
+        "box": {
+          "x": 0.8351,
+          "y": 0.8554,
+          "w": 0.08,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "colour": "#868ca0",
+          "align": "center"
+        }
+      },
+      {
+        "id": "credit",
+        "kind": "credit",
+        "text": "AlgoRhythms",
+        "box": {
+          "x": 0.66,
+          "y": 0.9304,
+          "w": 0.3,
+          "h": 0.0131
+        },
+        "sizing": "auto",
+        "style": {
+          "size": 0.01091,
+          "font": "sans",
+          "weight": 600,
+          "colour": "#868ca0",
+          "align": "right"
+        }
+      }
+    ],
+    "rowBoxes": {
+      "0": {
+        "x": 0.04,
+        "y": 0.2,
+        "w": 0.92,
+        "h": 0.62
+      }
+    }
+  },
+  "video": {
+    "hud": ["title"],
+    "hudLayout": {
+      "title": {
+        "anchor": "tl",
+        "x": 0.035,
+        "y": 0.0475
+      }
+    },
+    "look": {
+      "sections": false,
+      "future": "dimmed",
+      "futureOpacity": 0.2,
+      "hzLabels": false,
+      "playhead": false,
+      "glow": 0.5,
+      "vignette": 0.32,
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#090d18",
+        "hud": "#ebe5d6",
+        "labels": "#868ca0",
+        "title": "#ebe5d6"
+      }
+    }
+  }
+}

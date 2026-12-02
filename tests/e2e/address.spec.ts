@@ -49,7 +49,7 @@ test('an example from the Library reads #<id>; an edit turns it into a #p= link 
   page,
   context,
 }) => {
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await ready(page);
   expect(await hashOf(page)).toBe('#kite-day');
 

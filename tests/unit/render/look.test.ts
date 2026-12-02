@@ -44,7 +44,13 @@ function load(file: string): Piece {
   if (!r.ok) throw new Error(r.errors.join('; '));
   return r.piece;
 }
-const PIECE = load('examples/songs/kite-day.algorhythms.json');
+// Kite Day without its gallery look (O3): these tests need a piece with no camera, video or poster.
+const {
+  camera: _c,
+  video: _v,
+  poster: _p,
+  ...PIECE
+} = load('examples/songs/kite-day.algorhythms.json');
 const SCORE = compile(PIECE);
 const MARKS = videoMarkers(PIECE);
 
