@@ -218,7 +218,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
 }) => {
   test.setTimeout(420_000);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   // The maker works in a context of their own, with known remembered options.
   const maker = await contextWith(browser, page, MAKER_PREFS, 'light');
   const m = await maker.newPage();
@@ -325,7 +325,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
     for (const [i, [what, open]] of sources.entries()) {
       const p = await other.newPage();
       if (what !== 'watch link' && what !== 'QR code') {
-        await p.goto('./');
+        await p.goto('./?example=kite-day');
         await ready(p);
       }
       await open(p);
@@ -447,7 +447,7 @@ test.describe('old pieces, files and links open as before M17', () => {
     browser,
   }) => {
     test.setTimeout(120_000);
-    await page.goto('./');
+    await page.goto('./?example=kite-day');
     const ctx = await contextWith(browser, page, OTHER_PREFS, 'dark');
     try {
       // A file saved before M17 (examples/tidewater-hymn at f582c4a), by Menu → Open.

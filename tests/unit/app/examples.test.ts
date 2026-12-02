@@ -3,9 +3,35 @@
  * the top, owner 2026-11-23), then the originals; the rest of each group by title.
  */
 import { describe, expect, it } from 'vitest';
-import { EXAMPLES, EXPERIMENTS, ORIGINALS, PINNED, SONGS } from '../../../src/app/examples';
+import {
+  EXAMPLES,
+  EXPERIMENTS,
+  FIRST_VISIT_ID,
+  ORIGINALS,
+  PINNED,
+  SONGS,
+  hasStoredSettings,
+} from '../../../src/app/examples';
 
 describe('examples', () => {
+  it('a first visit opens Night Sleeper; any algorhythms setting marks a returning visitor', () => {
+    expect(EXAMPLES.find((e) => e.id === FIRST_VISIT_ID)?.title).toBe('Night Sleeper');
+    const store = (keys: string[]) => ({
+      length: keys.length,
+      key: (i: number) => keys[i] ?? null,
+    });
+    expect(hasStoredSettings(store([]))).toBe(false);
+    expect(hasStoredSettings(store(['other.app']))).toBe(false);
+    expect(hasStoredSettings(store(['other.app', 'algorhythms.theme']))).toBe(true);
+    const broken = {
+      get length(): number {
+        throw new Error('blocked');
+      },
+      key: () => null,
+    };
+    expect(hasStoredSettings(broken)).toBe(false);
+  });
+
   it('pinned experiments come first, in order', () => {
     expect(EXPERIMENTS.slice(0, PINNED.length).map((e) => e.id)).toEqual([...PINNED]);
     expect(EXPERIMENTS[0].title).toBe('Crease');

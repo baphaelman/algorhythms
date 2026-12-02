@@ -96,7 +96,11 @@ test('page title is AlgoRhythms', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 });
 
-test('opens with the featured example loaded, not playing, at the start', async ({ page }) => {
+test('a returning visitor opens the featured example loaded, not playing, at the start', async ({
+  page,
+}) => {
+  // A stored setting makes a returning visitor (a first visit opens the watch view: first-visit.spec).
+  await page.addInitScript(() => localStorage.setItem('algorhythms.keepOrder', '0'));
   await openApp(page, './');
   const s = await getState(page);
   expect(s.title).toBe('Kite Day');

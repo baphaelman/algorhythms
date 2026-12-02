@@ -55,7 +55,13 @@ import {
 import { writeMeter } from './dom';
 import { foldOpeningKeys } from './editor/piece-key';
 import { ownRecord, parseAddress, readRecord } from './address-rules';
-import { EXAMPLES, featuredExample } from './examples';
+import {
+  EXAMPLES,
+  FIRST_VISIT_ID,
+  featuredExample,
+  hasStoredSettings,
+  requestedId,
+} from './examples';
 import { clampLoop, type LoopSpan } from './ruler';
 import { decodeSharePayload, isWatchHash, sharePayloadOf, withoutWatch } from './share';
 import type { FilePiece } from './piece-in-file';
@@ -155,7 +161,16 @@ function viewFor(
   };
 }
 
-const initialPiece = foldOpeningKeys(parseOrThrow(featuredExample().json));
+/**
+ * A bare `/` in a browser with no AlgoRhythms settings may be a first visit: it starts on the
+ * first-visit example (startPlayer confirms with My pieces). Any `#…` and `?example=` open as before.
+ */
+const firstVisitExample = (() => {
+  if (typeof location === 'undefined' || location.hash.length > 1) return null;
+  if (requestedId() !== null || hasStoredSettings()) return null;
+  return EXAMPLES.find((e) => e.id === FIRST_VISIT_ID) ?? null;
+})();
+const initialPiece = foldOpeningKeys(parseOrThrow((firstVisitExample ?? featuredExample()).json));
 /** Edits recompile from the last checkpoint before the first changed moment (§7.10). */
 const incremental = createIncrementalCompiler();
 const initialCompiled = incremental.compile(initialPiece);
@@ -1005,7 +1020,7 @@ let started = false;
  * the featured example (loaded, not playing); warms the audio engine at idle or on the first
  * gesture. address.ts follows `hashchange`.
  */
-export function startPlayer(): void {
+export function startPlayer(opts: { returning?: () => Promise<boolean> } = {}): void {
   if (started) return;
   started = true;
   applyTheme(get().view.theme);
@@ -1014,15 +1029,30 @@ export function startPlayer(): void {
   const a = parseAddress(hash, isExample);
   const watch =
     a.kind === 'example' && a.watch ? { watch: true, ...(a.frame ? { frame: a.frame } : {}) } : {};
-  const openFeatured = (keepNotices = false): void =>
-    loadPiece(initialPiece, {
-      compiled: initialCompiled,
-      keepNotices,
-      example: featured.id,
-      ...(a.kind === 'example' && a.id === featured.id ? watch : {}),
-    });
+  const openFeatured = (keepNotices = false): void => {
+    const w = a.kind === 'example' && a.id === featured.id ? watch : {};
+    if (!firstVisitExample) {
+      loadPiece(initialPiece, {
+        compiled: initialCompiled,
+        keepNotices,
+        example: featured.id,
+        ...w,
+      });
+      return;
+    }
+    const r = parsePiece(featured.json);
+    if (r.ok) loadPiece(r.piece, { keepNotices, example: featured.id, ...w });
+  };
   const named = a.kind === 'example' ? EXAMPLES.find((e) => e.id === a.id) : undefined;
-  if (a.kind === 'share') {
+  if (firstVisitExample) {
+    // A first visit opens on the first-visit example in the watch view, paused on its first frame;
+    // a visitor with saved pieces opens the featured example, as before.
+    const first = firstVisitExample;
+    void (opts.returning?.() ?? Promise.resolve(false)).then((returning) => {
+      if (returning) openFeatured();
+      else loadPiece(initialPiece, { compiled: initialCompiled, example: first.id, watch: true });
+    });
+  } else if (a.kind === 'share') {
     void openShareHash(hash).then((ok) => {
       if (!ok) openFeatured(true);
     });

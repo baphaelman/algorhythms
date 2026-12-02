@@ -24,7 +24,7 @@ interface Result {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

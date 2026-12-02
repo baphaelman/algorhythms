@@ -185,7 +185,7 @@ test('a dropped poster PNG opens the watch view on the first frame', async ({ pa
   const ctx = await freshContext(browser, page);
   try {
     const other = await ctx.newPage();
-    await other.goto('./');
+    await other.goto('./?example=kite-day');
     await expect(other.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
     const dt = await other.evaluateHandle((b64) => {
       const bin = atob(b64);

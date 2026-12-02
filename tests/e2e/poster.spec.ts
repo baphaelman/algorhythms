@@ -57,7 +57,7 @@ const MIN_MARGIN = 6;
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name.endsWith('-prod'), 'engine-only test: run once per engine');
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

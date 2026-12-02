@@ -103,6 +103,15 @@ function syncCurrent(): void {
   if (usePersist.getState().current !== current) usePersist.setState({ current });
 }
 
+/** True when My pieces holds a piece (a returning visitor); false when it can't be read. */
+export async function hasSavedPieces(): Promise<boolean> {
+  try {
+    return (await library.list()).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Reloads the dialog's list. */
 export async function refreshPieces(): Promise<void> {
   try {

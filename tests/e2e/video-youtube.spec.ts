@@ -31,7 +31,7 @@ interface HookWindow {
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name.endsWith('-prod'), 'once per engine');
-  await page.goto('./');
+  await page.goto('./?example=kite-day');
   await page.waitForFunction(() => '__algorhythms' in window);
 });
 

@@ -98,7 +98,7 @@ test('poster PNG and SVG carry the piece; each opens by Menu → Open and by a d
   browser,
 }) => {
   test.setTimeout(180_000);
-  const start = new URL('./', page.url()).href;
+  const start = new URL('./?example=kite-day', page.url()).href;
   await openPoster(page);
   // A background picture, picked through its file input (as before M17).
   const green = await page.evaluate(async () => {
@@ -162,7 +162,7 @@ test('poster PNG and SVG carry the piece; each opens by Menu → Open and by a d
 
 test('an MP4 carries the piece and opens by a drop', async ({ page, browser }) => {
   test.setTimeout(240_000);
-  const start = new URL('./', page.url()).href;
+  const start = new URL('./?example=kite-day', page.url()).href;
   // A short piece keeps the export quick.
   await page.evaluate(() => {
     const h = (window as unknown as HookWindow).__algorhythms;
