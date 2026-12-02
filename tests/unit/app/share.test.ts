@@ -406,7 +406,11 @@ describe('Play the poster fields (M15)', () => {
 });
 
 describe('the video in the piece (M17)', () => {
-  const kite = () => example('songs/kite-day');
+  // Kite Day without its gallery look (O3): these tests need a piece with no camera, video or poster.
+  const kite = (): Piece => {
+    const { camera: _c, video: _v, poster: _p, ...plain } = example('songs/kite-day');
+    return plain;
+  };
   const video = {
     aspect: '9:16' as const,
     window: 12.5,

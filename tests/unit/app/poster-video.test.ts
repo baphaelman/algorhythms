@@ -18,7 +18,9 @@ import { SvgContext, asCtx2D } from '../../../src/render/svg';
 const SONGS = join(import.meta.dirname, '../../../examples/songs');
 const r = parsePiece(JSON.parse(readFileSync(join(SONGS, 'kite-day.algorhythms.json'), 'utf8')));
 if (!r.ok) throw new Error(r.errors.join('; '));
-const KITE: Piece = r.piece;
+// Kite Day without its gallery look (O3): these tests need a piece with no camera, video or poster.
+const { camera: _c, video: _v, poster: _p, ...plain } = r.piece;
+const KITE: Piece = plain;
 const KITE_C = compile(KITE);
 const OPTS = {
   aspect: '16:9' as const,

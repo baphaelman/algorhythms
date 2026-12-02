@@ -67,7 +67,12 @@ function parsed(json: unknown): Piece {
   if (!r.ok) throw new Error(r.errors.join('; '));
   return r.piece;
 }
-const KITE = parsed(JSON.parse(readFileSync(join(SONGS, 'kite-day.algorhythms.json'), 'utf8')));
+// Kite Day without its gallery look (O3): its watch link stays under the QR code's limit.
+const {
+  camera: _c,
+  video: _v,
+  ...KITE
+} = parsed(JSON.parse(readFileSync(join(SONGS, 'kite-day.algorhythms.json'), 'utf8')));
 const withQr = (p: Piece, qr: NonNullable<PosterDoc['qr']> = {}, doc: PosterDoc = {}): Piece =>
   parsed(JSON.parse(JSON.stringify({ ...p, poster: { ...p.poster, ...doc, qr } })));
 
@@ -455,7 +460,9 @@ describe('default size: modules of 1/400 of the shorter side, 12–40 % of it', 
     );
     expect(files.length).toBeGreaterThanOrEqual(17);
     for (const f of files) {
-      const piece = withQr(parsed(JSON.parse(readFileSync(f, 'utf8'))));
+      // The default poster: without a piece's own (the gallery looks, O3).
+      const { poster: _p, ...own } = parsed(JSON.parse(readFileSync(f, 'utf8')));
+      const piece = withQr(own);
       const qr = await qrReady(piece);
       const compiled = compile(piece);
       for (const size of [

@@ -2,7 +2,9 @@
 // each generator exports `kind` ('song' | 'experiment'), which picks the folder:
 // `node scripts/compositions/build.mjs`. Vite's module runner loads the TypeScript. Numbers are
 // stored canonical (core/canonical.ts), as the app's loader rounds them, so files round-trip.
-import { writeFileSync } from 'node:fs';
+// A piece's look (its `camera`, `poster` and `video`, from the gallery: O3, docs/build-log.md)
+// comes from looks/<name>.json when there is one.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -38,6 +40,10 @@ for (const [name, { make, folder }] of Object.entries(pieces)) {
     new URL(`../../examples/${folder}/${name}.algorhythms.json`, import.meta.url),
   );
   const options = { ...(await resolveConfig(file)), filepath: file };
-  writeFileSync(file, await format(JSON.stringify(canonicalPiece(make())), options));
+  const lookFile = fileURLToPath(new URL(`./looks/${name}.json`, import.meta.url));
+  const look = existsSync(lookFile) ? JSON.parse(readFileSync(lookFile, 'utf8')) : {};
+  const out = { ...make() };
+  for (const k of ['camera', 'poster', 'video']) if (look[k]) out[k] = look[k];
+  writeFileSync(file, await format(JSON.stringify(canonicalPiece(out)), options));
   process.stdout.write(`Wrote ${file}\n`);
 }

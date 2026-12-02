@@ -1035,5 +1035,32 @@
     "panAuto": "index"
   },
   "end": { "at": 108, "fade": 2 },
-  "view": { "window": 20, "colors": "pitch", "hud": true, "gridBpm": 100, "meter": 4 }
+  "view": { "window": 20, "colors": "pitch", "hud": true, "gridBpm": 100, "meter": 4 },
+  "camera": {
+    "mode": "keys",
+    "frame": "row",
+    "keys": [
+      { "at": 0, "window": 12, "place": 0, "pitch": 61, "range": 70, "ease": "linear" },
+      { "at": 6, "window": 12, "place": 0.5, "pitch": 61, "range": 70 }
+    ]
+  },
+  "video": {
+    "hud": [],
+    "look": {
+      "sections": false,
+      "future": "dimmed",
+      "futureOpacity": 0.25,
+      "hzLabels": false,
+      "playhead": false,
+      "glow": 0.35,
+      "theme": "dark",
+      "coloursForm": {
+        "background": "solid",
+        "bg": "#0a0c0e",
+        "hud": "#ebe5d6",
+        "labels": "#868ca0",
+        "title": "#ebe5d6"
+      }
+    }
+  }
 }

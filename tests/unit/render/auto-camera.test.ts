@@ -221,7 +221,9 @@ describe('wiring', () => {
     const piece = load(CREASE);
     const c = compile(piece);
     const stored: CameraKey[] = [{ at: 0, window: 9, place: 0.5, pitch: 60, range: 20 }];
-    expect(pieceCameraPath(piece, c)).toBeNull();
+    // Crease stores its gallery camera (O3); without one a piece follows.
+    expect(pieceCameraPath(piece, c)).toBe(piece.camera!.keys);
+    expect(pieceCameraPath({}, c)).toBeNull();
     expect(pieceCameraPath({ camera: { mode: 'follow' } }, c)).toBeNull();
     expect(pieceCameraPath({ camera: { mode: 'keys', keys: stored } }, c)).toBe(stored);
     expect(pieceCameraPath({ camera: { mode: 'auto' } }, c)).toBe(autoCameraKeys(c));

@@ -438,7 +438,9 @@ export function crease(): J {
       drift: { cents: 3, rate: 0.25, amp: 0.04 },
     },
   };
-  const col: Record<string, string> = { [M]: '#b4532a', [C]: '#2f4f8f', [H]: '#8c8577' };
+  // The gallery video's night palette (O3, 2026-12-01): rosewood marimba, indigo choir lightened
+  // to read on dark, pencil-grey hum.
+  const col: Record<string, string> = { [M]: '#e0784a', [C]: '#8ea6ff', [H]: '#9a958c' };
   piece.voices = (piece.voices as J[]).map((v) => ({ ...v, color: col[v.part as string] }));
   piece.view = { ...(piece.view as J), colors: 'custom', window: 20 };
   return piece;
