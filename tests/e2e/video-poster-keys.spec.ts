@@ -51,7 +51,7 @@ test('Over the poster: Keys from the view, + Key at the preview, Delete; One row
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   // A poster edit gives the piece a poster: it plays Over the poster.
   await openPoster(page);
-  await chooseSegment(page, 'look-guides', 'Lines');
+  await chooseSegment(page, 'look-beats', 'Every beat');
   await switchMode(page, 'Video');
   await expect(
     page.getByTestId('video-frame').getByLabel('Over the poster', { exact: true }),

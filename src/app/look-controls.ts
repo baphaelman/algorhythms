@@ -221,17 +221,6 @@ function amount(id: string, label: string, key: 'glow' | 'vignette', hint: strin
  */
 export const LOOK_CONTROLS: readonly LookControl[] = [
   segments(
-    'guides',
-    'Guides',
-    BOTH,
-    [
-      { value: 'off', label: 'Off', set: { guides: false, guideLabels: false } },
-      { value: 'lines', label: 'Lines', set: { guides: true, guideLabels: false } },
-      { value: 'labels', label: 'Lines + labels', set: { guides: true, guideLabels: true } },
-    ],
-    (l) => (!l.guides ? 'off' : l.guideLabels ? 'labels' : 'lines'),
-  ),
-  segments(
     'beats',
     'Beat lines',
     BOTH,
@@ -241,18 +230,6 @@ export const LOOK_CONTROLS: readonly LookControl[] = [
       { value: 'every', label: 'Every beat', set: { beats: 'every' } },
     ],
     (l) => l.beats,
-  ),
-  segments(
-    'moments',
-    'Moments',
-    BOTH,
-    [
-      { value: 'off', label: 'Off', set: { markers: false, sections: false } },
-      { value: 'labels', label: 'Labels', set: { markers: false, sections: true } },
-      { value: 'markers', label: 'Markers', set: { markers: true, sections: false } },
-      { value: 'all', label: 'Both', set: { markers: true, sections: true } },
-    ],
-    (l) => (l.markers ? (l.sections ? 'all' : 'markers') : l.sections ? 'labels' : 'off'),
   ),
   futureControl,
   followAtControl,

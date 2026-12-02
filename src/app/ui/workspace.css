@@ -477,13 +477,6 @@
   margin-top: 8px;
 }
 
-.ws-split-row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
 /* ---- right panel ------------------------------------------------------------------------- */
 
 .ws-side {

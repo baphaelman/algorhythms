@@ -156,8 +156,8 @@ test('offers Poster: PNG 16:9 with the title, the pixel size, Look without video
     await expect(page.getByTestId(t)).toHaveCount(0);
   }
   await expect(page.getByTestId('look-bg')).toHaveAttribute('data-value', 'theme');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'off');
-  await expect(page.getByTestId('look-moments')).toHaveAttribute('data-value', 'labels');
+  await expect(page.getByTestId('look-guides')).toHaveCount(0);
+  await expect(page.getByTestId('look-moments')).toHaveCount(0);
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(dialog(page).locator('.look select')).toHaveCount(0);
   // A poster's HUD is off by default (it would show end-of-piece values).
@@ -254,7 +254,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await expect(page.getByTestId('layer-text')).toHaveCount(2);
   await tap(page, 'scheme-dark');
   await openLook(page);
-  await chooseSegment(page, 'look-guides', 'Lines + labels');
+  await chooseSegment(page, 'look-beats', 'Every beat');
   await setRange(page, 'look-width', 1.75);
   await expect(page.getByTestId('look-width-value')).toHaveText('1.75×');
   await chooseSegment(page, 'look-colors', 'One');
@@ -270,7 +270,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   expect(req.options).toMatchObject({ size: { width: 2160, height: 2160 }, theme: 'dark' });
   expect(req.options.look).toMatchObject({
     theme: 'dark',
-    guides: true,
+    beats: 'every',
     lineWidth: 1.75,
     colors: 'ink',
     lineInk: '#336699',
@@ -284,9 +284,8 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await openExport(page);
   await openLook(page);
   const d = dialog(page);
-  for (const l of ['1:1', 'Dark']) {
-    await expect(d.getByLabel(l, { exact: true })).toBeChecked();
-  }
+  await expect(d.getByLabel('1:1', { exact: true })).toBeChecked();
+  await expect(page.getByTestId('scheme-dark')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('look-width')).toHaveValue('1.75');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'one');
   await expect(page.getByTestId('layer-text')).toHaveCount(2);
@@ -299,7 +298,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await expect(page.getByTestId('colours-scheme')).toHaveAttribute('data-value', /^(light|dark)$/);
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'app');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'off');
+  await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'off');
   await expect(page.getByTestId('swatch-one')).toHaveCount(0);
   await openHud(page);
   await expect(page.getByTestId('hud-title')).not.toBeChecked();
@@ -623,8 +622,7 @@ test('the Look segments fit, one line each, at 375 and 1280 px; no dropdowns', a
     await openExport(page);
     await openLook(page);
     expect(await badSegments(page), `${w}`).toEqual([]);
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
-    await chooseSegment(page, 'look-moments', 'Both');
+    await chooseSegment(page, 'look-beats', 'Every beat');
     await chooseSegment(page, 'look-colors', 'One');
     expect(await badSegments(page), `${w}`).toEqual([]);
     await escapeOut(page);

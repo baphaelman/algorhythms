@@ -135,3 +135,19 @@ export async function seekPreview(page: Page, t: number): Promise<void> {
     t,
   );
 }
+
+/**
+ * Shows or hides a poster group (guides, moment marks, labels…) with its eye in the Layers list,
+ * the one place visibility is set (O4); the list slides back if it was down.
+ */
+export async function showGroup(page: Page, group: string, on = true): Promise<void> {
+  const caret = page.getByTestId('layers-toggle');
+  const wasUp = (await caret.getAttribute('aria-expanded')) === 'true';
+  await openLayers(page);
+  const eye = page.locator(
+    `[data-testid="layer-group"][data-group="${group}"] [data-testid="layer-eye"]`,
+  );
+  if ((await eye.getAttribute('aria-checked')) !== String(on)) await eye.click();
+  await expect(eye).toHaveAttribute('aria-checked', String(on));
+  if (!wasUp) await closeLayers(page);
+}

@@ -59,7 +59,6 @@ test('Menu → Export opens the poster workspace; Back to music keeps the playhe
     'export-prows',
     'colours-scheme',
     'poster-margins',
-    'label-line-toggles',
     'look',
     'look-hud-button',
     'poster-tools',

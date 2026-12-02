@@ -461,9 +461,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expect(d.locator('.look select')).toHaveCount(0);
   /** M15: the poster's Look controls (set in Poster; the video reads them). */
   const posterSegments: Record<string, string> = {
-    'look-guides': 'off',
     'look-beats': 'off',
-    'look-moments': 'labels',
     'look-colors': 'app',
   };
   const posterSliders: Record<string, [string, string]> = { 'look-width': ['1', '1×'] };
@@ -547,10 +545,8 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await setRange(page, 'look-future', 50);
   await expect(page.getByTestId('look-future-value')).toHaveText('50 %');
   await inPoster(page, async () => {
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
     await setRange(page, 'look-width', 1.5);
     await expect(page.getByTestId('look-width-value')).toHaveText('1.5×');
-    await chooseSegment(page, 'look-moments', 'Both');
     await chooseSegment(page, 'look-beats', 'Every beat');
     // Switches: a click toggles; so does Enter.
     await page.getByTestId('look-pulse').focus();
@@ -610,7 +606,6 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expect(d.getByLabel('720p', { exact: true })).toBeChecked();
   await setHudOpen(page, false);
   await switchMode(page, 'Poster');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'labels');
   await expect(page.getByTestId('look-width')).toHaveValue('1.5');
   await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'every');
   await expect(page.getByTestId('look-pulse')).not.toBeChecked();
@@ -766,13 +761,13 @@ test('the preview draws the export’s frame; redraws on changes; the timeline s
   expect(first.width / first.height).toBeCloseTo(16 / 9, 1);
 
   // An option redraws it with that option (the poster's, set in Poster; the Video stage is new).
-  await inPoster(page, () => chooseSegment(page, 'look-guides', 'Lines + labels'));
+  await inPoster(page, () => chooseSegment(page, 'look-beats', 'Every beat'));
   let n = await drawn(page);
   const guides = await comparePreview(page);
   expect(guides.hash).not.toBe(first.hash);
   expect(guides.bad / guides.total).toBeLessThan(0.002);
   const req = (await previewReq(page))!;
-  expect(req.kind === 'video' && req.options.look!.guides).toBe(true);
+  expect(req.kind === 'video' && req.options.look!.beats).toBe('every');
 
   // A press on the timeline's strip picks the frame (M15: no slider under the preview).
   const strip = (await page.getByTestId('section-range').boundingBox())!;
@@ -1133,8 +1128,7 @@ test('phone: the Look segments fit, one line each; no dropdowns', async ({ page 
     await switchMode(page, 'Poster');
     const poster = page.getByTestId('poster-workspace');
     expect(await badSegments(page, poster), `${w} poster`).toEqual([]);
-    await chooseSegment(page, 'look-moments', 'Both');
-    await chooseSegment(page, 'look-guides', 'Lines + labels');
+    await chooseSegment(page, 'look-beats', 'Every beat');
     await chooseSegment(page, 'look-colors', 'By pitch');
     expect(await badSegments(page, poster), `${w} poster`).toEqual([]);
     await switchMode(page, 'Video');
@@ -1262,8 +1256,8 @@ test('renders without storage (localStorage throws)', async ({ page }) => {
   await openExport(page);
   await openLook(page);
   await switchMode(page, 'Poster');
-  await chooseSegment(page, 'look-guides', 'Lines + labels');
-  await expect(page.getByTestId('look-guides')).toHaveAttribute('data-value', 'labels');
+  await chooseSegment(page, 'look-beats', 'Every beat');
+  await expect(page.getByTestId('look-beats')).toHaveAttribute('data-value', 'every');
   await switchMode(page, 'Video');
   await expect(page.getByTestId('look-follow-at')).toHaveValue('80');
 });

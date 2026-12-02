@@ -120,7 +120,7 @@ const rowOf = (rows: RowInfo[], t: number) =>
 async function posterPiece(page: Page, rows = 3): Promise<void> {
   await openPoster(page);
   await setRange(page, 'export-prows', rows);
-  await chooseSegment(page, 'look-guides', 'Lines');
+  await chooseSegment(page, 'look-beats', 'Every beat');
   await switchMode(page, 'Video');
 }
 

@@ -182,12 +182,6 @@ test("a switch's disclosure styles its group in place; remembered; one undo step
   await expect(page.getByTestId('details-panel-pulseMarks')).toBeVisible();
   await page.getByTestId('details-pulseMarks').click();
   await expect(page.getByTestId('details-panel-pulseMarks')).toHaveCount(0);
-
-  // Labels and lines: each switch has one too.
-  await page.getByTestId('details-guideLabels').click();
-  await expect(
-    page.getByTestId('details-panel-guideLabels').getByTestId('det-guideLabels-size'),
-  ).toBeVisible();
 });
 
 test('Reset stays visible, resets to the default poster and undoes in one step', async ({

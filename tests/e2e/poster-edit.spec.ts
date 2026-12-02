@@ -14,6 +14,7 @@ import {
   closeLayers,
   openLayers,
   openPoster,
+  showGroup,
   switchMode,
   seekPreview,
 } from './export-open';
@@ -192,7 +193,8 @@ test.beforeEach(async ({ page }, info) => {
 test('a label selects its whole group; a style applies to all; Alt-click styles one; Reset', async ({
   page,
 }) => {
-  await chooseSegment(page, 'look-guides', 'Lines + labels');
+  await showGroup(page, 'guideLines');
+  await showGroup(page, 'guideLabels');
   await expect
     .poll(async () => (await layout(page)).objects.filter((o) => o.group === 'guideLabels').length)
     .toBeGreaterThan(2);
@@ -433,29 +435,26 @@ test('margins move everything inside them; linked, then four; drawn as guides', 
   expect((await posterDoc(page))!.margins).toMatchObject({ left: 0.03, top: 0.12, linked: false });
 });
 
-test('labels and their lines switch apart: sections, moments, guides', async ({ page }) => {
+test('labels and their lines show apart in the Layers list: sections, moments, guides', async ({
+  page,
+}) => {
   const count = async (g: string) =>
     (await layout(page)).objects.filter((o) => o.group === g).length;
+  // O4: the Layers list is the one place; the panel has no switches for them.
+  await expect(page.getByTestId('label-line-toggles')).toHaveCount(0);
   expect(await count('sectionLabels')).toBeGreaterThan(0);
   expect(await count('sectionLines')).toBeGreaterThan(0);
-  await page.getByTestId('show-sectionLabels').click();
+  await showGroup(page, 'sectionLabels', false);
   await expect.poll(() => count('sectionLabels')).toBe(0);
   expect(await count('sectionLines')).toBeGreaterThan(0);
-  await page.getByTestId('show-guideLines').click();
+  await showGroup(page, 'guideLines');
   await expect.poll(() => count('guideLines')).toBeGreaterThan(0);
   expect(await count('guideLabels')).toBe(0);
-  await page.getByTestId('show-guideLabels').click();
+  await showGroup(page, 'guideLabels');
   await expect.poll(() => count('guideLabels')).toBeGreaterThan(0);
-  await page.getByTestId('show-momentLabels').click();
+  await showGroup(page, 'momentLabels');
   await expect.poll(() => count('momentLabels')).toBeGreaterThan(0);
   expect(await count('momentLines')).toBe(0);
-  // The layers list shows the same switches.
-  await openLayers(page);
-  await expect(
-    page.locator(
-      '[data-testid="layer-group"][data-group="sectionLabels"] [data-testid="layer-eye"]',
-    ),
-  ).toHaveAttribute('aria-checked', 'false');
 });
 
 test('snap guides: on, a dragged text box lands on the centre line; off, it does not; align', async ({
@@ -596,11 +595,11 @@ test('every edit kind is one undo step (M14 acceptance)', async ({ page }) => {
     ],
     ['rows', null, () => setRange(page, 'export-prows', 3)],
     ['theme', null, () => page.getByTestId('scheme-dark').click()],
-    ['Look segment', null, () => chooseSegment(page, 'look-guides', 'Lines + labels')],
+    ['Look segment', null, () => chooseSegment(page, 'look-beats', 'Every beat')],
     ['Look slider', null, () => setRange(page, 'look-width', 1.5)],
     ['margins', null, () => setRange(page, 'margin-all', 10)],
-    ['label switch', null, () => page.getByTestId('show-sectionLabels').click()],
-    ['line switch', null, () => page.getByTestId('show-sectionLines').click()],
+    ['label eye', null, () => showGroup(page, 'sectionLabels', false)],
+    ['line eye', null, () => showGroup(page, 'sectionLines', false)],
     [
       'rows by sections',
       null,
@@ -747,7 +746,7 @@ test('the poster survives a reload and a share link exactly', async ({ page, con
   await deselect(page);
   await setRange(page, 'margin-all', 9);
   await setRange(page, 'export-prows', 3);
-  await page.getByTestId('show-sectionLines').click();
+  await showGroup(page, 'sectionLines', false);
   await page.getByTestId('export-psize').getByLabel('A4 portrait', { exact: true }).click();
   await expect.poll(async () => (await posterDoc(page))?.size).toEqual({ w: 2480, h: 3508 });
   const doc = await posterDoc(page);

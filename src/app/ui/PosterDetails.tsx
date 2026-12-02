@@ -6,7 +6,7 @@
  * details are open is remembered per viewer (../poster-details).
  */
 
-import type { PosterGroup, PosterLabelGroup, PosterLineGroup } from '../../core/types';
+import type { PosterGroup } from '../../core/types';
 import { setGroupStyle } from '../../render/poster-edit';
 import { DETAILS, toggleDetails, useDetails, type DetailsId } from '../poster-details';
 import { GROUP_NAMES } from '../poster-select';
@@ -101,45 +101,5 @@ export function GroupSwitch({
       </div>
       <DetailsPanel id={details} />
     </>
-  );
-}
-
-type SplitLabels = PosterLabelGroup & DetailsId;
-type SplitLines = PosterLineGroup & DetailsId;
-
-const SPLIT: readonly { name: string; labels: SplitLabels; lines: SplitLines }[] = [
-  { name: 'Sections', labels: 'sectionLabels', lines: 'sectionLines' },
-  { name: 'Moments', labels: 'momentLabels', lines: 'momentLines' },
-  { name: 'Guides', labels: 'guideLabels', lines: 'guideLines' },
-];
-
-/** Labels and their lines, switched apart, for sections, moments and guides; each with details. */
-export function LabelLineToggles({ disabled }: { disabled: boolean }) {
-  const layout = useWorkspace((s) => s.layout);
-  if (!layout) return null;
-  return (
-    <fieldset className="field ws-split" disabled={disabled} data-testid="label-line-toggles">
-      <legend>Labels and lines</legend>
-      {SPLIT.map((r) => (
-        <div key={r.name} className="ws-split-block">
-          <div className="ws-split-row">
-            <span>{r.name}</span>
-            {[r.labels, r.lines].map((g) => (
-              <span key={g} className="look-switch-row">
-                <Switch
-                  label={g === r.labels ? 'Labels' : 'Lines'}
-                  checked={groupVisible(layout, g)}
-                  testId={`show-${g}`}
-                  onChange={(on) => showGroup(g, on)}
-                />
-                <DetailsButton id={g} />
-              </span>
-            ))}
-          </div>
-          <DetailsPanel id={r.labels} />
-          <DetailsPanel id={r.lines} />
-        </div>
-      ))}
-    </fieldset>
   );
 }

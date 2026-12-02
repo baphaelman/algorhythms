@@ -54,9 +54,7 @@ describe('look-controls', () => {
     const f = DEFAULT_EXPORT_FORM;
     const values = Object.fromEntries(LOOK_CONTROLS.map((c) => [c.id, valueOf(c, f)]));
     expect(values).toEqual({
-      guides: 'off',
       beats: 'off',
-      moments: 'labels',
       future: 0,
       'follow-at': 80,
       playhead: true,
@@ -73,7 +71,7 @@ describe('look-controls', () => {
       LOOK_CONTROLS.filter((c) => c.type === t).map((c) => c.id);
     expect(by('slider')).toEqual(['future', 'follow-at', 'width', 'glow', 'vignette']);
     expect(by('toggle')).toEqual(['playhead', 'pulse']);
-    expect(by('segments')).toEqual(['guides', 'beats', 'moments']);
+    expect(by('segments')).toEqual(['beats']);
     expect(by('flags')).toEqual(['heads']);
     for (const c of LOOK_CONTROLS) {
       if (c.type !== 'segments') continue;
@@ -100,16 +98,6 @@ describe('look-controls', () => {
 
   it('maps to the same fields as the old checkboxes, radios and dropdowns', () => {
     const f0 = DEFAULT_EXPORT_FORM;
-    expect(pick(f0, 'guides', 'labels').look).toMatchObject({ guides: true, guideLabels: true });
-    expect(pick(f0, 'guides', 'lines').look).toMatchObject({ guides: true, guideLabels: false });
-    expect(pick(form({ guides: true, guideLabels: true }), 'guides', 'off').look).toMatchObject({
-      guides: false,
-      guideLabels: false,
-    });
-    expect(pick(f0, 'moments', 'labels').look).toMatchObject({ markers: false, sections: true });
-    expect(pick(f0, 'moments', 'markers').look).toMatchObject({ markers: true, sections: false });
-    expect(pick(f0, 'moments', 'all').look).toMatchObject({ markers: true, sections: true });
-    expect(pick(f0, 'moments', 'off').look).toMatchObject({ markers: false, sections: false });
     expect(flip(f0, 'pulse', false).look.pulseMarks).toBe(false);
     expect(flip(f0, 'playhead', false).look.playhead).toBe(false);
     expect(pick(f0, 'beats', 'auto').look.beats).toBe('auto');

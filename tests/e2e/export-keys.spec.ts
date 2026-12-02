@@ -313,14 +313,6 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'scheme-dark',
   );
   await step(
-    'guides',
-    async () => {
-      await radio('look-guides', 'Off');
-      await key('ArrowRight');
-    },
-    'look-guides',
-  );
-  await step(
     'beats',
     async () => {
       await radio('look-beats', 'Off');
@@ -643,8 +635,7 @@ test('the poster workspace by keyboard alone: order, visible focus, Escape back 
     'export-section',
     'export-prows',
     'margin-all',
-    'show-sectionLabels',
-    'look-guides',
+    'look-beats',
     'look-glow',
     'look-hud-button',
     'hud-formula',
@@ -717,14 +708,6 @@ test('poster controls by keyboard redraw the preview', async ({ page }) => {
       await page.keyboard.press('ArrowRight');
     },
     'margin-all',
-  );
-  await step(
-    'section lines',
-    async () => {
-      await page.getByTestId('show-sectionLines').focus();
-      await page.keyboard.press('Enter');
-    },
-    'show-sectionLines',
   );
   await step(
     'section Custom',

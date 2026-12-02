@@ -70,7 +70,7 @@ import {
   workspaceKey,
 } from './PosterEditing';
 import { GradientHandles } from './GradientHandles';
-import { DetailsButton, DetailsPanel, LabelLineToggles } from './PosterDetails';
+import { DetailsButton, DetailsPanel } from './PosterDetails';
 import type { DetailsId } from '../poster-details';
 import './workspace.css';
 
@@ -446,7 +446,6 @@ function PosterOptions({ form, disabled }: { form: ExportForm; disabled: boolean
         </div>
       )}
       <MarginsField disabled={disabled} />
-      <LabelLineToggles disabled={disabled} />
       <LookPanel form={form} kind="poster" disabled={disabled} details={lookDetails} />
     </div>
   );
