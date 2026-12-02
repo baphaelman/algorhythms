@@ -151,3 +151,15 @@ export async function showGroup(page: Page, group: string, on = true): Promise<v
   await expect(eye).toHaveAttribute('aria-checked', String(on));
   if (!wasUp) await closeLayers(page);
 }
+
+/**
+ * Selects the Video timeline's opening or ending card (or its "+" card): its settings (fades,
+ * lead-in, title card, end card, credit) show in the right panel (O4: the one place for them).
+ */
+export async function selectCard(page: Page, card: 'opening' | 'ending'): Promise<void> {
+  const fields = page.getByTestId('card-fields');
+  if ((await fields.getAttribute('data-card').catch(() => null)) === card) return;
+  const real = page.getByTestId(`card-${card}`);
+  await ((await real.count()) > 0 ? real : page.getByTestId(`card-add-${card}`)).click();
+  await expect(fields).toHaveAttribute('data-card', card);
+}

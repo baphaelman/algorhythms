@@ -21,7 +21,6 @@ import {
   LOUDNESS_TARGETS,
   PITCH_GUIDES_MAX,
   THUMBNAIL_ATS,
-  VIDEO_END_CARDS,
   VIDEO_FADE_MAX,
   type ExportForm,
   type LookForm,
@@ -447,174 +446,130 @@ function TextRow({
   );
 }
 
+/** The end card's length when switched on (the YouTube preset's), s. */
+const END_CARD_ON = 10;
+
 /**
- * Opening & ending (video): fade in, lead-in, the title card (title and subtitle), fade to
- * black, the end card and its credit line. Collapsible; its row says what is on.
+ * A selected timeline card's settings (video, O4: the one place the opening and ending are set):
+ * the opening's fade in, lead-in and title card (title, subtitle); the ending's fade to black,
+ * end card and its credit line.
  */
-export function BookendsGroup({
+export function CardFields({
   form,
-  open: chosen,
+  card,
   disabled,
-  onToggle,
+  onClose,
   onPatch,
 }: {
   form: ExportForm;
-  open: boolean;
+  card: 'opening' | 'ending';
   disabled: boolean;
-  onToggle: (open: boolean) => void;
+  onClose: () => void;
   onPatch: (p: Partial<ExportForm>) => void;
 }) {
-  const id = useId();
   const pieceTitle = usePlayer((s) => s.piece.meta.title);
-  const panel = useRef<HTMLDivElement>(null);
-  const open = chosen;
-  useLayoutEffect(() => {
-    if (panel.current) panel.current.inert = !open;
-  }, [open]);
-  const on: string[] = [];
-  if (form.videoFadeIn > 0) on.push('fade in');
-  if (form.videoLeadIn > 0) on.push('lead-in');
-  if (form.videoTitleCard) on.push('title');
-  if (form.videoFadeOut > 0) on.push('fade out');
-  if (form.videoEndCard > 0) on.push(`end card ${form.videoEndCard} s`);
+  const name = card === 'opening' ? 'Opening' : 'Ending';
   return (
-    <div className="export-group" data-testid="bookends">
-      <button
-        type="button"
-        className="hud-row group-row"
-        aria-expanded={open}
-        aria-controls={`${id}-panel`}
-        data-testid="bookends-button"
-        onClick={() => onToggle(!open)}
-      >
-        <span>
-          Opening &amp; ending
-          <small className="group-summary">
-            {on.length > 0 ? ` · ${on.join(', ')}` : ' · Off'}
-          </small>
-        </span>
-        <span className="hud-chevron" aria-hidden="true" />
-      </button>
-      <div
-        ref={panel}
-        id={`${id}-panel`}
-        className={open ? 'hud-panel open' : 'hud-panel'}
-        role="group"
-        aria-label="Opening and ending"
-      >
-        <div className="hud-inner look-grid">
-          <Seconds3
-            label="Fade in"
-            value={form.videoFadeIn}
-            hint="From black at the start."
-            disabled={disabled}
-            testId="vb-fade-in"
-            onChange={(videoFadeIn) => onPatch({ videoFadeIn })}
-          />
-          <Seconds3
-            label="Lead-in"
-            value={form.videoLeadIn}
-            hint="The opening frame held, silent, before the first sound."
-            disabled={disabled}
-            testId="vb-lead-in"
-            onChange={(videoLeadIn) => onPatch({ videoLeadIn })}
-          />
-          <Switch
-            label="Title card"
-            checked={form.videoTitleCard}
-            disabled={disabled}
-            hint="The title fades in over the picture at 0.5 s, holds about 4 s and fades out."
-            testId="vb-title-card"
-            onChange={(videoTitleCard) => onPatch({ videoTitleCard })}
-          />
-          {form.videoTitleCard && (
-            <>
-              <TextRow
-                label="Title"
-                value={form.videoTitle ?? pieceTitle}
-                placeholder={pieceTitle}
-                disabled={disabled}
-                testId="vb-title"
-                onChange={(v) => onPatch({ videoTitle: v === pieceTitle ? null : v })}
-              />
-              <TextRow
-                label="Subtitle"
-                value={form.videoSubtitle}
-                placeholder="Optional"
-                disabled={disabled}
-                testId="vb-subtitle"
-                onChange={(videoSubtitle) => onPatch({ videoSubtitle })}
-              />
-            </>
-          )}
-          <Seconds3
-            label="Fade to black"
-            value={form.videoFadeOut}
-            hint="To black at the very end."
-            disabled={disabled}
-            testId="vb-fade-out"
-            onChange={(videoFadeOut) => onPatch({ videoFadeOut })}
-          />
-          <EndCardRow form={form} disabled={disabled} onPatch={onPatch} />
-          {form.videoEndCard > 0 && (
-            <TextRow
-              label="Credit"
-              value={form.videoCredit}
-              placeholder="None"
-              hint="Under the end card; empty for none."
+    <div
+      className="export-group card-fields"
+      role="group"
+      aria-label={name}
+      data-testid="card-fields"
+      data-card={card}
+    >
+      <div className="card-fields-head">
+        <h3>{name}</h3>
+        <button
+          type="button"
+          className="card-fields-close"
+          aria-label={`Close ${name.toLowerCase()}`}
+          data-testid="card-fields-close"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+      <div className="look-grid">
+        {card === 'opening' ? (
+          <>
+            <Seconds3
+              label="Fade in"
+              value={form.videoFadeIn}
+              hint="From black at the start."
               disabled={disabled}
-              testId="vb-credit"
-              onChange={(videoCredit) => onPatch({ videoCredit })}
+              testId="vb-fade-in"
+              onChange={(videoFadeIn) => onPatch({ videoFadeIn })}
             />
-          )}
-        </div>
+            <Seconds3
+              label="Lead-in"
+              value={form.videoLeadIn}
+              hint="The opening frame held, silent, before the first sound."
+              disabled={disabled}
+              testId="vb-lead-in"
+              onChange={(videoLeadIn) => onPatch({ videoLeadIn })}
+            />
+            <Switch
+              label="Title card"
+              checked={form.videoTitleCard}
+              disabled={disabled}
+              hint="The title fades in over the picture at 0.5 s, holds about 4 s and fades out."
+              testId="vb-title-card"
+              onChange={(videoTitleCard) => onPatch({ videoTitleCard })}
+            />
+            {form.videoTitleCard && (
+              <>
+                <TextRow
+                  label="Title"
+                  value={form.videoTitle ?? pieceTitle}
+                  placeholder={pieceTitle}
+                  disabled={disabled}
+                  testId="vb-title"
+                  onChange={(v) => onPatch({ videoTitle: v === pieceTitle ? null : v })}
+                />
+                <TextRow
+                  label="Subtitle"
+                  value={form.videoSubtitle}
+                  placeholder="Optional"
+                  disabled={disabled}
+                  testId="vb-subtitle"
+                  onChange={(videoSubtitle) => onPatch({ videoSubtitle })}
+                />
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <Seconds3
+              label="Fade to black"
+              value={form.videoFadeOut}
+              hint="To black at the very end."
+              disabled={disabled}
+              testId="vb-fade-out"
+              onChange={(videoFadeOut) => onPatch({ videoFadeOut })}
+            />
+            <Switch
+              label={form.videoEndCard > 0 ? `End card · ${form.videoEndCard} s` : 'End card'}
+              checked={form.videoEndCard > 0}
+              disabled={disabled}
+              hint="After the music, the whole piece drawn finished, held (room for YouTube's end screen)."
+              testId="vb-end-card"
+              onChange={(on) => onPatch({ videoEndCard: on ? END_CARD_ON : 0 })}
+            />
+            {form.videoEndCard > 0 && (
+              <TextRow
+                label="Credit"
+                value={form.videoCredit}
+                placeholder="None"
+                hint="Under the end card; empty for none."
+                disabled={disabled}
+                testId="vb-credit"
+                onChange={(videoCredit) => onPatch({ videoCredit })}
+              />
+            )}
+          </>
+        )}
       </div>
     </div>
-  );
-}
-
-/** End card: Off / 5 / 10 / 20 s, segments in the grid. */
-function EndCardRow({
-  form,
-  disabled,
-  onPatch,
-}: {
-  form: ExportForm;
-  disabled: boolean;
-  onPatch: (p: Partial<ExportForm>) => void;
-}) {
-  const id = useId();
-  return (
-    <>
-      <span
-        className="look-label"
-        id={`${id}-label`}
-        title="After the music, the whole piece drawn finished, held this long (room for YouTube's end screen)."
-      >
-        End card
-      </span>
-      <div
-        className="seg radios look-seg"
-        role="radiogroup"
-        aria-labelledby={`${id}-label`}
-        data-testid="vb-end-card"
-        data-value={form.videoEndCard}
-      >
-        {VIDEO_END_CARDS.map((c) => (
-          <label key={c.id} className={form.videoEndCard === c.id ? 'on' : undefined}>
-            <input
-              type="radio"
-              name={`${id}-r`}
-              value={c.id}
-              checked={form.videoEndCard === c.id}
-              disabled={disabled}
-              onChange={() => onPatch({ videoEndCard: c.id })}
-            />
-            <span>{c.label}</span>
-          </label>
-        ))}
-      </div>
-    </>
   );
 }
 

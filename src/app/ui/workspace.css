@@ -1074,6 +1074,11 @@
   color: var(--ink-2);
 }
 
+.timeline-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .video-timeline .timeline-foot {
   position: sticky;
   bottom: 0;

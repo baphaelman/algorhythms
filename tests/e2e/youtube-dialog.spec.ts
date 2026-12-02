@@ -9,7 +9,14 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openAudioExport, openVideoExport, surface, switchMode, seekPreview } from './export-open';
+import {
+  openAudioExport,
+  openVideoExport,
+  selectCard,
+  surface,
+  switchMode,
+  seekPreview,
+} from './export-open';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as VideoExport from '../../src/app/video-export';
 
@@ -137,24 +144,21 @@ test('YouTube and Shorts presets set their options; changing one shows Custom', 
   await expect(radio(page, 'export-fps', '60 fps')).toBeChecked();
   await expect(radio(page, 'export-quality', 'High')).toBeChecked();
   await expect(radio(page, 'export-loudness', '−14 LUFS')).toBeChecked();
-  await expect(page.getByTestId('bookends-button')).toHaveAttribute('aria-expanded', 'true');
+  await selectCard(page, 'opening');
   await expect(page.getByTestId('vb-title-card')).toBeChecked();
-  await expect(page.getByTestId('vb-end-card').getByLabel('10 s', { exact: true })).toBeChecked();
+  await selectCard(page, 'ending');
+  await expect(page.getByTestId('vb-end-card')).toBeChecked();
   const req = await lastPreview(page);
   expect(req?.kind === 'video' && req.options.bookends).toMatchObject({
     endCard: 10,
     title: { text: 'Kite Day' },
   });
   if (shots && info.project.name === 'chromium-dev') {
-    await page.getByTestId('bookends-button').click();
-    await expect(page.getByTestId('bookends-button')).toHaveAttribute('aria-expanded', 'false');
-    await page.waitForTimeout(300);
+    await page.getByTestId('card-fields').screenshot({ path: join(shots, 'opening-ending.png') });
+    await page.getByTestId('card-fields-close').click();
+    await expect(page.getByTestId('card-fields')).toHaveCount(0);
     await dialog(page).evaluate((d) => (d.scrollTop = 0));
     await dialog(page).screenshot({ path: join(shots, 'youtube-preset-1440x900.png') });
-    await page.getByTestId('bookends-button').click();
-    await page.waitForTimeout(300);
-    await page.getByTestId('bookends').scrollIntoViewIfNeeded();
-    await page.getByTestId('bookends').screenshot({ path: join(shots, 'opening-ending.png') });
   }
 
   // Changing one of its options shows Custom; choosing it again restores them.
@@ -165,7 +169,8 @@ test('YouTube and Shorts presets set their options; changing one shows Custom', 
   await preset('Custom').click();
   await expect(radio(page, 'export-fps', '60 fps')).toBeChecked();
   await preset('YouTube').click();
-  await page.getByTestId('vb-end-card').getByLabel('5 s', { exact: true }).click();
+  await selectCard(page, 'ending');
+  await page.getByTestId('vb-end-card').uncheck();
   await expect(preset('Custom')).toBeChecked();
 
   // Shorts: 9:16 1080×1920, 60 fps, High, −14 LUFS, no end card.
@@ -178,7 +183,8 @@ test('YouTube and Shorts presets set their options; changing one shows Custom', 
   await expect(radio(page, 'export-fps', '60 fps')).toBeChecked();
   await expect(radio(page, 'export-quality', 'High')).toBeChecked();
   await expect(radio(page, 'export-loudness', '−14 LUFS')).toBeChecked();
-  await expect(page.getByTestId('vb-end-card').getByLabel('Off', { exact: true })).toBeChecked();
+  await selectCard(page, 'ending');
+  await expect(page.getByTestId('vb-end-card')).not.toBeChecked();
   await choose(page, 'export-quality', 'Max');
   await choose(page, 'export-quality', 'High');
   await expect(preset('Custom')).toBeChecked();
@@ -305,11 +311,11 @@ test('Opening & ending: the title card at its time, the end card the whole piece
   page,
 }) => {
   await openVideo(page);
-  const button = page.getByTestId('bookends-button');
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  await selectCard(page, 'ending');
+  await page.getByTestId('vb-end-card').check();
+  await selectCard(page, 'opening');
   await page.getByTestId('vb-lead-in').fill('1');
   await expect(page.getByTestId('vb-lead-in-value')).toHaveText('1.0 s');
-  await page.getByTestId('vb-end-card').getByLabel('5 s', { exact: true }).click();
   // The timeline's playhead (a slider): Home and End go to the video's start and end.
   const playhead = page.getByTestId('timeline-playhead');
   await playhead.focus();

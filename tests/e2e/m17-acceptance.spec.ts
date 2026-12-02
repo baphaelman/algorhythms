@@ -19,7 +19,14 @@ import {
   setRange,
   setSwitch,
 } from './export-diag';
-import { openVideoExport, seekPreview, surface, switchMode, videoWorkspace } from './export-open';
+import {
+  openVideoExport,
+  seekPreview,
+  selectCard,
+  surface,
+  switchMode,
+  videoWorkspace,
+} from './export-open';
 import type { Piece } from '../../src/core/types';
 import type { PosterLayout, QrObject } from '../../src/render/poster-layout';
 import type * as ExportRun from '../../src/app/export-run';
@@ -239,13 +246,12 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
     await m.getByTestId(id).fill(v);
     await m.getByTestId(id).press('Enter');
   }
-  if ((await m.getByTestId('bookends-button').getAttribute('aria-expanded')) !== 'true') {
-    await m.getByTestId('bookends-button').click();
-  }
+  await selectCard(m, 'opening');
   const title = m.getByTestId('vb-title-card');
   if (!(await title.isChecked())) await title.click();
   await expect(title).toBeChecked();
-  await chooseSegment(m, 'vb-end-card', '5 s');
+  await selectCard(m, 'ending');
+  await setSwitch(m, 'vb-end-card', true);
   // One readout (the time), moved (six fit a QR code too since positions are canonical).
   await setHudOpen(m, true);
   for (const it of ['formula', 'notes', 'chord', 'key', 'hz'])
@@ -263,7 +269,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
       aspect: '9:16',
       section: { start: 10, end: 16 },
       titleCard: true,
-      endCard: 5,
+      endCard: 10,
       window: expect.any(Number),
       hud: ['time'],
       hudLayout: { time: expect.any(Object) },
@@ -438,7 +444,8 @@ test.describe('old pieces, files and links open as before M17', () => {
     await p.getByTestId('play').click();
     await openVideoExport(p);
     await expect(p.getByTestId('export-aspect').getByLabel('1:1', { exact: true })).toBeChecked();
-    await expect(p.getByTestId('vb-end-card')).toHaveAttribute('data-value', '0');
+    await selectCard(p, 'ending');
+    await expect(p.getByTestId('vb-end-card')).not.toBeChecked();
     expect((await pieceOf(p)).video).toBeUndefined();
   }
 

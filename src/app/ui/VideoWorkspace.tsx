@@ -39,7 +39,7 @@ import { textsOf } from '../../render/poster-edit';
 import { edit } from '../editor/history';
 import { withCameraFrame, withRowBreak } from '../editor/camera-keys';
 import { editPoster } from '../poster-sync';
-import { BookendsGroup, LoudnessField, PresetField, PreviewActions } from './ExportYoutube';
+import { CardFields, LoudnessField, PresetField, PreviewActions } from './ExportYoutube';
 import { presetOf } from '../youtube-preset';
 import { CameraField, KeyButtons, KeyMarkers, useCameraKeys } from './CameraKeys';
 import { RunStatus, SectionField, VideoLookRows } from './ExportFields';
@@ -328,7 +328,7 @@ function VideoOptions({
   const piece = usePlayer((s) => s.piece);
   const duration = usePlayer((s) => s.compiled.duration);
   const sizes = useExportUi((s) => s.sizes);
-  const bookendsOpen = useExportUi((s) => s.bookendsOpen);
+  const card = useExportUi((s) => s.videoCard);
   const t = useVideoClock((s) => s.t);
   const sizeList = sizes[sizesKey(form)];
   const sizeOptions = VIDEO_SIZES.filter((o) =>
@@ -347,6 +347,15 @@ function VideoOptions({
     poster && form.videoCamera === 'auto' ? { ...form, videoCamera: 'follow' } : form;
   return (
     <div className="ws-options" data-testid="video-options">
+      {card && (
+        <CardFields
+          form={form}
+          card={card}
+          disabled={disabled}
+          onClose={() => selectCard(null)}
+          onPatch={patch}
+        />
+      )}
       <PresetField
         form={form}
         sizes={sizes[YOUTUBE_SIZES]}
@@ -442,13 +451,6 @@ function VideoOptions({
           Colours, lines, labels and the readouts’ style are the poster’s: set them in Poster.
         </small>
       </fieldset>
-      <BookendsGroup
-        form={form}
-        open={bookendsOpen}
-        disabled={disabled}
-        onToggle={(o) => useExportUi.setState({ bookendsOpen: o })}
-        onPatch={patch}
-      />
       <PreviewActions
         form={form}
         runtime={runtime}
@@ -461,12 +463,13 @@ function VideoOptions({
   );
 }
 
-/** Opens Opening & ending in the right panel and brings it into view. */
-function showBookends(): void {
-  useExportUi.setState({ bookendsOpen: true });
+/** Selects a timeline card: its settings show at the top of the right panel. */
+function selectCard(card: 'opening' | 'ending' | null): void {
+  useExportUi.setState({ videoCard: card });
+  if (!card) return;
   requestAnimationFrame(() => {
     const el = document.querySelector<HTMLElement>(
-      '[data-testid="video-workspace"] [data-testid="bookends"]',
+      '[data-testid="video-workspace"] [data-testid="card-fields"]',
     );
     el?.scrollIntoView({ block: 'nearest' });
   });
@@ -475,10 +478,12 @@ function showBookends(): void {
 /**
  * The video's own clock as cards: the opening (lead-in, title), the music (the section) and the
  * ending (end card, ring-out), each as wide as it lasts. A card moves the preview to its start;
- * the opening and ending open their options.
+ * the opening and ending are selected (their settings show in the right panel); + Opening and
+ * + Ending select them too.
  */
 function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null }) {
   const compiled = usePlayer((s) => s.compiled);
+  const selected = useExportUi((s) => s.videoCard);
   const clock = useMemo(
     () => clockNow(form),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -505,7 +510,8 @@ function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null
               className="timeline-card add"
               data-testid={i === 0 ? 'card-add-opening' : 'card-add-ending'}
               title={i === 0 ? 'Add an opening' : 'Add an ending'}
-              onClick={showBookends}
+              aria-pressed={selected === (i === 0 ? 'opening' : 'ending')}
+              onClick={() => selectCard(i === 0 ? 'opening' : 'ending')}
             >
               {i === 0 ? '+ Opening' : '+ Ending'}
             </button>
@@ -517,9 +523,10 @@ function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null
               data-testid={`card-${c.id}`}
               style={{ flexGrow: Math.max(0.0001, len(c.start, c.end)) }}
               title={`${c.label}: ${formatTime(len(c.start, c.end))}`}
+              aria-pressed={c.id === 'music' ? undefined : selected === c.id}
               onClick={() => {
                 scrubPreview(c.start);
-                if (c.id !== 'music') showBookends();
+                selectCard(c.id === 'music' ? null : c.id);
               }}
             >
               <span>{c.label}</span>

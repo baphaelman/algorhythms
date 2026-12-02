@@ -11,6 +11,7 @@ import {
   escapeOut,
   openPoster,
   openVideoExport,
+  selectCard,
   surface,
   switchMode,
   workspace,
@@ -80,7 +81,7 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
   await expect(page.getByTestId('export-mode').getByLabel('Video')).toBeChecked();
   await expect(page.getByTestId('export-codec')).not.toHaveText(/Checking/, { timeout: 20_000 });
   // Open the collapsible groups by keys, so every control is a stop.
-  for (const id of ['look-hud-button', 'bookends-button']) {
+  for (const id of ['look-hud-button']) {
     await page.getByTestId(id).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId(id)).toHaveAttribute('aria-expanded', 'true');
@@ -150,10 +151,6 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     'look-hud-button',
     'hud-formula',
     'export-loudness',
-    'bookends-button',
-    'vb-fade-in',
-    'vb-title-card',
-    'vb-end-card',
     'export-thumbnail',
     'export-description',
     'export-section',
@@ -501,12 +498,15 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'swatch-one-hex',
   );
   await mode('Video');
-  // The YouTube preset opened Opening & ending; Enter closes and reopens it.
-  for (const want of ['false', 'true']) {
-    await at('bookends-button');
+  // The YouTube preset gave the video an opening and an ending: Enter on a timeline card selects
+  // it, and its settings show in the right panel.
+  const card = async (c: 'opening' | 'ending') => {
+    const real = page.getByTestId(`card-${c}`);
+    await ((await real.count()) > 0 ? real : page.getByTestId(`card-add-${c}`)).focus();
     await key('Enter');
-    await expect(page.getByTestId('bookends-button')).toHaveAttribute('aria-expanded', want);
-  }
+    await expect(page.getByTestId('card-fields')).toHaveAttribute('data-card', c);
+  };
+  await card('opening');
   await step(
     'fade in',
     async () => {
@@ -524,14 +524,6 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'vb-lead-in',
   );
   await step(
-    'fade out',
-    async () => {
-      await at('vb-fade-out');
-      await key('ArrowRight');
-    },
-    'vb-fade-out',
-  );
-  await step(
     'title typed',
     async () => {
       await at('vb-title');
@@ -540,17 +532,20 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     },
     'vb-title',
   );
+  await card('ending');
   await step(
-    'end card',
+    'fade out',
     async () => {
-      await page.getByTestId('vb-end-card').locator('input:checked').focus();
-      // WebKit's arrows stop at the ends of a radio group: move away from the end we're at.
-      const last = await page
-        .getByTestId('vb-end-card')
-        .locator('input')
-        .last()
-        .evaluate((el) => (el as HTMLInputElement).checked);
-      await key(last ? 'ArrowLeft' : 'ArrowRight');
+      await at('vb-fade-out');
+      await key('ArrowRight');
+    },
+    'vb-fade-out',
+  );
+  await step(
+    'end card off (Enter)',
+    async () => {
+      await at('vb-end-card');
+      await key('Enter');
     },
     'vb-end-card',
   );
@@ -776,7 +771,7 @@ for (const [w, h] of SIZES) {
         const format = 'Video (MP4)';
         await openDialog(page, format);
         await page.getByTestId('look-hud-button').click();
-        await page.getByTestId('bookends-button').click();
+        await selectCard(page, 'opening');
         // M15: the stage, the options panel and the timeline never overlap; nothing sticks out.
         const m = await page.evaluate(() => {
           const d = document.querySelector<HTMLElement>('[data-testid=video-workspace]')!;
