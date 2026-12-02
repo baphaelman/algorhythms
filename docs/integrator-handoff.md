@@ -2,13 +2,12 @@
 
 For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep **Now** current: overwrite it, don't append. Also read `CLAUDE.md` (the rules for every agent) and the traps list at the top of `docs/build-log.md`. `PLAN.md` is the spec; read only the sections a task needs. Owner rulings are in `docs/owner-decisions.md` and PLAN; older text is in git.
 
-## Now (2026-12-01, evening)
+## Now (2026-12-02)
 - **Direction (owner, 2026-12-01; `docs/owner-decisions.md` → "Direction"):** presentation frozen; phase 0 wrap-up → phase 1 One app (approved, no vetoes: `docs/phase1/map.md`) → phase 2 writing a song is fast → phase 3 announce or not. New ideas go to owner-decisions "Ideas waiting".
-- **Live: 52ad1b1** (CI green after reruns; Pages `main-2Gxbfq0C.js`): + O3 gallery looks for 5 songs, first visit on Night Sleeper in the watch view, More songs; O5 leftover naming + text-only re-pins (52ad1b1). Preview artifact v101 is older (4f17c00): republish with the next push.
-- **Integrate worktree = bee2d6f** = 52ad1b1 + O4 Poster/Video cuts (0719754; Poster panel 54 → 24 controls, Video 25 → 10; import-only conflicts resolved). Verified except 4 e2e (m11-acceptance:330, min-line-opacity:71, both engines): Kite Day's stored look (O3) overrides what those O4-edited specs set → builder "Specs: Kite Day without its look" (ports 6360/4360) on 05e305d.
-- **05e305d** (on bee2d6f): One-row video follows the Layers eyes (`lookWithGroups`); the Custom colour chip names the theme. Verified by its builder; merge with the spec fix.
-- **Running:** spec fix (above); "Video frame choice is stored" (ports 6370/4370): picking One row on a piece without a poster stored nothing, so the first poster edit switched the video to Over the poster.
-- **Then:** push the batch, republish the preview, and close phase 1: the final control count (inventory method in `docs/phase1/`), rewrite PLAN.md as a short current spec, delete `docs/phase1/` research, and ask the owner to make a piece, poster and video ("each phase ends with the owner making something"). Then map phase 2 (writing a song is fast; the owner's notes and the 90210 notes in owner-decisions) for the owner's yes.
+- **Live: b76fc35** (CI green after reruns of WebKit jobs that got no runner; Pages `main-B8m1kJGH.js`) = all of phase 1: O1–O6, O4's Poster/Video cuts, One row follows the Layers eyes, the theme on the Custom chip, an explicit One row is stored, the Kite Day spec fix. Preview artifact v102 = b76fc35. main = a2cda96 (+ docs: PLAN.md rewritten as a short current spec, old one in `docs/archive/PLAN-rev21.md`; phase 2 map).
+- **Phase 1:** built and live. Control counts (builders'): editor bars 18 → 12, Lines drawer 150 → 61, Sound › Master 23 → 16, Poster panel 54 → 24, Video panel 25 → 10. Closes when the owner has made a piece, poster and video (asked 2026-12-02). Then delete `docs/phase1/inventory.md` and `architecture.md`.
+- **Phase 2:** mapped (`docs/phase2/map.md`, research in `docs/phase2/research.md`); waiting for the owner's yes and three answers (Write bar replacing Add/Next/Type chords; drums in this phase; pan too slow or stopping early). Waves: A chords, B Write bar, C selection (parallel); D1 melody in, D2 rhythm in; F Next by mode + leftovers.
+- **CI note:** macOS WebKit jobs are sometimes cancelled after 15 min with no runner (0 steps): `gh run rerun <id> --failed`.
 - **K4:** live. A/B links (`docs/k4-ab-links.md`) sent 2026-12-02; no answer yet.
 - **Phase 0 leftovers:** prune stale local branches and T3 worktrees (merged ones), put `~/algorhythms` back on `main` (it's on `late-bloom`; check no session uses it).
 - **Small open items** (frozen with presentation unless they block phase 1): hover-to-hear Add-card labels compile once per chord card on each stopped-playhead move; poster: split line doesn't follow its part's in-row move, Layers doesn't highlight a row piece's part, old wide text boxes keep their width, text box corner resize 1–2 px off a guide, gradient handles have no keyboard path, Section strip press moves the nearer handle; video: One-row camera hides only whole parts.
@@ -23,9 +22,10 @@ For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep
 | M10, M11, M11.5 | Editor overhaul, exports you can shape, camera path: done 2026-11-23. |
 | M12 | Directed Compose: done 2026-11-25. |
 | M14, M15, M17 | Poster workspace, play the poster, pieces that travel: done 2026-11-25–27. Frozen (owner, 2026-12-01). |
-| M13 | K1–K3 live 2026-11-27; K4 finishing (phase 0); K5 dropped. |
+| M13 | Done 2026-12-01 (K1–K4 live; K5 dropped). |
 | M16 | Replaced by phase 1 (One app). |
-| Phase 1, 2, 3 | One app; writing a song is fast; announce or not (owner, 2026-12-01). Phase 1 being mapped. |
+| Phase 1 | One app: built and live 2026-12-02 (`docs/phase1/map.md`); closes after the owner's own test. |
+| Phase 2, 3 | Writing a song is fast (mapped, `docs/phase2/map.md`, awaiting the owner); announce or not. |
 
 ## Standing rules (owner)
 - **Don't write code.** Builders write all of it. You assign, verify, merge, push and report. You own PLAN.md, this file, `docs/owner-decisions.md` and the build log's traps list.
