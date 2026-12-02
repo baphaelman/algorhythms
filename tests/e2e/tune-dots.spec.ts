@@ -237,7 +237,7 @@ test('typed notes: beats with a tempo, errors inline, Enter or blur, undo, share
       { pitch: 70, len: 0.25 },
     ],
   });
-  expect(await H(page).undoLabel()).toBe('Type tune notes');
+  expect(await H(page).undoLabel()).toBe('Type melody notes');
   // Shown spelled in the key (C major spells 70 as A#).
   await expect(field).toHaveValue('F#5 2, E5 1, D5 1.5, A#4 0.5');
   await expect(rows(page)).toHaveCount(4);

@@ -250,7 +250,7 @@ test('inspector: notes in beats with a tempo; ▲/▼, lengths, add, remove, gli
   expect((await lens(page))[3]).toBe(2);
   await rows.nth(0).getByTestId('tune-note-remove').click();
   expect(await pitches(page)).toEqual([64, 62, 64]);
-  expect(await hook(page).undoLabel()).toBe('Remove tune note');
+  expect(await hook(page).undoLabel()).toBe('Remove melody note');
   await hook(page).undo();
   expect(await pitches(page)).toEqual([60, 64, 62, 64]);
   await hook(page).redo();
