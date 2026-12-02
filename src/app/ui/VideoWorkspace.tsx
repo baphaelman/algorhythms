@@ -8,7 +8,7 @@
  * panels hide; the preview stays mounted, so leaving it keeps the time.
  */
 
-import { useEffect, useId, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   VIDEO_ASPECTS,
   VIDEO_FPS,
@@ -40,6 +40,7 @@ import { edit } from '../editor/history';
 import { withCameraFrame, withRowBreak } from '../editor/camera-keys';
 import { editPoster } from '../poster-sync';
 import { BookendsGroup, LoudnessField, PresetField, PreviewActions } from './ExportYoutube';
+import { presetOf } from '../youtube-preset';
 import { CameraField, KeyButtons, KeyMarkers, useCameraKeys } from './CameraKeys';
 import { RunStatus, SectionField, VideoLookRows } from './ExportFields';
 import { VideoPreview } from './VideoPreview';
@@ -335,6 +336,9 @@ function VideoOptions({
       ? sizeList.includes(o.id) || o.id === form.videoSize
       : o.id === '720' || o.id === '1080' || o.id === form.videoSize,
   );
+  // Custom shows the settings a preset sets; picking it keeps them as they are.
+  const [pickCustom, setPickCustom] = useState(false);
+  const custom = pickCustom || presetOf(form, sizes[YOUTUBE_SIZES]) === 'custom';
   const camera = cameraChoice(form, piece);
   const span = sectionNow(form);
   const poster = pieceVideoFrame(piece) === 'poster';
@@ -348,48 +352,65 @@ function VideoOptions({
         sizes={sizes[YOUTUBE_SIZES]}
         disabled={disabled}
         spanLength={span.end - span.start}
-        onPreset={(p) => void choosePreset(p)}
+        custom={pickCustom}
+        onPreset={(p) => {
+          setPickCustom(false);
+          void choosePreset(p);
+        }}
+        onCustom={() => setPickCustom(true)}
       />
-      <Radios
-        legend="Aspect"
-        name={`${id}-aspect`}
-        value={form.videoAspect}
-        options={VIDEO_ASPECTS}
-        disabled={disabled}
-        testId="export-aspect"
-        onChange={(videoAspect) => patch({ videoAspect })}
-      />
-      <div className="field-pair">
-        <Radios
-          legend="Size"
-          name={`${id}-vsize`}
-          value={form.videoSize}
-          options={sizeOptions}
-          disabled={disabled}
-          testId="export-vsize"
-          hint="1440p and 4K get YouTube's better encoding, even for viewers at 1080p. Only the sizes this browser can encode are shown."
-          onChange={(videoSize) => patch({ videoSize })}
-        />
-        <Radios
-          legend="Frame rate"
-          name={`${id}-fps`}
-          value={form.videoFps}
-          options={VIDEO_FPS}
-          disabled={disabled}
-          testId="export-fps"
-          onChange={(videoFps) => patch({ videoFps })}
-        />
-      </div>
-      <Radios
-        legend="Quality"
-        name={`${id}-quality`}
-        value={form.videoQuality}
-        options={VIDEO_QUALITIES}
-        disabled={disabled}
-        testId="export-quality"
-        hint="The bitrate cap: High is YouTube's recommended upload rate, Standard 0.6×, Max 1.5×."
-        onChange={(videoQuality) => patch({ videoQuality })}
-      />
+      {custom && (
+        <>
+          <Radios
+            legend="Aspect"
+            name={`${id}-aspect`}
+            value={form.videoAspect}
+            options={VIDEO_ASPECTS}
+            disabled={disabled}
+            testId="export-aspect"
+            onChange={(videoAspect) => patch({ videoAspect })}
+          />
+          <div className="field-pair">
+            <Radios
+              legend="Size"
+              name={`${id}-vsize`}
+              value={form.videoSize}
+              options={sizeOptions}
+              disabled={disabled}
+              testId="export-vsize"
+              hint="1440p and 4K get YouTube's better encoding, even for viewers at 1080p. Only the sizes this browser can encode are shown."
+              onChange={(videoSize) => patch({ videoSize })}
+            />
+            <Radios
+              legend="Frame rate"
+              name={`${id}-fps`}
+              value={form.videoFps}
+              options={VIDEO_FPS}
+              disabled={disabled}
+              testId="export-fps"
+              onChange={(videoFps) => patch({ videoFps })}
+            />
+          </div>
+          <Radios
+            legend="Quality"
+            name={`${id}-quality`}
+            value={form.videoQuality}
+            options={VIDEO_QUALITIES}
+            disabled={disabled}
+            testId="export-quality"
+            hint="The bitrate cap: High is YouTube's recommended upload rate, Standard 0.6×, Max 1.5×."
+            onChange={(videoQuality) => patch({ videoQuality })}
+          />
+          <LoudnessField
+            form={form}
+            runtime={runtime}
+            disabled={disabled}
+            context={videoContext}
+            videoAudio={support?.ok === true ? support.audio : 'mp4a'}
+            onChange={(loudness) => patch({ loudness })}
+          />
+        </>
+      )}
       {aacNote(support) && (
         <small
           className="export-hint"
@@ -421,14 +442,6 @@ function VideoOptions({
           Colours, lines, labels and the readouts’ style are the poster’s: set them in Poster.
         </small>
       </fieldset>
-      <LoudnessField
-        form={form}
-        runtime={runtime}
-        disabled={disabled}
-        context={videoContext}
-        videoAudio={support?.ok === true ? support.audio : 'mp4a'}
-        onChange={(loudness) => patch({ loudness })}
-      />
       <BookendsGroup
         form={form}
         open={bookendsOpen}

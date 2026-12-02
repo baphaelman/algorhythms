@@ -53,7 +53,9 @@ export function PresetField({
   sizes,
   disabled,
   spanLength,
+  custom,
   onPreset,
+  onCustom,
 }: {
   form: ExportForm;
   /** The size classes encodable at 16:9 60 fps, once known. */
@@ -61,10 +63,14 @@ export function PresetField({
   disabled: boolean;
   /** The section's length, s (Shorts warns over SHORTS_MAX). */
   spanLength: number;
+  /** Custom is picked (its settings show) though the form matches a preset. */
+  custom: boolean;
   onPreset: (p: Exclude<VideoPreset, 'custom'>) => void;
+  onCustom: () => void;
 }) {
   const id = useId();
-  const preset = presetOf(form, sizes);
+  const matched = presetOf(form, sizes);
+  const preset = custom ? 'custom' : matched;
   return (
     <>
       <Radios
@@ -75,13 +81,10 @@ export function PresetField({
         disabled={disabled}
         testId="export-preset"
         className="preset"
-        hint="YouTube: 16:9, 4K (or 1440p), 60 fps, High, −14 LUFS, title card, 10 s end card. Shorts: 9:16 1080×1920, 60 fps, High, −14 LUFS, no end card. Changing one of these shows Custom."
-        isDisabled={(p) => p === 'custom'}
-        onChange={(p) => {
-          if (p !== 'custom') onPreset(p);
-        }}
+        hint="YouTube: 16:9, 4K (or 1440p), 60 fps, High, −14 LUFS, title card, 10 s end card. Shorts: 9:16 1080×1920, 60 fps, High, −14 LUFS, no end card. Custom shows the size, frame rate, quality and loudness."
+        onChange={(p) => (p === 'custom' ? onCustom() : onPreset(p))}
       />
-      {preset === 'shorts' && spanLength > SHORTS_MAX + 1e-6 && (
+      {matched === 'shorts' && spanLength > SHORTS_MAX + 1e-6 && (
         <small className="export-hint export-warn-line" role="alert" data-testid="shorts-warn">
           Shorts are at most 3 min; this is {timestamp(spanLength)}.
         </small>

@@ -108,11 +108,23 @@ test('YouTube and Shorts presets set their options; changing one shows Custom', 
   }
   await openVideo(page);
   const preset = (label: string) => radio(page, 'export-preset', label);
+  // The default form is Custom: its settings show.
   await expect(preset('Custom')).toBeChecked();
-  await expect(preset('Custom')).toBeDisabled();
+  await expect(page.getByTestId('export-aspect')).toBeVisible();
 
+  // A preset hides the settings it sets; Custom shows them as the preset left them.
   await preset('YouTube').click();
   await expect(preset('YouTube')).toBeChecked();
+  for (const t of [
+    'export-aspect',
+    'export-vsize',
+    'export-fps',
+    'export-quality',
+    'export-loudness',
+  ])
+    await expect(page.getByTestId(t), t).toHaveCount(0);
+  await preset('Custom').click();
+  await expect(preset('Custom')).toBeChecked();
   const sizes = await page.evaluate(async () =>
     (await (window as unknown as HookWindow).__algorhythms.exportRun()).videoSizes({
       aspect: '16:9',
@@ -149,28 +161,32 @@ test('YouTube and Shorts presets set their options; changing one shows Custom', 
   await choose(page, 'export-fps', '30 fps');
   await expect(preset('Custom')).toBeChecked();
   await preset('YouTube').click();
+  await expect(page.getByTestId('export-fps')).toHaveCount(0);
+  await preset('Custom').click();
   await expect(radio(page, 'export-fps', '60 fps')).toBeChecked();
+  await preset('YouTube').click();
   await page.getByTestId('vb-end-card').getByLabel('5 s', { exact: true }).click();
   await expect(preset('Custom')).toBeChecked();
 
   // Shorts: 9:16 1080×1920, 60 fps, High, −14 LUFS, no end card.
   await preset('Shorts').click();
   await expect(preset('Shorts')).toBeChecked();
+  await expect(page.getByTestId('shorts-warn')).toHaveCount(0);
+  await preset('Custom').click();
   await expect(radio(page, 'export-aspect', '9:16')).toBeChecked();
   await expect(radio(page, 'export-vsize', '1080p')).toBeChecked();
   await expect(radio(page, 'export-fps', '60 fps')).toBeChecked();
   await expect(radio(page, 'export-quality', 'High')).toBeChecked();
   await expect(radio(page, 'export-loudness', '−14 LUFS')).toBeChecked();
   await expect(page.getByTestId('vb-end-card').getByLabel('Off', { exact: true })).toBeChecked();
-  await expect(page.getByTestId('shorts-warn')).toHaveCount(0);
   await choose(page, 'export-quality', 'Max');
-  await expect(preset('Custom')).toBeChecked();
   await choose(page, 'export-quality', 'High');
-  await expect(preset('Shorts')).toBeChecked();
+  await expect(preset('Custom')).toBeChecked();
   await choose(page, 'export-loudness', 'Off');
   await expect(preset('Custom')).toBeChecked();
 
-  // Keyboard: the preset is a radio group (Custom is skipped).
+  // Keyboard: the preset is a radio group.
+  await preset('YouTube').click();
   await preset('YouTube').focus();
   await page.keyboard.press('ArrowRight');
   await expect(preset('Shorts')).toBeChecked();

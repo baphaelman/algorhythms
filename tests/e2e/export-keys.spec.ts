@@ -229,6 +229,17 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'export-preset',
   );
   await expect(dialog(page).getByTestId('export-preset').getByLabel('YouTube')).toBeChecked();
+  // Custom shows the size settings (the form is unchanged: no redraw).
+  await step(
+    'preset Custom (Enter)',
+    async () => {
+      await radio('export-preset', 'Custom');
+      await key('Enter');
+    },
+    'export-preset',
+    false,
+  );
+  await expect(dialog(page).getByTestId('export-aspect')).toBeVisible();
   await step(
     'section Custom',
     async () => {
