@@ -4,12 +4,15 @@ For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep
 
 ## Now (2026-12-01, evening)
 - **Direction (owner, 2026-12-01; `docs/owner-decisions.md` → "Direction"):** presentation frozen; phase 0 wrap-up → phase 1 One app (approved, no vetoes: `docs/phase1/map.md`) → phase 2 writing a song is fast → phase 3 announce or not. New ideas go to owner-decisions "Ideas waiting".
-- **Live: 4f17c00** (CI green, Pages `main-DjyZpzDR.js`): Late Bloom, O6 menu + Library, K4 sound, O1 one transport, O2 editor cuts + naming (incl. the Compose phone fix). Preview artifact v101 = 4f17c00. Integrate worktree = 4f17c00.
-- **K4:** done (5052768). A/B links in `docs/k4-ab-links.md`: sent to the owner 2026-12-02 (live). Controls it added: Timbre tab Tone / Noise on + centre / Phases; inspector Roll + Every, Syllables; Voices drawer Louder line; Master → Level Fades switch.
-- **Running:** [O3 finish] in `t3-910e31a1…` (branch `t3/gallery-looks-bundled-songs`; merges 4f17c00), [O4 retry 3] Poster/Video cuts from 4f17c00 (ports 6330/4330; commits per item). Next: **O5** leftover naming (inspector strings, tooltips, canvas HUD "notes 3 / 9" (moves render goldens), canvas-input "Add tune note") + the final control count, then the owner makes a piece, poster and video. Network outages killed builders 3–4 times on 2026-12-01: relaunch in the same worktree, don't reset.
+- **Live: 52ad1b1** (CI green after reruns; Pages `main-2Gxbfq0C.js`): + O3 gallery looks for 5 songs, first visit on Night Sleeper in the watch view, More songs; O5 leftover naming + text-only re-pins (52ad1b1). Preview artifact v101 is older (4f17c00): republish with the next push.
+- **Integrate worktree = bee2d6f** = 52ad1b1 + O4 Poster/Video cuts (0719754; Poster panel 54 → 24 controls, Video 25 → 10; import-only conflicts resolved). Verified except 4 e2e (m11-acceptance:330, min-line-opacity:71, both engines): Kite Day's stored look (O3) overrides what those O4-edited specs set → builder "Specs: Kite Day without its look" (ports 6360/4360) on 05e305d.
+- **05e305d** (on bee2d6f): One-row video follows the Layers eyes (`lookWithGroups`); the Custom colour chip names the theme. Verified by its builder; merge with the spec fix.
+- **Running:** spec fix (above); "Video frame choice is stored" (ports 6370/4370): picking One row on a piece without a poster stored nothing, so the first poster edit switched the video to Over the poster.
+- **Then:** push the batch, republish the preview, and close phase 1: the final control count (inventory method in `docs/phase1/`), rewrite PLAN.md as a short current spec, delete `docs/phase1/` research, and ask the owner to make a piece, poster and video ("each phase ends with the owner making something"). Then map phase 2 (writing a song is fast; the owner's notes and the 90210 notes in owner-decisions) for the owner's yes.
+- **K4:** live. A/B links (`docs/k4-ab-links.md`) sent 2026-12-02; no answer yet.
 - **Phase 0 leftovers:** prune stale local branches and T3 worktrees (merged ones), put `~/algorhythms` back on `main` (it's on `late-bloom`; check no session uses it).
 - **Small open items** (frozen with presentation unless they block phase 1): hover-to-hear Add-card labels compile once per chord card on each stopped-playhead move; poster: split line doesn't follow its part's in-row move, Layers doesn't highlight a row piece's part, old wide text boxes keep their width, text box corner resize 1–2 px off a guide, gradient handles have no keyboard path, Section strip press moves the nearer handle; video: One-row camera hides only whole parts.
-- **Ports** in use up to 6330/4330; the next builder gets 6340/4340. The integrator verifies on 5490/4490.
+- **Ports** in use up to 6370/4370; the next builder gets 6380/4380. The integrator verifies on 5490/4490.
 
 | Milestone | State |
 |---|---|
