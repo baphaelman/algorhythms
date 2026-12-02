@@ -3,6 +3,8 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
+- **Phase 2 map** (`docs/phase2/map.md`): yes? Three questions: the Write bar replacing Add/Next/Type chords; drums in this phase; two-finger pan too slow or stopping early.
+- **Phase 1 test:** make a short piece, its poster and its video in the new app; send what gets in the way.
 - **K4 A/B listen** (harmonic phases off/on, fades off/on): share links once K4 is pushed.
 - **Optional, M17 device checks:** play a watch link in real fullscreen on the Mac (and an iPhone if handy), e.g. https://baphaelman.github.io/algorhythms/#w&kite-day; scan a poster's QR code with a phone camera.
 
