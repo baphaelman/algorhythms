@@ -171,8 +171,8 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .focus .piece.out.lit { opacity: .7; }
 .piece.muted { opacity: .12; }
 .pulse { pointer-events: none; }
-.hit { fill: none; stroke: transparent; stroke-width: 13; pointer-events: stroke; cursor: pointer; }
-.drawing .hit { pointer-events: none; }
+.piece { pointer-events: none; }
+#score.over-note { cursor: pointer; }
 .drawing { cursor: crosshair; }
 .reticle { fill: none; stroke-width: 1.2; pointer-events: none; }
 .hend { fill: var(--ink); cursor: ew-resize; }
@@ -558,9 +558,20 @@ let SCALE = scaleSet();
 const inScale = p => SCALE.has(mod(p, 12));
 function scaleStep(p, k) { let q = p, n = Math.abs(k); const d = Math.sign(k); while (n > 0) { q += d; if (inScale(q)) n--; } return q; }
 function snapScale(p) { p = Math.round(p); for (const d of [0, 1, -1, 2, -2]) if (inScale(p + d)) return p + d; return p; }
-function shiftP(p, shift) {
-  return shift === 'up' ? p + 12 : shift === 'down' ? p - 12 : shift === 'above' ? scaleStep(p, 2) : shift === 'below' ? scaleStep(p, -2) : p;
+// Harmony picks the nearest tone of the song strip's chord at the note's start, 2–9 semitones away;
+// if none fits, the scale third.
+function harmony(p, dir, at) {
+  const pcs = chordPcs(chordAt(at, mainTrack()));
+  for (let d = 2; d <= 9; d++) if (pcs.includes(mod(p + dir * d, 12))) return p + dir * d;
+  return scaleStep(p, 2 * dir);
 }
+function shiftP(p, shift, at = 0) {
+  return shift === 'up' ? p + 12 : shift === 'down' ? p - 12 : shift === 'above' ? harmony(p, 1, at) : shift === 'below' ? harmony(p, -1, at) : p;
+}
+// A melody's source line: its 'same' line, else its first. Other lines that don't play 'same' are copies:
+// pitch edits there set a per-line override (plays[i].over[nid]); ⌫ rests the note there (plays[i].out[nid]).
+const playOf = (m, li) => m.plays.find(x => x.line === li);
+const srcLine = m => (m.plays.find(x => x.shift === 'same') ?? m.plays[0]).line;
 const SHIFTS = [['same', 'Same notes'], ['up', 'Octave up'], ['down', 'Octave down'], ['above', 'Harmony above'], ['below', 'Harmony below']];
 function relation(p, c) {
   if (!c) return '';
@@ -643,10 +654,12 @@ function compile() {
     } else {
       for (const m of song.melodies.filter(m => m.part === part.id)) for (const pl of m.plays) {
         const L = lines.get(part.id + ':' + pl.line); if (!L) continue;
+        const copy = pl.shift !== 'same' && pl.line !== srcLine(m);
         for (const n of m.notes) {
           const t1 = Math.min(n.at + n.len, partEnd(part));
           if (n.at < part.from || n.at >= t1) continue;
-          L.notes.push({ kind: 'mel', mel: m.id, nid: n.id, t0: n.at, t1, p: shiftP(n.p, pl.shift), slide: n.slide, shift: pl.shift });
+          const auto = shiftP(n.p, pl.shift, n.at), ov = copy ? pl.over?.[n.id] : null;
+          L.notes.push({ kind: 'mel', mel: m.id, nid: n.id, t0: n.at, t1, p: ov ?? auto, auto, over: ov != null, copy, out: copy && !!pl.out?.[n.id], slide: n.slide, shift: pl.shift });
         }
       }
     }
@@ -744,8 +757,46 @@ const pitchAt = y => G.hi - (y - G.plotTop) * (G.hi - G.lo) / (G.plotBot - G.plo
 const f1 = v => v.toFixed(1);
 
 // ===================================================================== score rendering
+// Piece geometry, shared by drawing and hit-testing. A piece owns the time from its glide start
+// (or its start) to its end; left-out notes own t0–t1. Melody notes are drawn as separate notes:
+// a 1 px gap, a start tick, and a visible diagonal only when the slide is longer than 0.06 s.
+const slid = n => n.kind === 'mel' && n.from != null && n.from !== n.p && (n.slide ?? 0) > 0.06;
+const ownStart = n => n.out ? n.t0 : n.from != null ? n.gs : n.t0;
+const ownEnd = n => n.out ? n.t1 : n.end;
+function bezU(f) { let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const u = (lo + hi) / 2; if (1.5 * u - 1.5 * u * u + u * u * u < f) lo = u; else hi = u; } return (lo + hi) / 2; }
+function pieceY(n, t) {
+  if (n.out || n.from == null || n.from === n.p || t >= n.ge) return Y(n.p);
+  if (n.kind === 'mel') return slid(n) ? Y(n.from) + (Y(n.p) - Y(n.from)) * clamp((t - n.t0) / Math.max(1e-6, n.ge - n.t0), 0, 1) : Y(n.p);
+  if (X(n.ge) - X(n.gs) < 0.8) return Y(n.p);
+  const u = bezU(clamp((t - n.gs) / (n.ge - n.gs), 0, 1));
+  return Y(n.from) + (Y(n.p) - Y(n.from)) * (3 * u * u - 2 * u * u * u);
+}
+// The note under a point: at the pointer's time, each line's owning piece; the nearest drawn y within 8 px.
+// Ties (within 2 px) go to the selected line, then to melody lines that play 'same' (not copies), then to the earlier line.
+function hitNote(p) {
+  if (!G || p.x < G.x0 || p.x > Math.min(G.W, X(total())) || p.y < G.plotTop - 8 || p.y > G.plotBot + 8) return null;
+  const t = beatAt(p.x), cands = [];
+  let order = 0;
+  for (const [, L] of compiled) {
+    order++;
+    L.notes.forEach((n, k) => {
+      if (t < ownStart(n) - 1e-9 || t >= ownEnd(n) - 1e-9) return;
+      const d = Math.abs(pieceY(n, t) - p.y);
+      if (d > 8) return;
+      const selLine = sel && (sel.kind === 'note' || sel.kind === 'line') && sel.part === L.part.id && sel.line === L.li;
+      cands.push({ L, k, n, d, rank: selLine ? 0 : n.kind === 'mel' && !n.copy ? 1 : 2, order });
+    });
+  }
+  if (!cands.length) return null;
+  const best = Math.min(...cands.map(c => c.d));
+  return cands.filter(c => c.d <= best + 2).sort((a, b) => a.rank - b.rank || a.d - b.d || a.order - b.order)[0];
+}
 function piecePath(n) {
   const yp = f1(Y(n.p)), xe = f1(X(n.end));
+  if (n.kind === 'mel') {
+    const x0 = X(n.t0) + 1, ys = slid(n) ? Y(n.from) : Y(n.p), tick = `M${f1(x0)} ${f1(ys - 3)}L${f1(x0)} ${f1(ys + 3)}`;
+    return slid(n) ? `${tick}M${f1(x0)} ${f1(ys)}L${f1(X(n.ge))} ${yp}L${xe} ${yp}` : `${tick}M${f1(x0)} ${yp}L${xe} ${yp}`;
+  }
   if (n.from != null && n.from !== n.p) {
     const xs = X(n.gs), xg = X(n.ge), yf = f1(Y(n.from));
     if (xg - xs < 0.8) return `M${f1(xs)} ${yf}L${f1(xs)} ${yp}L${xe} ${yp}`;
@@ -845,7 +896,7 @@ function renderScore() {
     o.push(`<g class="addc" data-add="${tr.id}"><rect x="${f1(X(T) + 6)}" y="${y0 + 3}" width="30" height="${h - 6}"/><text x="${f1(X(T) + 17)}" y="${y0 + 23}">+</text><title>Append a chord</title></g>`);
   });
   // lines
-  const lit = [], hits = [], dots = [];
+  const lit = [], dots = [];
   for (const [key, L] of compiled) {
     const muted = lineMuted(L.part, L.li);
     L.notes.forEach((n, k) => {
@@ -859,7 +910,6 @@ function renderScore() {
       if (n.out) cls += ' out';
       const d = n.out ? `M${f1(X(n.t0))} ${f1(Y(n.p))}L${f1(X(n.t1))} ${f1(Y(n.p))}` : piecePath(n);
       lit.push(`<path class="${cls}" data-line="${key}" d="${d}" stroke="url(#f-${L.part.id})"/>`);
-      hits.push(`<path class="hit" data-k="${key}:${k}" data-line="${key}" d="${d}"/>`);
       if (L.part.rhythm === 'pulse' && L.part.role === 'chords' && !n.out)
         for (const b of pulseHits(L.part, n)) dots.push(`<rect class="pulse" x="${f1(X(b) - 1)}" y="${f1(Y(n.p) - 3)}" width="2" height="6" style="fill:var(--c-${L.part.color})" opacity="${focus && !cls.includes('lit') && !cls.includes('mom') ? 0.2 : 0.9}"/>`);
     });
@@ -874,7 +924,6 @@ function renderScore() {
   }
   if (sel?.kind === 'moment' && mc) for (const [, L] of compiled) for (const n of L.notes)
     if (partTrack(L.part) === mtr && !n.out && n.t0 >= mc.at - 1e-6 && n.t0 < mc.at + 1e-6) o.push(`<rect class="reticle" x="${f1(X(n.ge) - 3.5)}" y="${f1(Y(n.p) - 3.5)}" width="7" height="7" transform="rotate(45 ${f1(X(n.ge))} ${f1(Y(n.p))})" style="stroke:var(--c-${L.part.color})"/>`);
-  o.push(`<g>${hits.join('')}</g>`);
   // drums: the BEAT row (a pattern per bar), then one row per drum
   if (dp) {
     const selBar = sel?.kind === 'dbar' ? sel.bar : -1, selPid = selBar >= 0 ? dp.bars[selBar] : null, bottom = G.drumTop + nK * rowH;
@@ -1053,20 +1102,23 @@ function panelNote() {
   const pds = `data-id="${p.id}"`, lds = `data-id="${p.id}" data-i="${L.li}"`;
   let h = crumbs([['Song', 'sel.song'], [esc(p.name), 'sel.part', pds], [`L${L.li + 1}`, 'sel.line', lds], [pName(n.p), 'noop']]);
   const kv = [['Role', relation(n.p, c)], ['Line', `${esc(p.name)} · L${L.li + 1}`], ['At', `${barBeat(n.t0)} → ${barBeat(n.t1)}`], ['Freq', fHz(n.p)]];
-  h += head('Note', pName(n.p) + (n.out ? ' <span class="note">· rests</span>' : ''), kv, `${p.id.toUpperCase()}/L${L.li + 1}`);
+  if (n.copy) kv.splice(1, 0, ['Copy of', `${pName(melNote(n).src.p)} on L${srcLine(melNote(n).m) + 1} · ${SHIFTS.find(x => x[0] === n.shift)[1].toLowerCase()}`]);
+  h += head('Note', pName(n.p) + (n.out ? ' <span class="note">· rests</span>' : n.copy ? ' <span class="note">· copy</span>' : ''), kv, `${p.id.toUpperCase()}/L${L.li + 1}${n.copy ? ' · COPY' : ''}`);
   const pitch = `<div class="pitch"><button class="btn" data-act="note.step" data-v="-1" title="One step down in the key (↓)">−1 step</button>
     <input class="exact big" id="note-pitch" data-exact="note.pitch" value="${pName(n.p)}" aria-label="Note name: type a note like D5 or F#4" spellcheck="false">
     <button class="btn" data-act="note.step" data-v="1" title="One step up in the key (↑)">+1 step</button></div>
     <div class="seg"><button data-act="note.oct" data-v="-1">−1 octave</button><button data-act="note.oct" data-v="1">+1 octave</button></div>`;
   if (n.kind === 'mel') {
-    const m = song.melodies.find(x => x.id === n.mel), src = m.notes.find(x => x.id === n.nid);
-    h += sec('Pitch', pitch, n.shift !== 'same' ? `moves the melody's note (${SHIFTS.find(x => x[0] === n.shift)[1].toLowerCase()} here)` : 'steps follow the key');
+    const m = song.melodies.find(x => x.id === n.mel), src = m.notes.find(x => x.id === n.nid), sh = SHIFTS.find(x => x[0] === n.shift)[1].toLowerCase();
+    const copyActs = n.copy ? `<div class="acts">${n.over ? '<button class="btn" data-act="note.reset" title="Use the harmony the line picks">Back to harmony</button>' : ''}<button class="btn" data-act="note.source" title="Select the note this line copies">Edit the melody note</button></div>` : '';
+    h += sec('Pitch', (n.out ? `<p class="note">This line rests here; the melody keeps ${pName(src.p)}.</p><div class="acts"><button class="btn" data-act="note.out">Bring note back</button></div>` : pitch) + copyActs,
+      n.copy ? (n.over ? `this line only · was ${pName(n.auto)}` : `a copy: ${sh} · edits stay on this line`) : 'steps follow the key');
     h += sec('Timing', rng('note.at', 'Start', 0, total() - 0.25, 0.25, src.at)
       + `<div class="row"><span class="rl">Length</span>${seg('note.lenChip', [[0.25, '¼'], [0.5, '½'], [1, '1'], [2, '2'], [4, '4']], [0.25, 0.5, 1, 2, 4].find(v => Math.abs(src.len - v) < 1e-6) ?? '')}</div>`
-      + rng('note.len', 'Exact', 0.25, 8, 0.25, src.len), 'bar:beat · beats');
+      + rng('note.len', 'Exact', 0.25, 8, 0.25, src.len), n.copy ? 'moves the melody note' : 'bar:beat · beats');
     const sm = src.slide <= 0.045 ? 'none' : src.slide <= 0.16 ? 'short' : 'long';
     h += sec('Glide in', seg('note.slideMode', [['none', 'Straight'], ['short', 'Short'], ['long', 'Long']], sm) + rng('note.slide', 'Time', 0, 0.8, 0.01, src.slide), 'from the note before');
-    h += `<div class="acts"><button class="btn warn" data-act="note.delete">Remove note <kbd>⌫</kbd></button></div>`;
+    h += `<div class="acts">${n.copy ? (n.out ? '' : `<button class="btn warn" data-act="note.delete" title="This line rests; the melody keeps the note">Rest on L${L.li + 1} <kbd>⌫</kbd></button>`) : '<button class="btn warn" data-act="note.delete">Remove note <kbd>⌫</kbd></button>'}</div>`;
     h += sec(`Melody · ${esc(m.name)}`, `<div class="row"><label for="mel-name">Name</label><input class="inline-in" id="mel-name" data-change="mel.name" data-mel="${m.id}" value="${esc(m.name)}" spellcheck="false"></div>
       <div class="row" style="align-items:start"><span class="rl" style="padding-top:8px">Plays on</span><div class="plays">${Array.from({ length: p.lines }, (_, i) => playsRow(m, i, `L${i + 1}`)).join('')}</div></div>
       <div class="row"><span class="rl">Move all</span><div class="seg"><button data-act="mel.transpose" data-v="-1">−1 step</button><button data-act="mel.transpose" data-v="1">+1 step</button></div></div>
@@ -1220,38 +1272,6 @@ function parseMel(txt, start) {
   return { notes };
 }
 const LOOPS = [['Sway', [0, 6]], ['Home / away', [0, 3]], ['Long loop', [0, 5, 3, 4]], ['Walk down', [0, 6, 5, 4]]];
-function chordsText(tr) {
-  const bars = [];
-  for (let b = 0; b < song.bars; b++) {
-    const a = b * song.meter, z = a + song.meter;
-    const starts = tr.chords.filter(c => c.at >= a - 1e-6 && c.at < z - 1e-6);
-    const toks = [];
-    if (!starts.length || starts[0].at > a + 1e-6) toks.push('-');
-    const even = starts.length && starts[0].at <= a + 1e-6 && (starts.length === 1 ? starts[0].len >= song.meter - 1e-6 : starts.every(c => Math.abs(c.len - song.meter / starts.length) < 1e-6));
-    for (const c of starts) toks.push(chordName(c).replace(/♯/g, '#').replace(/♭/g, 'b') + (even ? '' : '*' + num(Math.min(c.len, z - c.at))));
-    bars.push(toks.join(' '));
-  }
-  return bars.join(' | ');
-}
-function parseChordsText(txt) {
-  const out = []; const bars = txt.split('|');
-  for (let bi = 0; bi < bars.length; bi++) {
-    const toks = bars[bi].trim().split(/\s+/).filter(Boolean);
-    if (!toks.length) toks.push('-');
-    const fixed = toks.map(t => { const m = /\*(\d*\.?\d+)$/.exec(t); return m ? +m[1] : null; });
-    const used = fixed.reduce((a, v) => a + (v ?? 0), 0), free = fixed.filter(v => v == null).length;
-    let t = bi * song.meter;
-    for (let k = 0; k < toks.length; k++) {
-      const len = fixed[k] ?? (song.meter - used) / Math.max(1, free), name = toks[k].replace(/\*.*$/, '');
-      if (name === '-' || name === '%') { if (out.length) out[out.length - 1].len += len; else return { err: 'The first bar needs a chord.' }; }
-      else { const pc = parseChord(name); if (!pc) return { err: `"${name}" isn't a chord I know. Try Bm, Am7, D/F#, Csus2.` }; out.push({ id: uid(), at: t, len, ...pc, move: null, glide: null, over: {} }); }
-      t += len;
-    }
-  }
-  if (!out.length) return { err: 'Type at least one chord.' };
-  return { chords: out, bars: bars.length };
-}
-
 // ===================================================================== status line and top bar
 function renderHints() {
   const k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join('');
@@ -1293,24 +1313,32 @@ function toast(msg, ms = 2800) {
 
 // ===================================================================== edits
 function melNote(n) { const m = song.melodies.find(x => x.id === n.mel); return { m, src: m?.notes.find(x => x.id === n.nid) }; }
-function setNotePitch(target) {
+// how: 'scale' | 'oct' | 'semi' (k steps) or 'abs' (target). A melody note moves by steps of its own pitch;
+// a copy (harmony or octave line) only gets this line's override; a chord note its line's override.
+function pitchEdit(how, k, target) {
   const s = findSel(); if (!s) return;
-  const { L, n } = s;
-  target = clamp(target, 24, 96);
-  if (n.kind === 'mel') { const { src } = melNote(n); src.p = clamp(src.p + (target - n.p), 24, 96); }
-  else { const c = chordById(n.cid); c.over[L.part.id] = c.over[L.part.id] || {}; c.over[L.part.id][L.li] = { p: target }; }
-  hearPitch(L.part, target);
+  const { L, n } = s, step = p => how === 'scale' ? scaleStep(p, k) : how === 'oct' ? p + 12 * k : how === 'semi' ? p + k : null;
+  let heard;
+  if (n.kind === 'mel' && !n.copy) {
+    const { src } = melNote(n), was = src.p;
+    src.p = clamp(how === 'abs' ? src.p + (target - n.p) : step(src.p), 24, 96);
+    heard = n.p + src.p - was;
+  } else {
+    heard = clamp(step(n.p) ?? target, 24, 96);
+    if (n.kind === 'mel') { const pl = playOf(melNote(n).m, L.li); pl.over = pl.over || {}; if (heard === n.auto) delete pl.over[n.nid]; else pl.over[n.nid] = heard; }
+    else { const c = chordById(n.cid); c.over[L.part.id] = c.over[L.part.id] || {}; c.over[L.part.id][L.li] = { p: heard }; }
+  }
+  hearPitch(L.part, heard);
 }
-function stepNote(k, how) {
-  const s = findSel(); if (!s) return;
-  const p = s.n.p, t = how === 'oct' ? p + 12 * k : how === 'semi' ? p + k : scaleStep(p, k);
-  change('Change note', () => setNotePitch(t));
-}
+function stepNote(k, how) { if (findSel()) change('Change note', () => pitchEdit(how, k)); }
 function deleteSel() {
   if (sel?.kind === 'note') {
     const s = findSel(); if (!s) return;
     const { L, n } = s, b = n.t0, tr = partTrack(L.part);
-    if (n.kind === 'mel') {
+    if (n.kind === 'mel' && n.copy) {
+      if (!n.out) change('Rest a copy', () => { const pl = playOf(melNote(n).m, L.li); pl.out = pl.out || {}; pl.out[n.nid] = true; momentFallback(b, tr); });
+      toast(`${L.part.name} L${L.li + 1} rests here; the melody keeps the note`);
+    } else if (n.kind === 'mel') {
       change('Remove note', () => { const { m } = melNote(n); m.notes = m.notes.filter(x => x.id !== n.nid); if (!m.notes.length) song.melodies = song.melodies.filter(x => x !== m); momentFallback(b, tr); });
       toast(`Removed ${pName(n.p)} from the melody · ⌘Z brings it back`);
     } else if (!n.out) {
@@ -1349,25 +1377,44 @@ function removeChord(c) {
     sel = { kind: 'moment', cid: tr.chords[Math.max(0, ci - 1)].id };
   });
 }
+// The song's length is its own setting: only Length, a strip's "+" and the bar-range commands change it.
+// Growing adds whole bars: each strip repeats its last chord (as a new chord per bar), drums their most-used pattern.
+const copyChord = (c, at, len) => ({ ...JSON.parse(JSON.stringify(c)), id: uid(), at, len });
+function resizeSong(n) {
+  n = clamp(Math.round(n), 1, 256);
+  const old = song.bars, m = song.meter;
+  if (n === old) return;
+  if (n > old) for (const tr of song.tracks) { const last = tr.chords[tr.chords.length - 1]; for (let b = old; b < n; b++) tr.chords.push(copyChord(last, b * m, m)); }
+  song.bars = n; fitAll();
+  if (n < old) toast(`Removed ${fmtBars(Array.from({ length: old - n }, (_, i) => n + i))} · ⌘Z brings ${old - n === 1 ? 'it' : 'them'} back`, 4200);
+}
 function addChordAfter(tr) {
   const last = tr.chords[tr.chords.length - 1];
   const opts = NEXT[mod(last.root - song.tonic, 12)] || [0];
   const steps = moodOf().steps, iv = opts.find(i => steps.includes(i)) ?? 0;
   const t = triadFix(triadAt(steps.indexOf(iv)));
   let nc = null;
-  change('Add chord', () => {
-    const T = total();
-    song.bars += 1; fitAll();
-    tr.chords[tr.chords.length - 1].len = T - tr.chords[tr.chords.length - 1].at;
-    nc = { id: uid(), at: T, len: song.meter, root: t.root, q: t.q, bass: null, move: null, glide: null, over: {} };
-    tr.chords.push(nc); sel = { kind: 'moment', cid: nc.id };
+  change('Add a bar', () => {
+    resizeSong(song.bars + 1);
+    nc = tr.chords[tr.chords.length - 1];
+    Object.assign(nc, { root: t.root, q: t.q, bass: null, move: null, glide: null, over: {} });
+    sel = { kind: 'moment', cid: nc.id };
   });
   hearChord(nc);
 }
+// A chord's length never changes the song's: longer swallows what it covers, shorter hands the time on.
 function setChordLen(c, len) {
-  const tr = trackOfChord(c.id), ci = tr.chords.indexOf(c), nx = tr.chords[ci + 1];
-  if (nx) { const end = nx.at + nx.len; c.len = clamp(len, 1, end - c.at - 1); nx.at = c.at + c.len; nx.len = end - nx.at; }
-  else { song.bars = Math.max(1, Math.ceil((c.at + len) / song.meter)); fitAll(); }
+  const tr = trackOfChord(c.id), T = total(), oldEnd = c.at + c.len, end = clamp(c.at + len, c.at + 1, T);
+  if (end > oldEnd + 1e-6) {
+    tr.chords = tr.chords.filter(x => x === c || x.at < c.at || x.at + x.len > end + 1e-6);
+    const nx = tr.chords[tr.chords.indexOf(c) + 1];
+    if (nx && nx.at < end - 1e-6) { const ne = nx.at + nx.len; nx.at = end; nx.len = ne - end; }
+  } else if (end < oldEnd - 1e-6) {
+    const nx = tr.chords[tr.chords.indexOf(c) + 1];
+    if (nx) { nx.len += nx.at - end; nx.at = end; }
+    else tr.chords.push(copyChord(c, end, oldEnd - end));
+  }
+  c.len = end - c.at;
 }
 function remapMood(oldS, newS) {
   const os = moodOf(oldS).steps, ns = moodOf(newS).steps;
@@ -1380,11 +1427,12 @@ function remapMood(oldS, newS) {
     if (c.q === ot.q) c.q = triadFix(nt).q; else if (c.q === ot.q7) c.q = nt.q7;
     for (const k in c.over) for (const li in c.over[k]) if (c.over[k][li].p != null) c.over[k][li].p = mapP(c.over[k][li].p);
   }
-  for (const m of song.melodies) for (const n of m.notes) n.p = mapP(n.p);
+  for (const m of song.melodies) { for (const n of m.notes) n.p = mapP(n.p); eachOver(m, mapP); }
 }
+function eachOver(m, fn) { for (const pl of m.plays) for (const k in pl.over || {}) pl.over[k] = fn(pl.over[k]); }
 function transposeAll(d) {
   for (const c of allChords()) { c.root = mod(c.root + d, 12); if (c.bass != null) c.bass = mod(c.bass + d, 12); for (const k in c.over) for (const li in c.over[k]) if (c.over[k][li].p != null) c.over[k][li].p += d; }
-  for (const m of song.melodies) for (const n of m.notes) n.p += d;
+  for (const m of song.melodies) { for (const n of m.notes) n.p += d; eachOver(m, v => v + d); }
   for (const p of song.parts) if (p.role !== 'drums') p.center += d;
 }
 function clearRange(part, a, b, except) {
@@ -1423,7 +1471,7 @@ const ACT = {
   'sel.note'(d) { const [pid, li, k] = d.k.split(':'); const L = compiled.get(pid + ':' + li), n = L.notes[+k]; sel = noteSel(L, n); hearPitch(L.part, n.p); },
   'song.mood'(d) { const o = JSON.parse(JSON.stringify(song)); change('Change mood', () => { song.mood = d.v; remapMood(o, song); }); },
   'song.tonic'(d) { change('Change key note', () => { const dd = mod(+d.v - song.tonic + 6, 12) - 6; song.tonic = +d.v; transposeAll(dd); }); },
-  'song.bars'(d) { if (+d.v < 0 && song.bars <= 1) return; change(+d.v > 0 ? 'Add a bar' : 'Remove a bar', () => { song.bars += +d.v; fitAll(); }); },
+  'song.bars'(d) { if (+d.v < 0 && song.bars <= 1) return; change(+d.v > 0 ? 'Add a bar' : 'Remove a bar', () => resizeSong(song.bars + +d.v)); },
   'song.loop'(d) {
     change('Chord loop', () => {
       const dg = LOOPS[+d.v][1];
@@ -1478,12 +1526,20 @@ const ACT = {
   },
   'note.step'(d) { stepNote(+d.v, 'scale'); },
   'note.oct'(d) { stepNote(+d.v, 'oct'); },
-  'note.out'() { const s = findSel(); if (!s) return; change(s.n.out ? 'Bring note back' : 'Leave note out', () => { const c = chordById(s.n.cid); const o = c.over[s.L.part.id] = c.over[s.L.part.id] || {}; if (s.n.out) delete o[s.L.li]; else o[s.L.li] = { out: true }; }); },
-  'note.reset'() { const s = findSel(); if (!s) return; change('Reset note', () => { delete chordById(s.n.cid).over[s.L.part.id][s.L.li]; }); },
+  'note.out'() {
+    const s = findSel(); if (!s) return;
+    if (s.n.kind === 'mel') { change('Bring note back', () => { delete playOf(melNote(s.n).m, s.L.li).out[s.n.nid]; }); return; }
+    change(s.n.out ? 'Bring note back' : 'Leave note out', () => { const c = chordById(s.n.cid); const o = c.over[s.L.part.id] = c.over[s.L.part.id] || {}; if (s.n.out) delete o[s.L.li]; else o[s.L.li] = { out: true }; }); },
+  'note.reset'() {
+    const s = findSel(); if (!s) return;
+    if (s.n.kind === 'mel') { change('Back to harmony', () => { delete playOf(melNote(s.n).m, s.L.li).over[s.n.nid]; }); return; }
+    change('Reset note', () => { delete chordById(s.n.cid).over[s.L.part.id][s.L.li]; });
+  },
+  'note.source'() { const s = findSel(); if (!s) return; const { m } = melNote(s.n); sel = { kind: 'note', part: m.part, line: srcLine(m), nid: s.n.nid }; hearPitch(s.L.part, melNote(s.n).src.p); },
   'note.delete'() { deleteSel(); },
   'note.lenChip'(d) { const s = findSel(); change('Note length', () => { melNote(s.n).src.len = +d.v; }); },
   'note.slideMode'(d) { const s = findSel(); change('Slide', () => { melNote(s.n).src.slide = { none: 0.04, short: 0.12, long: 0.35 }[d.v]; }); },
-  'mel.transpose'(d) { const s = findSel(); change('Move melody', () => { const { m } = melNote(s.n); m.notes.forEach(n => { n.p = scaleStep(n.p, +d.v); }); }); },
+  'mel.transpose'(d) { const s = findSel(); change('Move melody', () => { const { m } = melNote(s.n); m.notes.forEach(n => { n.p = scaleStep(n.p, +d.v); }); eachOver(m, v => scaleStep(v, +d.v)); }); },
   'mel.remove'(d) { change('Remove melody', () => { song.melodies = song.melodies.filter(m => m.id !== d.mel); sel = null; }); },
   'chord.bass'(d) { const c = chordById(sel.cid); change('Bass note', () => { c.bass = +d.v === c.root ? null : +d.v; }); hearChord(c); },
   'chord.pick'(d) { const c = chordById(sel.cid); change('Change chord', () => { const keep = d.keepbass && c.bass != null && c.bass !== +d.root ? c.bass : null; c.root = +d.root; c.q = d.q; c.bass = keep; for (const k in c.over) c.over[k] = Object.fromEntries(Object.entries(c.over[k]).filter(([, v]) => v.out)); }); hearChord(c); },
@@ -1530,20 +1586,12 @@ const CHANGE = {
   'part.name'(v, d) { change('Rename channel', () => { const p = partById(d.id); p.name = v.trim() || 'Channel'; const t = song.tracks.find(x => x.owner === p.id); if (t) t.name = p.name; }); },
   'mel.name'(v, d) { change('Rename melody', () => { song.melodies.find(m => m.id === d.mel).name = v.trim() || 'Melody'; }); },
   'beat.name'(v) { const dp = drumsPart(); change('Rename pattern', () => { dp.patterns[dp.bars[sel.bar]].name = v.trim() || 'Pattern'; }); },
-  'mel.shift'(v, d) { change('Plays on', () => { song.melodies.find(m => m.id === d.mel).plays.find(x => x.line === +d.i).shift = v; }); },
-  'song.chords'(v, d) {
-    const r = parseChordsText(v); if (r.err) { $('chords-err').textContent = r.err; return; }
-    change('Type chords', () => { trackById(d.track).chords = r.chords; song.bars = r.bars; fitAll(); });
-  },
+  'mel.shift'(v, d) { change('Plays on', () => { const pl = song.melodies.find(m => m.id === d.mel).plays.find(x => x.line === +d.i); pl.shift = v; delete pl.over; delete pl.out; }); },
   'mel.text'(v, d) {
     const m = song.melodies.find(x => x.id === d.mel), r = parseMel(v, m.notes[0]?.at ?? 0);
     if (r.err) { $('mel-err').textContent = r.err; return; }
     if (!r.notes.length) { $('mel-err').textContent = 'Write at least one note.'; return; }
     change('Type melody', () => { m.notes = r.notes; const n = m.notes[0]; sel = { kind: 'note', part: m.part, line: m.plays[0].line, nid: n.id }; });
-  },
-  'chord.type'(v) {
-    const pc = parseChord(v); if (!pc) { $('chord-err').textContent = `"${v}" isn't a chord I know. Try Bm7, D/F#, Csus2, F#dim.`; return; }
-    const c = chordById(sel.cid); change('Change chord', () => { Object.assign(c, pc); }); hearChord(c);
   },
 };
 const SLIDE = {
@@ -1584,7 +1632,7 @@ panel.addEventListener('change', e => {
   if (el.type === 'range') { sliding = false; afterChange(); return; }
   if (el.dataset.exact) {
     const act = el.dataset.exact;
-    if (act === 'note.pitch') { const p = parsePitch(el.value); if (p == null) { toast('Type a note name like D5 or F#4'); renderPanel(); return; } change('Change note', () => setNotePitch(p)); return; }
+    if (act === 'note.pitch') { const p = parsePitch(el.value); if (p == null) { toast('Type a note name like D5 or F#4'); renderPanel(); return; } change('Change note', () => pitchEdit('abs', 0, p)); return; }
     const v = PARSE[act] ? PARSE[act](el.value) : parseFloat(el.value);
     if (v == null || !Number.isFinite(v)) { toast("That value didn't read as a number"); renderPanel(); return; }
     change('Set value', () => SLIDE[act](v, el.dataset));
@@ -1620,11 +1668,12 @@ svg.addEventListener('pointermove', e => {
   if (drag) return;
   const p = pt(e);
   if (tool === 'draw') { ghostAt(p); tip.hidden = true; return; }
-  const h = e.target.closest('[data-k]');
+  const h = e.target.closest('[data-chord],[data-edge],[data-add],[data-ruler],[data-drum],[data-beat],[data-hend]') ? null : hitNote(p);
+  svg.classList.toggle('over-note', !!h);
   if (h) {
-    setHover(h.dataset.line);
-    const [pid, li, k] = h.dataset.k.split(':'), L = compiled.get(pid + ':' + li), n = L.notes[+k];
-    tip.textContent = `${L.part.name} L${+li + 1} · ${pName(n.p)}${n.out ? ' · rest' : ''}`;
+    const { L, n } = h;
+    setHover(L.part.id + ':' + L.li);
+    tip.textContent = `${L.part.name} L${L.li + 1} · ${pName(n.p)}${n.out ? ' · rest' : ''}${n.copy ? ' · copy' : ''}`;
     tip.hidden = false; tip.style.left = (p.x + 14) + 'px'; tip.style.top = (p.y + 12) + 'px';
   } else { setHover(null); tip.hidden = true; }
 });
@@ -1642,7 +1691,7 @@ svg.addEventListener('pointerdown', e => {
   ensureAudio();
   tip.hidden = true;
   const p = pt(e);
-  const el = e.target.closest('[data-k],[data-chord],[data-edge],[data-add],[data-ruler],[data-drum],[data-drumlabel],[data-beat],[data-hend]');
+  const el = e.target.closest('[data-chord],[data-edge],[data-add],[data-ruler],[data-drum],[data-drumlabel],[data-beat],[data-hend]');
   const d = el?.dataset || {};
   if (d.ruler) return beginSeek(e, p);
   if (d.add) return addChordAfter(trackById(d.add));
@@ -1653,7 +1702,8 @@ svg.addEventListener('pointerdown', e => {
   if (d.drum != null) return drumDown(+d.drum, p);
   if (tool === 'draw' && inPlot(p)) { e.preventDefault(); return beginDraw(e, p); }
   if (d.hend) return beginLen(e, p);
-  if (d.k) return beginNote(e, d.k, p);
+  const h = hitNote(p);
+  if (h) return beginNote(e, h.L, h.n, p);
   if (inPlot(p)) return beginEmpty(e, p);
 });
 function capture(e, move, up) {
@@ -1689,8 +1739,7 @@ function drumDown(i, p) {
   const users = barsUsing(dp, pid);
   if (users.length > 1 && !sharedWarned.has(pid)) { sharedWarned.add(pid); toast(`Pattern ${pid} also plays in ${fmtBars(users.filter(x => x !== bar))}, so they changed too. "Make bar ${bar + 1} its own" changes just this bar.`, 5600); }
 }
-function beginNote(e, key, p) {
-  const [pid, li, k] = key.split(':'), L = compiled.get(pid + ':' + li), n = L.notes[+k];
+function beginNote(e, L, n, p) {
   sel = noteSel(L, n); renderAll(); hearPitch(L.part, n.p);
   const start = p, origP = n.p, isMel = n.kind === 'mel';
   const src = isMel ? melNote(n).src : null, grab = isMel ? beatAt(p.x) - src.at : 0;
@@ -1702,9 +1751,11 @@ function beginNote(e, key, p) {
     let target = ev.shiftKey ? Math.round(pitchAt(q.y)) : snapScale(pitchAt(q.y));
     target = clamp(target, G.lo + 1, G.hi - 1);
     if (isMel) {
-      const at = clamp(Math.round((beatAt(q.x) - grab) * 4) / 4, 0, total() - 0.25);
-      src.p = clamp(src.p + (target - lastP), G.lo + 1, G.hi - 1); src.at = at;
-      melNote(n).m.notes.sort((a, b) => a.at - b.at);
+      const at = clamp(Math.round((beatAt(q.x) - grab) * 4) / 4, 0, total() - 0.25), { m } = melNote(n);
+      if (!n.copy) src.p = clamp(src.p + (target - lastP), G.lo + 1, G.hi - 1);
+      else if (target !== lastP) { const pl = playOf(m, L.li); pl.over = pl.over || {}; if (target === n.auto) delete pl.over[n.nid]; else pl.over[n.nid] = target; }
+      src.at = at;
+      m.notes.sort((a, b) => a.at - b.at);
     } else { const c = chordById(n.cid); c.over[L.part.id] = c.over[L.part.id] || {}; c.over[L.part.id][L.li] = { p: target }; }
     if (target !== lastP) hearPitch(L.part, target);
     lastP = target; refresh();
