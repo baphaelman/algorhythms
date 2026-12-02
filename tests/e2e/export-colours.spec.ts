@@ -120,7 +120,7 @@ test('schemes: pick, edit a swatch → Custom, save, reapply, delete; remembered
 
   await setHex(page, 'swatch-low', '#ffffff');
   await expect(scheme(page)).toHaveAttribute('data-value', 'custom');
-  await expect(page.getByTestId('scheme-custom')).toBeVisible();
+  await expect(page.getByTestId('scheme-custom')).toHaveText(/^Custom · (light|dark)$/);
   await videoLook(
     page,
     (l) => l.colours?.lines?.kind === 'pitch' && l.colours.lines.stops?.[0] === '#ffffff',

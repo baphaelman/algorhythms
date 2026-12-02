@@ -184,7 +184,8 @@ function Schemes({
   const id = useId();
   const [name, setName] = useState('');
   const of = schemeOf(colours, saved);
-  const active = of === 'theme' ? (dark ? 'dark' : 'light') : of;
+  const theme = dark ? 'dark' : 'light';
+  const active = of === 'theme' ? theme : of;
   const button = (
     key: string,
     label: string,
@@ -239,8 +240,9 @@ function Schemes({
           </span>
         ))}
         {active === 'custom' && (
-          <span className="scheme on custom" data-testid="scheme-custom">
-            Custom
+          // Own colours hide which of Light / Dark is drawn, so the chip names the theme.
+          <span className="scheme on custom" data-testid="scheme-custom" data-theme={theme}>
+            Custom · {theme}
           </span>
         )}
       </div>

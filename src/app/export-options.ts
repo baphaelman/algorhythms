@@ -13,6 +13,7 @@ import {
   LINE_SCALE_MAX,
   LINE_SCALE_MIN,
   lookBeats,
+  lookWithGroups,
   type Look,
   type LookFuture,
   type LookLineWidth,
@@ -832,7 +833,9 @@ export function videoForm(form: ExportForm, piece: Pick<Piece, 'camera' | 'poste
 export function videoOptions(formIn: ExportForm, piece: Piece, ctx: VideoContext): VideoOptions {
   const form = videoForm(formIn, piece);
   const frame = pieceVideoFrame(piece);
-  const look = lookOf(form, 'video', { ...ctx, parts: partsOf(piece) });
+  const own = lookOf(form, 'video', { ...ctx, parts: partsOf(piece) });
+  // One row follows the Layers eyes too (Over the poster draws the poster's layout, which does).
+  const look = frame === 'row' ? lookWithGroups(own, piece.poster?.groups) : own;
   const o: VideoOptions = {
     aspect: form.videoAspect,
     size: form.videoSize,

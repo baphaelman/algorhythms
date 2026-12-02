@@ -131,6 +131,7 @@ export {
   lineScaleOf,
   lookFutureOpacity,
   lookStyle,
+  lookWithGroups,
   pieceLook,
   type Look,
   type LookContext,

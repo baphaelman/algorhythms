@@ -5,7 +5,7 @@
  * revision 13); `EXPORT_LOOK` the owner's export defaults.
  */
 
-import type { LineColors, Piece } from '../core/types';
+import type { LineColors, Piece, PosterDoc, PosterGroup } from '../core/types';
 import { DEFAULT_FUTURE_OPACITY } from './camera';
 import { stylePaint, type LookColours } from './colours';
 import { DEFAULT_HUD } from './hud';
@@ -178,6 +178,51 @@ export function lookFutureOpacity(look: Pick<Look, 'future' | 'futureOpacity'>):
   if (look.future === 'full') return 1;
   const o = look.futureOpacity;
   return Number.isFinite(o) ? Math.min(1, Math.max(0, o)) : DEFAULT_FUTURE_OPACITY;
+}
+
+/**
+ * `look` with the poster's group visibility (the Layers eyes, `PosterDoc.groups[g].visible`) over
+ * its switches, for frames drawn by `drawScore` (One-row video). A group without a stored
+ * `visible` keeps the Look's value, so pieces without eyes set draw exactly as before. One row
+ * draws guide labels only with their lines, and no moment labels or poster HUD (its HUD is the
+ * video's own readouts), so those eyes have no counterpart there.
+ */
+export function lookWithGroups(look: Look, groups: PosterDoc['groups'] | undefined): Look {
+  const v = (g: PosterGroup): boolean | undefined => {
+    const s = groups?.[g]?.visible;
+    return typeof s === 'boolean' ? s : undefined;
+  };
+  if (!groups) return look;
+  const out: Look = { ...look };
+  const guides = v('guideLines');
+  if (guides !== undefined) out.guides = guides;
+  const guideLabels = v('guideLabels');
+  if (guideLabels !== undefined) out.guideLabels = guideLabels;
+  // The poster shows guide labels by default only where the Look shows the guides.
+  else if (guides !== undefined && !look.guides) out.guideLabels = false;
+  const moments = v('momentLines');
+  if (moments !== undefined) out.markers = moments;
+  const sectionLabels = v('sectionLabels');
+  const sectionLines = v('sectionLines');
+  if (sectionLabels !== undefined || sectionLines !== undefined) {
+    out.sectionLines = sectionLines ?? look.sectionLines ?? look.sections;
+    if (sectionLabels !== undefined) out.sections = sectionLabels;
+    if (out.sectionLines === out.sections) delete out.sectionLines;
+  }
+  const beats = v('beatLines');
+  const b = lookBeats(look.beats) ?? 'off';
+  if (beats === false) out.beats = 'off';
+  else if (beats === true && b === 'off') out.beats = 'auto';
+  const pulse = v('pulseMarks');
+  if (pulse !== undefined) out.pulseMarks = pulse;
+  const pg = look.pitchGuides;
+  if (pg && pg.pitches.length > 0) {
+    const lines = v('pitchLines');
+    const labels = v('pitchLabels');
+    if (lines === false) delete out.pitchGuides;
+    else if (labels !== undefined) out.pitchGuides = { ...pg, labels };
+  }
+  return out;
 }
 
 /**
