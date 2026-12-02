@@ -11,6 +11,7 @@ import {
   keyStep,
   moveKey,
   panKey,
+  withCameraFrame,
   withCameraKeys,
   withCameraMode,
   zoomKey,
@@ -19,6 +20,8 @@ import { cameraChoice } from '../../../src/app/export-options';
 import { parsePiece } from '../../../src/core/schema';
 import type { CameraKey, Piece } from '../../../src/core/types';
 import { cameraPathAt, keyOfCamera } from '../../../src/render/camera-path';
+import { pieceVideoFrame } from '../../../src/render/poster-video';
+import { withPoster } from '../../../src/app/poster-sync';
 
 const piece = (): Piece => {
   const r = parsePiece(
@@ -53,6 +56,21 @@ describe('camera mode', () => {
     expect(f.camera).toEqual({ mode: 'follow', keys: KEYS });
     expect(withCameraMode(f, 'follow')).toBe(f);
     expect(withCameraMode(piece(), 'auto').camera).toEqual({ mode: 'auto' });
+  });
+});
+
+describe('video frame', () => {
+  it('an explicit One row is stored though it is the default, and survives a first poster', () => {
+    const bare = piece();
+    expect(bare.poster).toBeUndefined();
+    expect(pieceVideoFrame(bare)).toBe('row');
+    // Untouched: the first poster makes Over the poster the default (M15).
+    expect(pieceVideoFrame(withPoster(bare, {}))).toBe('poster');
+    // Picked: stored, so the poster changes nothing.
+    const picked = withCameraFrame(bare, 'row');
+    expect(picked.camera).toEqual({ mode: 'auto', frame: 'row' });
+    expect(pieceVideoFrame(withPoster(picked, {}))).toBe('row');
+    expect(withCameraFrame(picked, 'row')).toBe(picked);
   });
 });
 
