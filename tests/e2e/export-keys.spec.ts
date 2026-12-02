@@ -561,14 +561,6 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'timeline-playhead',
   );
   await mode('Poster');
-  await step(
-    'look reset',
-    async () => {
-      await at('look-reset');
-      await key('Enter');
-    },
-    'look-reset',
-  );
   // Nothing above started an export (Enter never submits from a control).
   await expect(page.getByTestId('export-progress')).toHaveCount(0);
   await expect(page.getByTestId('export-message')).toHaveCount(0);
@@ -647,7 +639,6 @@ test('the poster workspace by keyboard alone: order, visible focus, Escape back 
     'look-hud-button',
     'hud-formula',
     'look-bg',
-    'look-reset',
     'export-run',
     'tool-select',
     'tool-qr',

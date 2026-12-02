@@ -508,7 +508,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
     await expectSwitches(posterSwitches);
   };
   const expectVideoDefaults = async () => {
-    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-level', 'look-reset']) {
+    for (const t of [...Object.keys(posterSegments), 'look-width', 'look-level']) {
       await expect(d.getByTestId(t), `${t} is the poster's`).toHaveCount(0);
     }
     await expectSliders(videoSliders);
@@ -620,7 +620,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expect(page.getByTestId('look-pulse')).not.toBeChecked();
 
   // Poster's Reset restores the poster's look and leaves the video's own options.
-  await tap(page, 'look-reset');
+  await tap(page, 'poster-full-revert');
   await expectPosterDefaults();
   await switchMode(page, 'Video');
   await expect(page.getByTestId('look-future')).toHaveValue('50');

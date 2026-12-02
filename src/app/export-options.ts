@@ -1150,20 +1150,6 @@ export function parsePitchGuides(raw: unknown): { pitches: number[]; labels: boo
   return { pitches: pitches.slice(0, PITCH_GUIDES_MAX), labels: r.labels !== false };
 }
 
-/**
- * Reset to defaults: the Look, the playhead place, the HUD layout and the open format's HUD
- * (video: today's; poster: none).
- */
-export function resetLook(form: ExportForm): ExportForm {
-  return {
-    ...form,
-    look: DEFAULT_LOOK_FORM,
-    videoFollowAt: null,
-    hudLayout: {},
-    ...(form.format === 'poster' ? { posterHud: [] } : { videoHud: DEFAULT_HUD }),
-  };
-}
-
 const CODEC_NAMES: [string, string][] = [
   ['avc1', 'H.264'],
   ['vp09', 'VP9'],

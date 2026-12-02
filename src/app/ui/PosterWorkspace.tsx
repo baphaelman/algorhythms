@@ -118,13 +118,13 @@ export function WorkspaceBar() {
   );
 }
 
-/** How long "Reverted · Undo" stays (ms), unless something else is edited first. */
+/** How long "Reset · Undo" stays (ms), unless something else is edited first. */
 const REVERTED_MS = 8000;
 
 /**
- * Save, Revert and Full revert, always visible at the foot of the right panel (outside its
+ * Save, Revert and Reset, always visible at the foot of the right panel (outside its
  * scrolling options). Save stores a save point in the piece; Revert returns to it (else to the
- * poster as the workspace opened); Full revert returns to the defaults, then "Reverted · Undo"
+ * poster as the workspace opened); Reset returns to the defaults, then "Reset · Undo"
  * shows while that step is the newest. Each is one undo step.
  */
 function PosterSaveBar({ disabled }: { disabled: boolean }) {
@@ -138,7 +138,7 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
     return () => clearTimeout(t);
   }, [entry]);
   const shown = entry !== null && lastEntry() === entry;
-  // Focus stays in the bar: on Undo once fully reverted, on Full revert after.
+  // Focus stays in the bar: on Undo once reset, on Reset after.
   const focus = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   useEffect(() => {
@@ -173,7 +173,7 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
       </button>
       {shown ? (
         <span className="ws-revert-note" role="status" data-testid="poster-reverted">
-          <span>Reverted ·</span>
+          <span>Reset ·</span>
           <button
             ref={focus}
             type="button"
@@ -193,14 +193,14 @@ function PosterSaveBar({ disabled }: { disabled: boolean }) {
           type="button"
           data-testid="poster-full-revert"
           disabled={disabled || posterIsDefault(piece.poster)}
-          title="Back to the default poster (one undo step)"
+          title="Back to the default poster: layout, look and colours (one undo step)"
           onClick={() => {
             if (!revertPoster()) return;
             moved.current = true;
             setEntry(lastEntry());
           }}
         >
-          Full revert
+          Reset
         </button>
       )}
     </div>

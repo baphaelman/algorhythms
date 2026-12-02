@@ -541,7 +541,6 @@ test('every video option of the old Export dialog is reachable', async ({ page }
     ...look.map((c) => `look-${c.id}`),
     'look-pitch-guides',
     'colours',
-    'look-reset',
   ])
     await expect(w.getByTestId(id).first(), id).toBeVisible();
 });

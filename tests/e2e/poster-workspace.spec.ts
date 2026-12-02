@@ -60,7 +60,7 @@ async function choose(page: Page, testId: string, label: string): Promise<void> 
 
 /** The Look section (always shown for video and poster). */
 async function openLook(page: Page): Promise<void> {
-  await expect(page.getByTestId('look-reset')).toBeAttached();
+  await expect(page.getByTestId('look')).toBeAttached();
 }
 
 /** Expands the HUD's readout list. */
@@ -190,7 +190,7 @@ test('every poster option of the old Export dialog is in the workspace', async (
     'colours',
     'colours-scheme',
     'look-bg',
-    'look-reset',
+    'poster-full-revert',
     'export-run',
   ];
   for (const id of ids) await expect(d.getByTestId(id), id).toBeVisible();
@@ -296,7 +296,7 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await expect(page.getByTestId('hud-title')).toBeChecked();
   await setHudOpen(page, false);
 
-  await tap(page, 'look-reset');
+  await tap(page, 'poster-full-revert');
   await expect(d.getByLabel('Current', { exact: true })).toBeChecked();
   await expect(page.getByTestId('look-width')).toHaveValue('1');
   await expect(page.getByTestId('look-colors')).toHaveAttribute('data-value', 'app');
@@ -375,7 +375,7 @@ test('fits a phone screen: panels stacked, the artboard stays in view', async ({
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(box.y + box.height).toBeLessThanOrEqual(640);
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  for (const t of ['look-bg', 'look-hud-button', 'look-reset', 'export-run']) {
+  for (const t of ['look-bg', 'look-hud-button', 'poster-full-revert', 'export-run']) {
     await page.getByTestId(t).scrollIntoViewIfNeeded();
     await expect(page.getByTestId(t)).toBeInViewport();
     await expect(page.getByTestId('preview-canvas')).toBeInViewport({ ratio: 1 });
@@ -605,7 +605,7 @@ test('the expanded HUD never covers the Export button (desktop and phone)', asyn
       await openExport(page);
     }
     await openHud(page);
-    for (const t of ['look-hud', 'hud-title', 'look-reset', 'export-run']) {
+    for (const t of ['look-hud', 'hud-title', 'poster-full-revert', 'export-run']) {
       await page.getByTestId(t).scrollIntoViewIfNeeded();
       await expectUncovered(page, t, `${w}: ${t} not covered`);
     }
