@@ -644,7 +644,8 @@ describe('M13 K4 sound fields', () => {
     ) as Record<string, string>;
     expect(Object.keys(OLD)).toHaveLength(3);
     for (const [name, link] of Object.entries(OLD)) {
-      const piece = example(name);
+      // The links were made before the gallery looks (O3), so compare without them.
+      const { camera: _c, video: _v, poster: _p, ...piece } = example(name);
       const back = await open(link);
       expect(back).toEqual(piece);
       expect(back.defaults).not.toHaveProperty('fades');
