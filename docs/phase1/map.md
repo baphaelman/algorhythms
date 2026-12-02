@@ -1,4 +1,4 @@
-# Phase 1: One app (map, awaiting the owner's yes)
+# Phase 1: One app (approved by the owner 2026-12-01, no vetoes)
 
 Owner, 2026-12-01: one app, not six; fewer controls on screen than today. Research: `docs/phase1/inventory.md` (every control, ~300) and `docs/phase1/architecture.md` (transport, gallery looks). Both files go when phase 1 is done.
 
@@ -40,7 +40,7 @@ Video:
 13. The AAC switch shows only where it does something (Safari).
 
 ## Questions for the owner
-- Yes to the cut list? Veto any item by number. (Owner began a veto list on 2026-12-01; it didn't come through.)
+- **Answered 2026-12-01:** yes to the whole map, no vetoes.
 - **Answered 2026-12-01:** a first visit opens on **Night Sleeper**.
 
 ## Integrator calls (veto if wrong)

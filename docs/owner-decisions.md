@@ -3,7 +3,6 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
-- **Phase 1 map** (One app): coming from the integrator; nothing starts before your yes.
 - **K4 A/B listen** (harmonic phases off/on, fades off/on): share links once K4 is pushed.
 - **Optional, M17 device checks:** play a watch link in real fullscreen on the Mac (and an iPhone if handy), e.g. https://baphaelman.github.io/algorhythms/#w&kite-day; scan a poster's QR code with a phone camera.
 
@@ -28,6 +27,7 @@ Music editor:
 - Clicking is line-based: it selects the moment and, within it, the line. Delete on a selected chord note removes that note only, and the selection falls back to the moment. The right panel stays about the moment, under the line's own settings (e.g. melody changes). → phase 2
 
 ## Answered
+- **Phase 1 map (2026-12-01):** "no vetoes, open on night sleeper": the whole map in `docs/phase1/map.md` (one transport, first visit on Night Sleeper in the watch view, gallery looks, one naming, the 13 cuts, the menu and a Library: "the menu should also be completely reworked; it's a long unscrollable mess right now; songs should be in their own place").
 - **Direction (2026-12-01).** Owner: "this is a pile of slop right now … I added stuff kind of randomly, on whims. Reconsider the project, and the next steps." Integrator's proposal, owner: "yes, yes":
   - **Freeze** on presentation (poster, video, watch view, QR, exports) until phase 2 is done. The engine (compiler, sound, renderer, WAV/stems/MIDI, live, composer) is the asset; the editor is the weak point.
   - **Phase 0, wrap-up:** finish K4 (sound), skip K5 (acceptance), push Late Bloom (yes), prune stale branches, put `~/algorhythms` back on `main`.
