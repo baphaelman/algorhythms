@@ -42,7 +42,18 @@ export function steps7(k: Key): number[] {
   return iv.length === 7 ? iv : [0, 2, 4, 5, 7, 9, 11];
 }
 export const keyName = (k: Key) => `${spellPc(tonicPc(k), k)} ${scaleLabel(k)}`;
-export const spell = (pc: number, k: Key) => spellPc(mod(pc, 12), k);
+// v7's spelling: the letter is the tonic's letter plus the scale degree of the interval, so ♭VI in
+// D major is B♭ and ♯IV is G♯ (core's spellPc falls back to the key signature's sharps or flats).
+const LETTERS = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+export function spell(pc: number, k: Key): string {
+  const tp = tonicPc(k), tl = LETTERS.indexOf(String(k.tonic).charAt(0).toUpperCase());
+  if (tl < 0) return spellPc(mod(pc, 12), k);
+  const L = (tl + DEG[mod(pc - tp, 12)]) % 7, acc = mod(pc - NAT[L] + 6, 12) - 6;
+  return LETTERS[L] + (acc > 0 ? '♯'.repeat(acc) : '♭'.repeat(-acc));
+}
+const TONIC_MAJ = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], TONIC_MIN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
+/** The tonic's name for a pitch class, by the key's kind (minor-type keys take C♯, G♯). */
+export const tonicName = (pc: number, scale: Key['scale']) => (steps7({ tonic: 'C', scale } as Key)[2] === 3 ? TONIC_MIN : TONIC_MAJ)[mod(pc, 12)];
 export function pName(p: number, k: Key): string {
   const n = Math.round(p), pc = mod(n, 12), name = spell(pc, k);
   let oct = Math.floor(n / 12) - 1;

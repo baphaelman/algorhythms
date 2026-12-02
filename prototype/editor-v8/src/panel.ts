@@ -1,7 +1,7 @@
 // The inspector: v7's look (crumbs, head, sections, matrix, Any chord grid), reading and writing the
 // real moments. Buttons carry data-act; onAct dispatches them.
 import { BUILTIN_TIMBRES } from '../../../src/core/timbres';
-import { S, $, esc, num, plural, mod, clamp, change, momentById, keyAtT, pName, chordName, parsePick, roman, feel, triadAt, steps7, tonicPc, NEXT, MOODS, moodOfKey, keyName, spell, singlePart, ownerAt, stretchOf, hasTempo, beatSec, barSec, songEnd, CHORD_ROW, symbolOf, ascii, pretty } from './state';
+import { S, $, esc, num, plural, mod, clamp, change, momentById, keyAtT, pName, chordName, parsePick, roman, feel, triadAt, steps7, tonicPc, NEXT, MOODS, moodOfKey, keyName, spell, singlePart, ownerAt, stretchOf, hasTempo, beatSec, barSec, songEnd, CHORD_ROW, symbolOf, ascii, pretty, tonicName } from './state';
 import type { ChordPick, Sel } from './state';
 import { blockLabel, regionLabel, timeLabel } from './board';
 import * as M from './music';
@@ -58,7 +58,8 @@ function panelSong() {
   const mood = moodOfKey(k);
   h += sec('Mood', `<div class="modes">${MOODS.map((m) => `<button class="mrow" data-act="song.mood" data-v="${m.scale}" aria-pressed="${m.id === mood}"><i class="led"></i><b>${m.name}</b><span>${m.mode}</span></button>`).join('')}</div>`, 'the key at 0:00');
   const tp = tonicPc(k);
-  h += sec('Key note', `<div class="keys">${Array.from({ length: 12 }, (_, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="song.tonic" data-v="${i}" aria-pressed="${i === tp}">${spell(i, k)}</button>`).join('')}</div>`, 'melodies follow');
+  h += sec('Key note', `<div class="keys">${Array.from({ length: 12 }, (_, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="song.tonic" data-v="${i}" aria-pressed="${i === tp}">${pretty(tonicName(i, k.scale))}</button>`).join('')}</div>`, 'melodies follow');
+  h += `<div class="acts"><button class="btn" data-act="key.add">+ Key change at ${at(S.t)}</button></div>`;
   h += sec('Tempo', (hasTempo() ? rng('song.bpm', 'Tempo', 40, 180, 1, p.view.gridBpm!) : '') + seg('song.tempo', [['on', 'Bars and beats'], ['off', 'No tempo · seconds']], hasTempo() ? 'on' : 'off'), hasTempo() ? 'the grid; moments stay in seconds' : 'free time');
   const bars = hasTempo() ? Math.round(songEnd() / barSec()) : 0;
   h += sec('Length', `<div class="stepper"><button data-act="song.len" data-v="-1">−</button><input class="exact" id="song-len" data-exact="song.lenx" value="${hasTempo() ? bars : num(songEnd(), 1)}" aria-label="Length"><span>${hasTempo() ? 'bars' : 's'} · ${num(songEnd(), 1)} s</span><button data-act="song.len" data-v="1">+</button></div>`, 'the song’s own setting');
@@ -85,6 +86,7 @@ function panelChannel(part: string) {
   ], ch.drum ? 'DRUMS' : '');
   h += sec('Lines', stepper('ch.lines', plural(vs.length, 'line'), ds) + `<p class="note">The pool of lines this channel can sound at once; a chord's Lines picks how many sound.</p>`);
   h += sec('Sound', `<select class="mini wide" data-change="ch.timbre" ${ds} id="ch-timbre">${timbreNames().map((t) => `<option ${t === v0.timbre ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`);
+  h += `<div class="acts"><button class="btn" data-act="snd.add" ${ds}>+ Sound change at ${at(S.t)}</button></div>`;
   h += sec('Mix', rng('ch.gain', 'Level', 0, 3, 0.05, v0.gain, ds) + rng('ch.pan', 'Pan', -1, 1, 0.05, typeof v0.pan === 'number' ? v0.pan : 0, ds) + rng('ch.reverb', 'Reverb', 0, 1, 0.02, v0.sends?.reverb ?? S.piece.mix.sends?.reverb ?? 0.2, ds));
   if (!ch.drum) {
     h += sec('Range', rng('ch.lo', 'Lowest', 20, 100, 1, v0.range[0], ds) + rng('ch.hi', 'Highest', 30, 110, 1, v0.range[1], ds), `${pName(v0.range[0], S.piece.key)} – ${pName(v0.range[1], S.piece.key)}`);
@@ -303,7 +305,7 @@ function panelKey(m: any) {
   const ds = `data-id="${m.id}"`, k = m.key;
   let h = crumbs([['Song', 'sel.song'], ['Key change', 'noop']]);
   h += head('Key change', esc(keyName(k)), [['At', at(m.at)]]);
-  h += sec('Key note', `<div class="keys">${Array.from({ length: 12 }, (_, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="key.tonic" ${ds} data-v="${i}" aria-pressed="${i === tonicPc(k)}">${spell(i, k)}</button>`).join('')}</div>`);
+  h += sec('Key note', `<div class="keys">${Array.from({ length: 12 }, (_, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="key.tonic" ${ds} data-v="${i}" aria-pressed="${i === tonicPc(k)}">${pretty(tonicName(i, k.scale))}</button>`).join('')}</div>`);
   h += sec('Mood', `<div class="modes">${MOODS.map((md) => `<button class="mrow" data-act="key.scale" ${ds} data-v="${md.scale}" aria-pressed="${md.id === moodOfKey(k)}"><i class="led"></i><b>${md.name}</b><span>${md.mode}</span></button>`).join('')}</div>`);
   return h + `<div class="acts"><button class="btn warn" data-act="mom.remove" ${ds}>Remove <kbd>⌫</kbd></button></div>` + atMoment(m.at);
 }
@@ -360,7 +362,7 @@ export function onAct(el: HTMLElement, value?: string) {
     // song
     case 'song.title': change('Rename', () => (P.meta.title = String(v))); return;
     case 'song.mood': change('Mood', () => (P.key = { ...P.key, scale: v })); return;
-    case 'song.tonic': change('Key note', () => (P.key = { ...P.key, tonic: ascii(spell(Number(v), { ...P.key })) })); return;
+    case 'song.tonic': change('Key note', () => (P.key = { ...P.key, tonic: tonicName(Number(v), P.key.scale) })); return;
     case 'song.bpm': change('Tempo', () => (P.view.gridBpm = clamp(Math.round(Number(v)), 30, 240))); return;
     case 'song.tempo': change('Tempo', () => { if (v === 'on') { P.view.gridBpm = P.view.gridBpm ?? 90; P.view.meter = P.view.meter ?? 4; } else delete P.view.gridBpm; }); return;
     case 'song.len': change('Length', () => (P.end = { ...P.end, at: Math.max(hasTempo() ? barSec() : 1, songEnd() + Number(v) * (hasTempo() ? barSec() : 2)) })); return;
@@ -492,7 +494,9 @@ export function onAct(el: HTMLElement, value?: string) {
     case 'lv.over': change('Ramp', () => (m.over = Math.max(0, Number(v)))); return;
     case 'snd.preset': change('Sound', () => (m.preset = String(v))); return;
     case 'snd.fade': change('Fade', () => (m.fade = Math.max(0, Number(v)))); return;
-    case 'key.tonic': change('Key', () => (m.key = { ...m.key, tonic: ascii(spell(Number(v), m.key)) })); return;
+    case 'key.add': { let nid = ''; change('Key change', () => { const k = keyAtT(S.t); nid = newIdSafe(); P.moments.push({ id: nid, type: 'key', at: S.t, key: { tonic: tonicName(tonicPc(k) + 5, k.scale), scale: k.scale } }); }); if (nid) select({ kind: 'moment', id: nid }); return; }
+    case 'snd.add': { let nid = ''; change('Sound change', () => { nid = newIdSafe(); const cur = voices()[0]?.timbre; P.moments.push({ id: nid, type: 'timbre', at: S.t, target: { part }, preset: cur === 'bell' ? 'glass' : 'bell', fade: 1 }); }); if (nid) select({ kind: 'moment', id: nid }); return; }
+    case 'key.tonic': change('Key', () => (m.key = { ...m.key, tonic: tonicName(Number(v), m.key.scale) })); return;
     case 'key.scale': change('Key', () => (m.key = { ...m.key, scale: v })); return;
     // drums
     case 'beat.use': case 'beat.own': case 'beat.preset': case 'beat.cell': case 'beat.name': beatAct(act, el, String(v)); return;

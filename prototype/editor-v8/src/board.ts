@@ -230,7 +230,9 @@ function drawKeyBand(k: ReturnType<typeof tokens>) {
     const km = S.model.keys.find((m) => Math.abs(m.at - kc.t) < 1e-6);
     const on = (S.sel?.kind === 'moment' && km && S.sel.id === km.id) || (!S.sel && i === 0 && false);
     g.strokeStyle = on ? k.accent : k.rule; g.strokeRect(a + 0.5, y + 0.5, b - a - 1, h - 1);
+    g.save(); g.beginPath(); g.rect(a, y, b - a - 2, h); g.clip();
     label(keyName(kc.key), a + 4, y + h / 2, on ? k.accent : k.ink2, '9.5px');
+    g.restore();
     HITS.push({ x: a, y, w: b - a, h, kind: 'key', data: km ? km.id : null });
   });
 }

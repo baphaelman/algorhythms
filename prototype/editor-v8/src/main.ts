@@ -19,6 +19,7 @@ export function loadPiece(p: any, id = 'file') {
   S.undo = []; S.redo = []; S.sel = null; S.focusPart = null; S.t = 0;
   S.cam = { start: 0, window: 30, fit: true };
   S.drawPart = null; S.tool = 'select';
+  overlay.ghost = null; overlay.stroke = null;
   recompile();
   lastLoaded = { raw: JSON.parse(JSON.stringify(p)), id };
   renderAll();

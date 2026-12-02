@@ -93,4 +93,9 @@ module.exports = async (page, ed) => {
   assert.equal(d.bars[2], 'B'); assert(d.patterns.B.rows[Object.keys(d.patterns.B.rows)[1]][14] > 0, 'fill hit');
   assert.equal(p.moments.filter(m => m.beatGen === 'Drums' && m.type === 'pulse').length, 3, 'one pulse per drum line');
   await ed.shot('drums');
+  // the saved piece is a valid piece (parsePiece) and reopens unchanged, unknown fields included
+  const text = await page.evaluate(() => window.__editor.exportSong());
+  assert.equal(await page.evaluate(t => window.__editor.importSong(t), text), true);
+  assert.equal(await page.evaluate(() => window.__editor.lastLoadedEqual()), true);
+  assert.deepEqual(JSON.parse(await page.evaluate(() => window.__editor.exportSong())), JSON.parse(text));
 };
