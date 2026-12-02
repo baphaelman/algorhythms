@@ -69,6 +69,14 @@ const { chromium } = require(path.join(root, 'node_modules/@playwright/test'));
       if (alt) await page.keyboard.up('Alt');
       await pause();
     },
+    // wheel over a point: scrolls the score when zoomed in; with meta, zooms around the point
+    wheel: async (p, dy, { dx = 0, meta = false } = {}) => {
+      await page.mouse.move(p.x, p.y);
+      if (meta) await page.keyboard.down('Meta');
+      await page.mouse.wheel(dx, dy);
+      if (meta) await page.keyboard.up('Meta');
+      await pause();
+    },
     key: async (k, times = 1) => { for (let i = 0; i < times; i++) await page.keyboard.press(k); await pause(); },
     type: async (selector, text) => { await page.fill(selector, text); await page.press(selector, 'Enter'); await pause(); },
     pick: async (selector, value) => { await page.selectOption(selector, value); await pause(150); },

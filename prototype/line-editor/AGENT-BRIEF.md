@@ -53,9 +53,10 @@ module.exports = async (page, ed) => {
 - `noteAt('Lead', 1, 4)`: the 4th note on Lead line 1. `noteEnd()`: the selected melody note's length handle.
 - `chordAt('Song', 2)`, `chordEdge('Song', 2)`, `addChord('Song')`: chords on a strip. A channel's own strip goes by its name.
 - `beatRow(5)`: bar 5 in the drums' BEAT row. `drumCell('Snare', 5, 13)`: step 13 of bar 5.
-- `ruler('5:1')`: the bar ruler (moves the playhead).
+- `ruler('5:1')`: the bar ruler. A click there moves the playhead; a drag selects whole bars (`ed.drag([ruler('5:2'), ruler('8:2')])`), and ⇧-click extends them. Then ⌘D repeats the bars, ⌘C copies, ⌘V pastes over them, ⌫ deletes them (`ed.key('Meta+d')`).
+- `view()`: the time axis, `{ ppb, fit, from, to }` (pixels per beat; the beats in view). Zoom with `ed.key('Meta+=')`, `ed.key('Meta+-')`, `ed.key('Meta+0')` (Fit), the − FIT + buttons under the score (`#z-in`, `#z-fit`, `#z-out`), or `ed.wheel(point, dy, { meta: true })`. Zoomed in, `ed.wheel(point, dy)` scrolls. Every point helper scrolls its target into view before it returns, so zoom first, then ask for points.
 
-The other helpers are `ed.click(point or selector)`, `ed.dblclick`, `ed.drag(points, { alt, shift })`, `ed.key(key, times)`, `ed.type(selector, text)`, `ed.pick(selector, value)`, `ed.shot(label)` and `ed.state()`.
+The other helpers are `ed.click(point or selector)`, `ed.dblclick`, `ed.drag(points, { alt, shift })`, `ed.key(key, times)`, `ed.type(selector, text)`, `ed.pick(selector, value)`, `ed.wheel(point, dy, { dx, meta })`, `ed.shot(label)` and `ed.state()`.
 
 Panel controls are buttons with `data-act` attributes, for example `button[data-act="chord.pick"][data-root="9"][data-q="m"]`. The hint line under the score lists the keys for the current selection.
 
@@ -87,3 +88,7 @@ In `prototype/line-editor/runs/<YYYY-MM-DD>-<slug>/`:
   6. **Bugs:** anything broken, with steps to reproduce.
 
 End your final message with your top five suggestions, one line each.
+
+## Checks (for builders changing the prototype)
+
+`checks/` holds steps files that test the prototype's own behaviour (song length, note hit-testing, harmony copies, bar ranges, drum ranges, spelling, zoom, drawing, layout). `prototype/line-editor/checks/run.sh [name ...]` runs them headless and muted on a copy of Harbour Lights; it never writes to `runs/`.

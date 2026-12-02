@@ -388,26 +388,36 @@ dialog b { font-weight: 500; color: var(--accent); }
   <p>The editor is the score: lines of sound moving through time, pitch up, time across. You don't need to know music to use it; if you do, every name and number is one click away. Two songs are loaded (top right): Night Bus and Long Exposure, plus an empty one.</p>
   <h3>Select</h3>
   <ol>
-    <li><b>Click a line</b> to pick the note under the pointer. The whole line lights up across the piece; the note you clicked is brightest. The inspector shows the note, then its melody or chord, then the moment.</li>
+    <li><b>Click a line</b> to pick the note under the pointer, anywhere along it. The whole line lights up across the piece; the note you clicked is brightest. The inspector shows the note, then its melody or chord, then the moment. Where two lines meet, the click goes to the selected line, then to the melody, so pick a line by its chip (L1, L2…) to reach the one underneath.</li>
     <li><b>⌫ removes only that note.</b> In a chord, that line rests there and the others keep playing. In a melody, the note goes. The selection steps back to the moment.</li>
     <li><b>↑ ↓</b> step the note through the key (⇧ an octave, ⌥ a semitone); <b>← →</b> walk along the line; <b>Esc</b> steps out.</li>
   </ol>
+  <h3>Time: zoom, scroll, bars</h3>
+  <ol>
+    <li><b>Zoom</b> with ⌘= and ⌘−, ⌘ + the wheel, a trackpad pinch, or − FIT + under the score. ⌘0 (Fit) shows the whole song. Zoomed in, swipe sideways or use the wheel to scroll; while playing, the view follows the playhead.</li>
+    <li><b>Length</b> is the song's own setting: Song → Length (− +, or type a number of bars). A strip's + adds a bar too: that strip gets a chord that usually comes next, the others repeat their last chord. Changing a chord's length never changes the song's.</li>
+    <li><b>Bars:</b> click the ruler to move the playhead; drag across it to select bars (⇧-click extends). Then <b>⌘D</b> repeats them right after, <b>⌘C</b> copies, <b>⌘V</b> pastes over the selected bars (the song grows if it must), <b>⌫</b> deletes them. Bars carry every strip's chords, the melody notes that start in them and the drum bars; channels' entry and exit move with them.</li>
+  </ol>
   <h3>Chords</h3>
   <ol>
-    <li>The strip above the lines holds the song's chords; each chord is a moment. Click one to change it in the chord matrix: each chord says what it does (HOME, DRIFT, SHADOW), with its name and numeral. Chords outside the key are in the Any chord grid, and Bass sets the lowest note (D/F♯). <b>← →</b> walk along the strip.</li>
-    <li><b>The colours</b> are what a chord does in the key. Green, HOME: at rest (I, iii, vi; in minor keys also ♭III, ♭VI). Amber, AWAY: moving off home (ii, IV, ♭II, ♭VII). Red, PULL: tension that wants to go home (V, vii°, diminished). A loop that ends on red pulls you back to the start.</li>
-    <li><b>Several sets of chords:</b> a chord channel can take its own chords (channel → Chords from → + Own chords). It gets its own strip, labelled with the channels that follow it, and moves on its own: faster, a held drone, or other chords over the song. Long Exposure does this: the pad changes every two bars on the song strip, the keys every bar on theirs.</li>
+    <li>The strip above the lines holds the song's chords; each chord is a moment. Click one to change it in the chord matrix: each chord says what it does (HOME, AWAY, PULL), with its name and numeral. Chords outside the key are in the Any chord grid, and Bass sets the lowest note (D/F♯). <b>← →</b> walk along the strip.</li>
+    <li><b>Length:</b> a longer chord covers the chords after it; a shorter one hands its time to the next chord (the last chord of a strip is followed by a copy of itself). Split halves a chord; Remove gives its time to the chord before.</li>
+    <li><b>The colours</b> are what a chord does in the key's mood. Green, HOME: at rest: I, iii, vi; also ♭III and ♭VI in Sad and Dark, and ♭III in Soft. Amber, AWAY: moving off home: ii, IV, ♭VII, and every <i>borrowed</i> chord, whose root is outside the mood's scale (♭VI and ♭III in Bright, Dreamy and Warm keys). Red, PULL: tension that wants to go home: V, vii°, any diminished or augmented chord. A loop that ends on red pulls you back to the start.</li>
+    <li><b>Names follow the key:</b> notes and chords are spelled from the key's letters (B♭ in D major, not A♯; G♯ in A minor). Typing accepts # and b as well as ♯ and ♭.</li>
+    <li><b>Several sets of chords:</b> a chord channel can take its own chords (channel → Chords from → + Own chords). It gets its own strip, labelled with the channels that follow it, and moves on its own: faster, a held drone, or other chords over the song. Bars where none of its channels play are greyed out. Long Exposure does this: the pad changes every two bars on the song strip, the keys every bar on theirs.</li>
   </ol>
   <h3>Melodies</h3>
   <ol>
-    <li><b>D</b> and drag to draw. Notes snap to the key and the beat; a flat stroke is one long note, steps are several; ⌥-drag erases.</li>
-    <li>"Plays on" routes a melody to the channel's lines: L2 at Octave up or Harmony above gives two lines, one melody.</li>
+    <li><b>D</b> and drag to draw. Notes snap to the key and to the grid (Note ¼ ½ 1 2 4 beats, keys 1–5). Each grid cell takes the pitch the pointer has when it leaves the cell, so you can correct a note before moving on; a flat stroke is one long note. ⌥-drag erases.</li>
+    <li>Each melody note is drawn on its own, with a tick where it starts; a glide shows as a diagonal from the note before.</li>
+    <li>"Plays on" routes a melody to the channel's lines; + Line adds one an octave up. Harmony above or below picks the nearest note of the song's chord, 2 to 9 semitones away.</li>
+    <li><b>Copies:</b> a line that plays the melody shifted (octave, harmony) is a copy. Changing a copy's pitch moves only that line's note ("Back to harmony" undoes it; "Edit the melody note" jumps to the source). ⌫ on a copy rests that line there. Moving a copy in time moves the melody note, since they share their timing.</li>
   </ol>
   <h3>Drums</h3>
   <ol>
     <li><b>Make them:</b> + Channel (left column) → Drums. You get Kick, Snare and Hats playing pattern A in every bar, and the bar's editor opens.</li>
-    <li><b>The BEAT row</b> under the lines shows which pattern each bar plays (A · MAIN, B · FILL, or nothing). Click a bar to edit its pattern; click cells in the rows to add or remove hits.</li>
-    <li><b>Change one bar:</b> bars that share a pattern change together, and they're outlined while you edit. "Make this bar its own" gives the bar a copy to change alone; Night Bus's bar 8 is a fill made this way.</li>
+    <li><b>The BEAT row</b> under the lines shows which pattern each bar plays (A · MAIN, B · FILL, or nothing). Click a bar to edit its pattern, or drag across several bars to give them all one pattern. Click cells in the rows to add or remove hits. Rename a pattern in its Name field.</li>
+    <li><b>Change one bar:</b> bars that share a pattern change together, and they're outlined while you edit. "Make this bar its own" gives the bar (or the selected bars) a copy to change alone, named after its parent (Main 2); Night Bus's bar 8 is a fill made this way.</li>
   </ol>
   <h3>Not in this prototype</h3>
   <p>The real sound engine (these sounds are stand-ins), Wander, sound changes over time, key changes, saving.</p>
@@ -950,7 +960,7 @@ function renderScore() {
     }
     o.push(...edges);
     o.push(`<line class="gl-bar" x1="${G.x0}" x2="${xr}" y1="${y0 + h + 0.5}" y2="${y0 + h + 0.5}"/>`);
-    o.push(`<g class="addc" data-add="${tr.id}"><rect x="${f1(X(T) + 6)}" y="${y0 + 3}" width="30" height="${h - 6}"/><text x="${f1(X(T) + 17)}" y="${y0 + 23}">+</text><title>Append a chord</title></g>`);
+    o.push(`<g class="addc" data-add="${tr.id}"><rect x="${f1(X(T) + 6)}" y="${y0 + 3}" width="30" height="${h - 6}"/><text x="${f1(X(T) + 17)}" y="${y0 + 23}">+</text><title>Add a bar: this strip gets a chord that usually comes next; the other strips repeat their last chord</title></g>`);
   });
   // lines
   const lit = [], dots = [];
@@ -1294,7 +1304,7 @@ function panelMoment(c) {
   h += sec('Arrival', seg('chord.move', [['part', 'Channel default'], ['slide', 'Slide'], ['jump', 'Jump'], ['drift', 'Drift']], c.move ?? 'part')
     + (c.move && c.move !== 'jump' ? rng('chord.glide', 'Slide time', 0.05, 3, 0.05, c.glide ?? 0.45) : ''), 'slide lands on the beat');
   h += sec('Lines at this moment', `<div class="lines-list">${momentLines(c, tr)}</div>`, 'click a note to edit it');
-  h += `<div class="acts"><button class="btn" data-act="chord.hear">▶ Audition</button><button class="btn" data-act="chord.add">+ Append chord</button></div>`;
+  h += `<div class="acts"><button class="btn" data-act="chord.hear">▶ Audition</button><button class="btn" data-act="chord.add" title="Adds a bar to the song: this strip gets a chord that usually comes next; the other strips repeat their last chord">+ Bar with a chord</button></div>`;
   return h;
 }
 // drums
@@ -1367,7 +1377,8 @@ function renderHints() {
   const k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join('');
   let t;
   if (tool === 'draw') t = `<b>DRAW · ${esc((drawPart()?.name ?? '—').toUpperCase())}</b>  drag to write notes · snaps to key and beat · ${k('⇧')}any note · ${k('⌥')}erase · ${k('1 5')}length · ${k('Esc')}done`;
-  else if (sel?.kind === 'note') t = `<b>NOTE</b>  ${k('↑ ↓')}step in key · ${k('⇧')}octave · ${k('⌥')}semitone · drag to move · ${k('← →')}along the line · ${k('⌫')}remove this note only · ${k('Esc')}moment`;
+  else if (sel?.kind === 'note') t = findSel()?.n.copy ? `<b>NOTE · COPY</b>  ${k('↑ ↓')}move this line's note only · drag to move · ${k('← →')}along the line · ${k('⌫')}rest on this line · ${k('Esc')}moment`
+    : `<b>NOTE</b>  ${k('↑ ↓')}step in key · ${k('⇧')}octave · ${k('⌥')}semitone · drag to move · ${k('← →')}along the line · ${k('⌫')}remove this note only · ${k('Esc')}moment`;
   else if (sel?.kind === 'moment') t = `<b>MOMENT</b>  pick in the chord matrix · ${k('← →')}other chords on this strip · drag a right edge to move the change · ${k('⌫')}remove · ${k('Esc')}back`;
   else if (sel?.kind === 'bars') t = `<b>${barsLabel(range(...barsSel())).toUpperCase()}</b>  ${k('⌘D')}repeat · ${k('⌘C')}copy · ${k('⌘V')}paste here · ${k('⌫')}delete bars · ⇧-click the ruler to extend · ${k('Esc')}song`;
   else if (sel?.kind === 'line') t = `<b>LINE</b>  click a note on the line to edit it · ${k('Esc')}channel`;
@@ -1376,7 +1387,7 @@ function renderHints() {
   else if (sel?.kind === 'dbar') {
     const dp = drumsPart(), pid = dbarPid(), list = dbarList(), others = pid ? barsUsing(dp, pid).filter(x => !list.includes(x)) : [];
     t = `<b>BEAT · ${barsLabel(list).toUpperCase()}</b>  click cells in the rows to add or remove hits${others.length ? ` · pattern ${pid} also plays in the outlined bars` : ''} · drag across the BEAT row for several bars · ${k('← →')}other bars · ${k('⌫')}empty ${list.length > 1 ? 'these bars' : 'this bar'} · ${k('Esc')}back`;
-  } else t = `<b>READY</b>  click a line to edit a note · click a chord above the lines · ${k('D')}draw a melody · ${k('Space')}play · Manual explains the rest`;
+  } else t = `<b>READY</b>  click a line to edit a note · click a chord above the lines · drag the ruler to select bars · ${k('⌘=')}zoom · ${k('D')}draw a melody · ${k('Space')}play · Manual explains the rest`;
   $('hints').innerHTML = t;
 }
 function renderTop() {
@@ -2378,7 +2389,8 @@ function describeSong() {
       out.push(`  L${li + 1}${p.lineMute[li] ? ' (muted)' : ''}: ${Ln.notes.length ? Ln.notes.map(n => `${barBeat(n.t0)} ${pName(n.p)}${n.out ? ' rest' : ''}${n.over ? ' moved' : ''}`).join(', ') : 'silent'}`);
     }
   }
-  for (const m of song.melodies) out.push(`MELODY "${m.name}" on ${partById(m.part)?.name} ${m.plays.map(x => `L${x.line + 1} ${x.shift}`).join(', ')} · starts ${barBeat(m.notes[0].at)}: ${melText(m)}`);
+  const edits = x => { const o = Object.keys(x.over || {}).length, r = Object.keys(x.out || {}).length; return o || r ? ` (${[o ? `${o} moved` : '', r ? `${r} resting` : ''].filter(Boolean).join(', ')})` : ''; };
+  for (const m of song.melodies) out.push(`MELODY "${m.name}" on ${partById(m.part)?.name} ${m.plays.map(x => `L${x.line + 1} ${x.shift}${edits(x)}`).join(', ')} · starts ${barBeat(m.notes[0].at)}: ${melText(m)}`);
   out.push(`NOW selected ${sel ? JSON.stringify(sel) : 'nothing (Song panel)'} · tool ${tool} · playhead ${barBeat(playhead)}`);
   return out.join('\n');
 }

@@ -1,0 +1,31 @@
+// H + bug 4: drag across the BEAT row, assign a pattern to the range, rename it, make bars their own.
+const { song, assert } = require('./lib.cjs');
+module.exports = async (page, ed) => {
+  await ed.drag([await ed.where('beatRow', 1), await ed.where('beatRow', 2), await ed.where('beatRow', 4)]);
+  let sel = await page.evaluate(() => window.__editor.selection());
+  assert(sel.kind === 'dbar' && sel.bar === 0 && sel.to === 3, 'dragged bars 1–4: ' + JSON.stringify(sel));
+  await ed.click('button[data-act="beat.assign"][data-v="A"]');
+  let s = await song(page), dp = s.parts.find(p => p.role === 'drums');
+  assert(dp.bars.slice(0, 4).every(x => x === 'A'), 'bars 1–4 play A');
+  await ed.type('#beat-name', 'Groove');
+  s = await song(page); dp = s.parts.find(p => p.role === 'drums');
+  assert(dp.patterns.A.name === 'Groove', 'pattern A renamed Groove');
+  await ed.click('button[data-act="beat.own"]');
+  s = await song(page); dp = s.parts.find(p => p.role === 'drums');
+  const l = dp.bars[0];
+  assert(l !== 'A' && dp.bars.slice(0, 4).every(x => x === l) && dp.patterns[l].name === 'Groove 2', `bars 1–4 own copy ${l} named ${dp.patterns[l].name}`);
+  await ed.click(await ed.where('beatRow', 17));
+  await ed.type('#beat-name', 'Main');
+  await ed.click('button[data-act="beat.own"]');
+  s = await song(page); dp = s.parts.find(p => p.role === 'drums');
+  assert(dp.patterns[dp.bars[16]].name === 'Main 2', 'bar 17 copy named after its parent: ' + dp.patterns[dp.bars[16]].name);
+  await ed.click(await ed.where('beatRow', 18));
+  await ed.click('button[data-act="beat.own"]');
+  s = await song(page); dp = s.parts.find(p => p.role === 'drums');
+  assert(dp.patterns[dp.bars[17]].name === 'Main 3', 'next copy is Main 3: ' + dp.patterns[dp.bars[17]].name);
+  await ed.drag([await ed.where('beatRow', 9), await ed.where('beatRow', 12)]);
+  await ed.key('Backspace');
+  s = await song(page); dp = s.parts.find(p => p.role === 'drums');
+  assert(dp.bars.slice(8, 12).every(x => x === null), '⌫ empties bars 9–12');
+  await ed.shot('drums');
+};
