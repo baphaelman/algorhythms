@@ -209,7 +209,7 @@ export function CameraField({
         testId="export-camera"
         onChange={(mode) => choose(ctl, mode)}
       />
-      <div className="field-row camera-hint" data-search-part>
+      <div className="field-row camera-hint">
         <small className="export-hint">{hint}</small>
         {value === 'auto' && (
           <button

@@ -137,12 +137,14 @@ test('Space toggles in a dialog and a number field, not in a text field', async 
   expect(await x.inputValue()).toBe(before);
 
   // A text field types the space.
-  const search = page.getByTestId('panel-search-poster');
-  await search.focus();
+  const text = page.getByTestId('sel-text');
+  const was = await text.inputValue();
+  await text.focus();
+  await page.keyboard.press('End');
   await page.keyboard.type('a b');
-  await expect(search).toHaveValue('a b');
+  await expect(text).toHaveValue(`${was}a b`);
   await notPlaying(page);
-  await search.fill('');
+  await text.fill(was);
 
   // The Video workspace: Space plays the video (and the music).
   await switchMode(page, 'Video');
