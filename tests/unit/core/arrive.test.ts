@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { compile, compileWithTrace } from '../../../src/core/compiler/compile';
 import { createIncrementalCompiler } from '../../../src/core/compiler/incremental';
 import { sharedEnd } from '../../../src/core/compiler/glide';
@@ -47,6 +48,7 @@ function loadExample(file: string): Piece {
 function forceSpread(p: Piece): Piece {
   const q = structuredClone(p);
   q.defaults.glide.arrive = 'spread';
+  q.defaults.fades = { ...FADES_CLASSIC }; // M13: pinned before fades by default
   for (const m of q.moments) if (m.glide) m.glide.arrive = 'spread';
   return q;
 }

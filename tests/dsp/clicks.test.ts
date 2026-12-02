@@ -84,9 +84,10 @@ describe.each(TIMBRES)('click detector, %s', (timbre) => {
 
   it('catches a hard cut (positive control)', () => {
     // A hard splice (what a seek without the crossfade would do). How big its step is depends on
-    // the two waveform values that meet, so take the median over nine splice points.
+    // the two waveform values that meet, so take the median over 17 splice points (nine were too
+    // few once formant timbres got their own phases, M13: 0.89 vs a 0.94 threshold).
     const ratios: number[] = [];
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < 17; k++) {
       const a = Math.round((2 + k * 0.0371) * RATE);
       const b = Math.round((9 + k * 0.0293) * RATE);
       const spliced = new Float32Array(a + 2 * RATE);
@@ -95,9 +96,9 @@ describe.each(TIMBRES)('click detector, %s', (timbre) => {
       ratios.push(clickScore(spliced, a - 480, a + 480).ratio);
     }
     ratios.sort((x, y) => x - y);
-    const median = ratios[4];
+    const median = ratios[8];
     console.info(
-      `${timbre}: clean ${clean.toFixed(3)}, threshold ${threshold.toFixed(3)}, hard cut ${median.toFixed(2)} (median of 9)`,
+      `${timbre}: clean ${clean.toFixed(3)}, threshold ${threshold.toFixed(3)}, hard cut ${median.toFixed(2)} (median of 17)`,
     );
     // Two unrelated stretches of RMS σ meet with a median step of about 0.95σ, so a typical cut
     // need not clear 1.5× a low threshold (timbre changes with the redesigned bell: 0.93 vs 0.99);

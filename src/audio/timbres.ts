@@ -5,13 +5,13 @@
  * names fall back to `sine` (the compiler reports them; the engine just has to make sound).
  */
 
-import { BUILTIN_TIMBRES } from '../core/timbres';
+import { BUILTIN_TIMBRES, timbreNamed } from '../core/timbres';
 import type { Timbre } from '../core/types';
 import { buildWavetables, type WavetableSet } from '../dsp/wavetable';
 
-/** The definition a timbre name resolves to. */
+/** The definition a timbre name resolves to (a compiled vowel name too, core/syllables.ts). */
 export function resolveTimbre(name: string, timbres?: Record<string, Timbre>): Timbre {
-  return timbres?.[name] ?? BUILTIN_TIMBRES[name] ?? BUILTIN_TIMBRES.sine;
+  return timbreNamed(name, timbres) ?? BUILTIN_TIMBRES.sine;
 }
 
 /** A stable key for a timbre definition at a sample rate. */

@@ -1,6 +1,7 @@
 /**
  * Shared helpers for the compiler tests: piece builders and score checks.
  */
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { newPiece } from '../../../src/core/defaults';
 import { startChord } from '../../../src/core/migrations';
 import { evalSegment } from '../../../src/core/segment';
@@ -41,7 +42,11 @@ export function withStart(
   return c ? [c, ...rest] : rest;
 }
 
-/** A piece with `pool` voices (range 36..96), the given start pitches and moments. */
+/**
+ * A piece with `pool` voices (range 36..96), the given start pitches and moments. Fades are the
+ * classic (pre-M13) ones unless `fades` is given (`{}`: the defaults), so tests about other
+ * behaviour keep their timings.
+ */
 export function piece(opts: {
   seed?: number;
   pool?: number;
@@ -51,6 +56,7 @@ export function piece(opts: {
   end?: Piece['end'];
   range?: [Pitch, Pitch];
   key?: Piece['key'];
+  fades?: Piece['defaults']['fades'];
 }): Piece {
   const p = newPiece({ seed: opts.seed ?? 2611, poolSize: opts.pool ?? 12 });
   for (const v of p.voices) v.range = opts.range ?? [36, 96];
@@ -60,6 +66,7 @@ export function piece(opts: {
     (opts.moments ?? []).map((m, i) => ({ ...m, id: m.id ?? `m${i}` }) as Moment),
   );
   if (opts.glide) p.defaults.glide = { ...p.defaults.glide, ...opts.glide };
+  p.defaults.fades = { ...(opts.fades ?? FADES_CLASSIC) };
   if (opts.end) p.end = opts.end;
   if (opts.key) p.key = opts.key;
   return p;

@@ -3,7 +3,10 @@
  * tempo, the accent pattern's cells, and the lane's drawing of one pattern cycle. Pure.
  */
 
-import type { PulseMode, Seconds } from '../../core/types';
+import { partScope } from '../../core/parts';
+import { syllableTarget, VOWEL_NAMES } from '../../core/syllables';
+import { timbreNamed } from '../../core/timbres';
+import type { Piece, PulseMode, PulseMoment, Seconds } from '../../core/types';
 
 /** Longest pattern the editor builds. */
 export const MAX_PATTERN = 32;
@@ -126,4 +129,34 @@ export function patternSvg(pattern: readonly number[]): string {
 export function cycleShare(step: Seconds, patternLength: number, region: Seconds): number {
   if (!(region > 0) || !(step > 0)) return 100;
   return ((step * Math.max(1, patternLength)) / region) * 100;
+}
+
+/**
+ * The timbre a pulse's syllables start from (M13): the first voice it may target, as its voice
+ * sets it (timbre moments may change it later).
+ */
+export function syllableBase(m: PulseMoment, piece: Piece): string {
+  const scope = partScope(m.target);
+  const t = m.target;
+  const listed = t && t !== 'all' && 'voices' in t ? t.voices : null;
+  const v = piece.voices.find(
+    (x) =>
+      (listed === null || listed.includes(x.id)) &&
+      (scope === null || scope.names.includes(x.part ?? '') !== scope.except),
+  );
+  return v?.timbre ?? piece.voices[0]?.timbre ?? 'sine';
+}
+
+/** What each distinct syllable does on `base`: "dm → dm · ba → “ah” on choir". */
+export function syllableMap(list: readonly string[], base: string, piece: Piece): string {
+  const isTimbre = (n: string) => timbreNamed(n, piece.timbres) !== undefined && !n.includes('~');
+  const formants = (n: string) => (timbreNamed(n, piece.timbres)?.formants?.length ?? 0) > 0;
+  return [...new Set(list)]
+    .map((s) => {
+      const r = syllableTarget(s, base, isTimbre, formants);
+      if (r.kind === 'timbre') return `${s} → ${r.name}`;
+      if (r.kind === 'vowel') return `${s} → “${VOWEL_NAMES[r.vowel]}” on ${base}`;
+      return `${s} → nothing (${base} has no vowels)`;
+    })
+    .join(' · ');
 }

@@ -23,6 +23,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compile } from '../../src/core/compiler/compile';
+import { FADES_CLASSIC } from '../../src/core/compiler/fades';
 import { parsePiece } from '../../src/core/schema';
 import { audibleJson, canonicalJson, hashString } from './canonical';
 
@@ -44,9 +45,11 @@ const V1_COMPOSITIONS: Record<string, string> = {
 
 const examplePath = (f: string): string => join(ROOT, 'examples', f);
 
+/** Loaded with the classic (pre-M13) fades: these hashes pin the sound before fades by default. */
 function load(path: string) {
   const r = parsePiece(readFileSync(path, 'utf8'));
   if (!r.ok) throw new Error(`${path}: ${r.errors.join('; ')}`);
+  r.piece.defaults.fades = { ...FADES_CLASSIC };
   return r;
 }
 

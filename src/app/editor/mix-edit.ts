@@ -6,8 +6,9 @@
  * (`beginTimbreDrag` …): one undo entry, one update per frame.
  */
 
+import { FADES_CLASSIC, pieceFades, type Fades } from '../../core/compiler/fades';
 import { defaultMix } from '../../core/defaults';
-import type { MixSettings, ViewSettings } from '../../core/types';
+import type { MixSettings, Piece, ViewSettings } from '../../core/types';
 import type { Recipe } from './history';
 import { beatStep } from './snap';
 import { rawValueOf, roundFor, sameValue, type SliderControl } from './timbre-edit';
@@ -104,6 +105,24 @@ export const normaliseOf = (mix: MixSettings): 'all' | 'part' => mix.normalise ?
 /** A recipe setting the level normalisation; same piece when unchanged. */
 export function setNormalise(v: 'all' | 'part'): Recipe {
   return (p) => (normaliseOf(p.mix) === v ? p : { ...p, mix: { ...p.mix, normalise: v } });
+}
+
+/**
+ * The Fades switch (M13 K4, compiler/fades.ts): off when the piece's fades are the classic
+ * (pre-M13) ones, else on.
+ */
+export function fadesOn(piece: Pick<Piece, 'defaults'>): boolean {
+  const f = pieceFades(piece);
+  return !(Object.keys(FADES_CLASSIC) as (keyof Fades)[]).every((k) => f[k] === FADES_CLASSIC[k]);
+}
+
+/** A recipe for the Fades switch: on drops `defaults.fades` (the defaults), off writes classic. */
+export function setFades(on: boolean): Recipe {
+  return (p) => {
+    if (on ? p.defaults.fades === undefined : !fadesOn(p)) return p;
+    const { fades: _f, ...defaults } = p.defaults;
+    return { ...p, defaults: on ? defaults : { ...defaults, fades: { ...FADES_CLASSIC } } };
+  };
 }
 
 /** Whether a section holds the defaults (Sends also covers `panAuto`). */

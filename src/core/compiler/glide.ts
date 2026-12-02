@@ -74,6 +74,11 @@ export function sanitizeGlide(g: Partial<Glide> | undefined, fallback: Glide): G
   if (typeof g.land === 'boolean') out.land = g.land;
   if (g.order !== undefined && ORDERS.includes(g.order)) out.order = g.order;
   if (g.ease !== undefined && validEase(g.ease)) out.ease = g.ease;
+  // M13 roll: a positive interval; 0 turns off a default roll.
+  if (typeof g.roll === 'number' && Number.isFinite(g.roll) && g.roll >= 0) {
+    if (g.roll > 0) out.roll = g.roll;
+    else delete out.roll;
+  }
   return out;
 }
 

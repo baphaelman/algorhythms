@@ -255,6 +255,48 @@ export function setNoiseOn(on: boolean): TimbreFn {
         : without(t, 'noise');
 }
 
+/** Noise-only timbres (M13): the tone off or on (`noise.only`; a no-op without noise). */
+export function setNoiseOnly(only: boolean): TimbreFn {
+  return (t) => {
+    if (!t.noise || (t.noise.only === true) === only) return t;
+    return { ...t, noise: only ? { ...t.noise, only: true } : without(t.noise, 'only') };
+  };
+}
+
+/** Where the noise band sits: on the pitch (`undefined`), or fixed at `hz` (M13). */
+export function setNoiseHz(hz: number | undefined): TimbreFn {
+  return (t) => {
+    if (!t.noise || t.noise.hz === hz) return t;
+    return { ...t, noise: hz === undefined ? without(t.noise, 'hz') : { ...t.noise, hz } };
+  };
+}
+
+/** A fixed noise centre's slider (shown only while it is fixed). */
+export const NOISE_HZ_CONTROL: TimbreControl = {
+  id: 'noise-hz',
+  label: 'Noise centre',
+  section: 'noise',
+  path: ['noise', 'hz'],
+  min: 20,
+  max: 20000,
+  step: 1,
+  curve: 'log',
+  unit: ' Hz',
+};
+/** Where a fixed centre starts. */
+export const NOISE_HZ_ON = 6000;
+
+/** The partial phases (M13): 'auto' leaves `phase` out (low-crest with formants). */
+export type PhaseChoice = 'auto' | NonNullable<Timbre['phase']>;
+
+export function phaseOf(t: Timbre): PhaseChoice {
+  return t.phase ?? 'auto';
+}
+
+export function setPhase(p: PhaseChoice): TimbreFn {
+  return (t) => (phaseOf(t) === p ? t : p === 'auto' ? without(t, 'phase') : { ...t, phase: p });
+}
+
 /** The strike style: `auto` leaves `crisp` out (crisp from amount ≥ 0.5). */
 export type Strike = 'auto' | 'crisp' | 'soft';
 

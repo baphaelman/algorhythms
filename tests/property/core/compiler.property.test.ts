@@ -13,6 +13,7 @@ import {
   compileWithTrace as compileWithTraceRaw,
   type CompileTrace,
 } from '../../../src/core/compiler/compile';
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { CHECK_SAMPLES } from '../../../src/core/interrupt';
 import { pulseGainAt } from '../../../src/core/pulse';
 import { lifeAt, pitchAt } from '../../../src/core/query';
@@ -743,7 +744,13 @@ describe('compiler properties (§14)', () => {
       'timbre',
       fc.property(pieceArb({ parts: true }), (p0) => {
         // A fixed end, so a late change's fade does not move the end (the last activity).
-        const p: Piece = { ...p0, end: { at: 45, fade: 3 } };
+        // Classic fades: with M13 fades a struck timbre keeps its strike, so a timbre change
+        // moves fade-ins on purpose (tests/unit/core/fades.test.ts).
+        const p: Piece = {
+          ...p0,
+          end: { at: 45, fade: 3 },
+          defaults: { ...p0.defaults, fades: { ...FADES_CLASSIC } },
+        };
         const ids = new Set(p.moments.filter((m) => m.type === 'timbre').map((m) => m.id));
         const muted = {
           ...p,

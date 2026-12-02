@@ -25,6 +25,9 @@ export class TimbreExt {
   /** Noise level (0 = none) and relative bandwidth. */
   readonly noiseLevel: number;
   readonly noiseBandwidth: number;
+  /** Fixed noise centre in Hz (0 = the pitch), and 1 when the tone is off (M13). */
+  readonly noiseHz: number;
+  readonly noiseOnly: number;
   /** Additive partials (none = wavetable carrier): ratios, per-mip amplitudes and count. */
   readonly partialRatio: Float64Array;
   readonly partialAmp: Float64Array;
@@ -43,6 +46,8 @@ export class TimbreExt {
     this.fmTop = p.fmTop;
     this.noiseLevel = p.noiseLevel;
     this.noiseBandwidth = p.noiseBandwidth;
+    this.noiseHz = p.noiseHz;
+    this.noiseOnly = p.noiseOnly;
     this.partialRatio = set.partialRatio;
     this.partialAmp = set.partialAmp;
     this.nPartial = set.partialRatio.length;

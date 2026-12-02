@@ -30,6 +30,8 @@ import {
   resetSection,
   setMixAt,
   setNormalise,
+  fadesOn,
+  setFades,
   setPanAuto,
   type MixControl,
   type MixSection,
@@ -49,7 +51,10 @@ import {
   loadPreset,
   MAX_PARTIALS,
   MAX_STRIKE_PARTIALS,
+  NOISE_HZ_CONTROL,
+  NOISE_HZ_ON,
   PARTIAL_CONTROL,
+  phaseOf,
   positionOf,
   removePartial,
   removeStrikePartial,
@@ -61,7 +66,10 @@ import {
   setAt,
   setFmOn,
   setHarmonic,
+  setNoiseHz,
   setNoiseOn,
+  setNoiseOnly,
+  setPhase,
   setStrike,
   setStrikePartial,
   SLIDER_STEPS,
@@ -81,6 +89,7 @@ import {
   type LoadTarget,
   type SliderControl,
   type SoundTab,
+  type PhaseChoice,
   type Strike,
   type StrikeField,
   type TimbreControl,
@@ -500,16 +509,41 @@ function MixRow({
  * Master FX (§8.6): reverb, delay, default sends and auto pan, tone, glue and width; each with a
  * Reset to the defaults. Applies to the whole piece; heard live (the engine smooths every change).
  */
-function Master({ mix, view, parts }: { mix: MixSettings; view: ViewSettings; parts: boolean }) {
+function Master({
+  mix,
+  view,
+  parts,
+  fades,
+}: {
+  mix: MixSettings;
+  view: ViewSettings;
+  parts: boolean;
+  fades: boolean;
+}) {
   return (
     <>
       <p className="sd-hint sd-group" data-testid="master">
         The whole piece's effects, after every note. The limiter is always on (ceiling{' '}
         <span data-testid="mx-limiter">{mix.limiter.ceilingDb} dBFS</span>).
       </p>
-      {parts && (
-        <fieldset className="sd-section" data-section="mix-level">
-          <legend>Level</legend>
+      <fieldset className="sd-section" data-section="mix-level">
+        <legend>Level</legend>
+        <label className="sd-row" data-search="fades fade in out soft rests">
+          <span className="sd-label">Fades</span>
+          <input
+            type="checkbox"
+            aria-label="Fades"
+            className="sd-span"
+            data-testid="mx-fades"
+            checked={fades}
+            onChange={(e) => edit(setFades(e.target.checked), 'Fades')}
+          />
+        </label>
+        <p className="sd-hint sd-wide">
+          On: a chord from silence fades in, rests fade out and back in, level jumps ramp. Off:
+          notes cut in and out.
+        </p>
+        {parts && (
           <label className="sd-row" data-search="">
             <span className="sd-label">Level normalisation</span>
             <select
@@ -525,12 +559,14 @@ function Master({ mix, view, parts }: { mix: MixSettings; view: ViewSettings; pa
             </select>
             <span />
           </label>
+        )}
+        {parts && (
           <p className="sd-hint sd-wide">
             By part: a part joining doesn't lower the others. Whole mix: every line shares one
             level.
           </p>
-        </fieldset>
-      )}
+        )}
+      </fieldset>
       {MIX_SECTIONS.map(([section, title]) => (
         <fieldset key={section} className="sd-section" data-section={`mix-${section}`}>
           <legend>
@@ -796,7 +832,12 @@ export function SoundDrawer() {
       >
         <PanelSearch scope="sound" label="the sound drawer" priority={1}>
           {tab === 'master' ? (
-            <Master mix={piece.mix} view={piece.view} parts={hasParts(piece)} />
+            <Master
+              mix={piece.mix}
+              view={piece.view}
+              parts={hasParts(piece)}
+              fades={fadesOn(piece)}
+            />
           ) : (
             <TimbreBody timbre={timbre} name={name} />
           )}
@@ -923,7 +964,24 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
   return (
     <>
       <Partials timbre={timbre} name={name} />
-      <Section title="Shape" section="shape" timbre={timbre} name={name} />
+      <Section title="Shape" section="shape" timbre={timbre} name={name}>
+        <label className="sd-row" data-search="phases crest">
+          <span className="sd-label">Phases</span>
+          <select
+            aria-label="Phases"
+            className="sd-span"
+            data-testid="ts-phase"
+            value={phaseOf(timbre)}
+            onChange={(e) =>
+              edit(timbreRecipe(name, setPhase(e.target.value as PhaseChoice)), 'Phases')
+            }
+          >
+            <option value="auto">Auto ({timbre.formants?.length ? 'low crest' : 'fixed'})</option>
+            <option value="low-crest">Low crest</option>
+            <option value="fixed">Fixed</option>
+          </select>
+        </label>
+      </Section>
       <Section
         title="FM"
         section="fm"
@@ -938,7 +996,47 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
         timbre={timbre}
         name={name}
         toggle={{ on: timbre.noise !== undefined, set: setNoiseOn }}
-      />
+      >
+        <label className="sd-row" data-search="tone noise only percussion">
+          <span className="sd-label">Tone</span>
+          <input
+            type="checkbox"
+            aria-label="Tone (off: noise only)"
+            className="sd-span"
+            data-testid="ts-noise-tone"
+            disabled={timbre.noise === undefined}
+            checked={timbre.noise?.only !== true}
+            onChange={(e) =>
+              edit(timbreRecipe(name, setNoiseOnly(!e.target.checked)), 'Tone on/off')
+            }
+          />
+        </label>
+        <label className="sd-row" data-search="noise centre center hz">
+          <span className="sd-label">Noise on</span>
+          <select
+            aria-label="Noise centre"
+            className="sd-span"
+            data-testid="ts-noise-centre"
+            disabled={timbre.noise === undefined}
+            value={timbre.noise?.hz === undefined ? 'pitch' : 'fixed'}
+            onChange={(e) =>
+              edit(
+                timbreRecipe(
+                  name,
+                  setNoiseHz(e.target.value === 'fixed' ? NOISE_HZ_ON : undefined),
+                ),
+                'Noise centre',
+              )
+            }
+          >
+            <option value="pitch">the pitch</option>
+            <option value="fixed">a fixed centre</option>
+          </select>
+        </label>
+        {timbre.noise?.hz !== undefined && (
+          <Row ctl={NOISE_HZ_CONTROL} timbre={timbre} name={name} />
+        )}
+      </Section>
       <Section title="Articulation" section="articulation" timbre={timbre} name={name}>
         <label className="sd-row" data-search="">
           <span className="sd-label">Strike</span>

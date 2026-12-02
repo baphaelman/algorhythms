@@ -328,6 +328,34 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               ]
+            },
+            "roll": {
+              "description": "Struck timbres re-strike every `roll` s while gliding (0: off).",
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": {}
+        },
+        "fades": {
+          "description": "Fades (M13): establishing fade-in, tune rest fade-out and comeback, shortest level ramp (s).",
+          "type": "object",
+          "properties": {
+            "establish": {
+              "type": "number",
+              "minimum": 0
+            },
+            "restOut": {
+              "type": "number",
+              "minimum": 0
+            },
+            "restIn": {
+              "type": "number",
+              "minimum": 0
+            },
+            "levelMin": {
+              "type": "number",
+              "minimum": 0
             }
           },
           "additionalProperties": {}
@@ -557,6 +585,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "fadeIn": {
+                "description": "Fade-in when it establishes from silence (M13; absent: the piece default).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "chord"
@@ -748,6 +781,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1023,6 +1060,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "fadeIn": {
+                "description": "Fade-in when it establishes from silence (M13; absent: the piece default).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "unison"
@@ -1214,6 +1256,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1485,6 +1531,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -1828,6 +1878,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2101,6 +2155,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2386,6 +2444,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -2666,6 +2728,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3024,6 +3090,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3315,6 +3385,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3576,6 +3650,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -3721,6 +3799,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "minOver": {
+                "description": "Shortest ramp (M13; absent: the piece default, 30 ms).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "level"
@@ -3912,6 +3995,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4173,6 +4260,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4289,6 +4380,17 @@ This is the *input* form: fields with defaults are optional here.
               "strike": {
                 "description": "Each hit re-strikes the timbre's articulation (absent: true).",
                 "type": "boolean"
+              },
+              "syllables": {
+                "description": "Per-hit syllables cycling with the steps: a timbre name, or a vowel on a formant timbre.",
+                "minItems": 1,
+                "maxItems": 256,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
               }
             },
             "required": [
@@ -4302,6 +4404,16 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "restOut": {
+                "description": "Fade-out at its rests (M13; absent: 0.2 s).",
+                "type": "number",
+                "minimum": 0
+              },
+              "restIn": {
+                "description": "Fade-in of a note after a rest (M13; absent: 50 ms).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "tune"
@@ -4493,6 +4605,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -4843,6 +4959,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -5157,6 +5277,10 @@ This is the *input* form: fields with defaults are optional here.
                         "additionalProperties": {}
                       }
                     ]
+                  },
+                  "roll": {
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "additionalProperties": {}
@@ -5338,6 +5462,16 @@ This is the *input* form: fields with defaults are optional here.
                 "exclusiveMinimum": 0,
                 "maximum": 8,
                 "description": "Band-pass width around f, as a fraction of f (Q = 1/bandwidth)."
+              },
+              "hz": {
+                "description": "Fixed band centre in Hz (absent: the pitch); the width is then a fraction of it.",
+                "type": "number",
+                "minimum": 20,
+                "maximum": 20000
+              },
+              "only": {
+                "description": "Tone off: the timbre is the noise alone.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -5449,6 +5583,14 @@ This is the *input* form: fields with defaults are optional here.
               ],
               "additionalProperties": {}
             }
+          },
+          "phase": {
+            "description": "Partial phases: fitted for a low crest factor, or one fixed sequence (absent: 'low-crest' with formants).",
+            "type": "string",
+            "enum": [
+              "low-crest",
+              "fixed"
+            ]
           },
           "drift": {
             "description": "Slow seeded random pitch (and amplitude) wander per voice.",
@@ -5623,6 +5765,46 @@ This is the *input* form: fields with defaults are optional here.
         }
       },
       "additionalProperties": {}
+    },
+    "lineGains": {
+      "description": "One line louder (M13): dB on the top, bottom or n-th note of a part.",
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            ]
+          },
+          "db": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 24
+          }
+        },
+        "required": [
+          "part",
+          "line",
+          "db"
+        ],
+        "additionalProperties": {}
+      }
     },
     "end": {
       "default": {},
