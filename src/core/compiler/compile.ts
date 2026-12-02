@@ -389,6 +389,30 @@ function arrivalOf(run: VoiceRun): Seconds {
   return end;
 }
 
+/**
+ * M13: level changes ramped longer than asked only by the shortest-ramp rule (`levelMin`,
+ * `minOver`). Module-wide, so entries an incremental compile reuses stay marked.
+ */
+const STRETCHED = new WeakSet<object>();
+
+/**
+ * A level ramp stretched by the shortest-ramp rule ends where the line's next level change
+ * starts, so that one ramps from the level asked for (a duck, then a swell 10 ms later). In
+ * `finish`, not the simulation: a later moment reaching back would break incremental compiles.
+ * New array and entries when something is cut (the timeline is shared with checkpoints).
+ */
+function landStretched(L: VoiceRun['level']): VoiceRun['level'] {
+  let out: VoiceRun['level'] | null = null;
+  for (let i = 0; i + 1 < L.length; i++) {
+    const c = L[i];
+    const next = L[i + 1].t;
+    if (!STRETCHED.has(c) || next <= c.t || next >= c.t + c.over) continue;
+    out ??= L.slice();
+    out[i] = { t: c.t, gain: c.gain, over: next - c.t };
+  }
+  return out ?? L;
+}
+
 /** The simulation. Exported for incremental.ts only; use `compile`. */
 export class Compiler {
   /**
@@ -1014,6 +1038,7 @@ export class Compiler {
           this.noEffect(m, vs, this.sortedActive());
         }
         const change = { t: T, gain: m.gain, over };
+        if (over > asked) STRETCHED.add(change);
         const entry = over > asked ? { t: T, gain: m.gain, over: asked } : change;
         let ramp = asked;
         for (const v of vs) {
@@ -3372,7 +3397,7 @@ export class Compiler {
         lives,
         segments,
         timbre: timbres[run.index],
-        level: run.level,
+        level: landStretched(run.level),
         gain: typeof def.gain === 'number' && Number.isFinite(def.gain) ? def.gain : 1,
         pan: def.pan === undefined ? 'auto' : def.pan,
         mute: !!def.mute,

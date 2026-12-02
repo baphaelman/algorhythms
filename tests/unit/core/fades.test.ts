@@ -236,4 +236,29 @@ describe('shortest level ramp', () => {
     const s = compile(make([level(0.03)], DEFAULT, [48, 60]));
     for (const v of sounding(s.voices)) expect(v.level.find((c) => c.t === 0.03)?.over).toBe(0.03);
   });
+
+  it('a stretched ramp ends at the next level change, which ramps from the asked level', () => {
+    // A duck then a swell 10 ms later (Switchyard's Break): the swell starts from the duck's 0.1.
+    const duck = level(3, { gain: 0.1 });
+    const swell = { type: 'level', at: 3.01, gain: 0.5, over: 2 } as MomentInput;
+    const s = compile(make([duck, swell], DEFAULT, [48, 60]));
+    for (const v of sounding(s.voices)) {
+      const at3 = v.level.filter((c) => c.t >= 3);
+      expect(at3).toEqual([
+        { t: 3, gain: 0.1, over: expect.closeTo(0.01, 9) as number },
+        { t: 3.01, gain: 0.5, over: 2 },
+      ]);
+    }
+    // A longer asked ramp is not cut short; neither is a ramp the next change doesn't interrupt.
+    const long = compile(
+      make([level(3, { gain: 0.1, over: 0.02, minOver: 0 }), swell], DEFAULT, [48, 60]),
+    );
+    for (const v of sounding(long.voices)) expect(v.level.find((c) => c.t === 3)?.over).toBe(0.02);
+    const later = compile(make([duck, { ...swell, at: 3.5 }], DEFAULT, [48, 60]));
+    for (const v of sounding(later.voices)) expect(v.level.find((c) => c.t === 3)?.over).toBe(0.03);
+    // Incremental compiles agree (the cut is made in `finish`).
+    const inc = createIncrementalCompiler();
+    inc.compile(make([duck, { ...swell, at: 3.5 }], DEFAULT, [48, 60]));
+    expect(inc.compile(make([duck, swell], DEFAULT, [48, 60])).voices).toEqual(s.voices);
+  });
 });
