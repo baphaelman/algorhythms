@@ -63,8 +63,8 @@ import {
 } from '../poster-sync';
 import { lastEntry, undo, useEditor } from '../editor/history';
 import type { ExportForm } from '../export-options';
-import { togglePlay, usePlayer } from '../store';
-import { setDialogSpace } from '../space-key';
+import { usePlayer } from '../store';
+import { Scrubber } from './Transport';
 import {
   ArtboardOverlay,
   disarmTextTool,
@@ -91,8 +91,8 @@ export function backToMusic(): void {
 }
 
 /**
- * The workspace's top bar items (in the transport): Back to music, Poster | Video (the workspace
- * switches in place) and, in Poster, Revert.
+ * The workspace's top bar items (in the transport, after Play): Back to music, Poster | Video
+ * (the workspace switches in place) and, in Poster, the position slider.
  */
 export function WorkspaceBar() {
   const surface = useExportSurface((s) => s.surface);
@@ -113,6 +113,8 @@ export function WorkspaceBar() {
         ← Back to music
       </button>
       <ExportModeSwitch value={surface === 'video' ? 'video' : 'poster'} onChange={switchMode} />
+      {/* Poster's playtime bar (the Video workspace has its timeline). */}
+      {surface === 'poster' && <Scrubber testId="poster-scrubber" className="scrub ws-scrub" />}
     </div>
   );
 }
@@ -513,8 +515,6 @@ export function PosterWorkspace() {
   const root = useRef<HTMLElement>(null);
   const running = run.status === 'running';
   useFocusRescue(root, true);
-  // Space plays and pauses, as in the video dialog (a text field still types it).
-  useEffect(() => setDialogSpace(togglePlay), []);
   useEffect(
     () => () =>
       useWorkspace.setState({ selected: null, editing: null, layout: null, guides: null }),

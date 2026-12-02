@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  dialogSpace,
   isSpace,
-  setDialogSpace,
+  setSurfaceSpace,
   spaceKey,
+  surfaceSpace,
   typesSpace,
   type SpaceHeld,
 } from '../../../src/app/space-key';
@@ -27,7 +27,6 @@ describe('typesSpace', () => {
     for (const t of [
       el('input', 'text'),
       el('input', 'search'),
-      el('input', 'number'),
       el('textarea'),
       el('div', '', true),
     ]) {
@@ -40,6 +39,8 @@ describe('typesSpace', () => {
       el('input', 'radio'),
       el('input', 'range'),
       el('input', 'button'),
+      // Number fields take no spaces (integrator, 2026-12-01).
+      el('input', 'number'),
       el('a'),
       el('canvas'),
       BODY,
@@ -117,21 +118,17 @@ describe('spaceKey', () => {
     expect(spaceKey(up(el('input', 'text')), held, EDITOR).toggle).toBe(true);
   });
 
-  it('an open dialog keeps the browser Space', () => {
-    const ctx = { editor: true, dialog: true };
-    const held = fresh();
-    expect(spaceKey(down(el('button')), held, ctx)).toEqual({ consume: false, toggle: false });
-    expect(spaceKey(up(el('button')), held, ctx)).toEqual({ consume: false, toggle: false });
-    // Armed before the dialog opened: the release ends the hold without toggling.
-    spaceKey(down(), held, EDITOR);
-    expect(spaceKey(up(), held, ctx)).toEqual({ consume: true, toggle: false });
-    expect(held.down).toBe(false);
-  });
-
-  it('a dialog with its own play/pause takes Space from any control but a text field', () => {
+  it('an open dialog plays and pauses on Space from any control but a text field', () => {
     for (const editor of [true, false]) {
-      const ctx = { editor, dialog: true, dialogPlay: true };
-      for (const t of [el('input', 'checkbox'), el('button'), el('input', 'radio'), BODY]) {
+      const ctx = { editor, dialog: true };
+      for (const t of [
+        el('input', 'checkbox'),
+        el('button'),
+        el('input', 'radio'),
+        el('input', 'number'),
+        el('select'),
+        BODY,
+      ]) {
         const held = fresh();
         expect(spaceKey(down(t), held, ctx)).toEqual({ consume: true, toggle: true });
         expect(spaceKey(down(t, true), held, ctx)).toEqual({ consume: true, toggle: false });
@@ -148,8 +145,18 @@ describe('spaceKey', () => {
     }
   });
 
+  it('a hold armed before a dialog opened ends on release without toggling', () => {
+    const held = fresh();
+    spaceKey(down(), held, EDITOR);
+    expect(spaceKey(up(), held, { editor: true, dialog: true })).toEqual({
+      consume: true,
+      toggle: false,
+    });
+    expect(held.down).toBe(false);
+  });
+
   it('the poster workspace (pan): the release plays unless the hold panned', () => {
-    const ctx = { editor: false, dialog: true, dialogPlay: true, pan: true };
+    const ctx = { editor: false, dialog: true, pan: true };
     const held = fresh();
     expect(spaceKey(down(), held, ctx)).toEqual({ consume: true, toggle: false });
     expect(held.down).toBe(true);
@@ -160,16 +167,16 @@ describe('spaceKey', () => {
   });
 });
 
-describe('setDialogSpace', () => {
+describe('setSurfaceSpace', () => {
   it('registers one toggle; unregistering a replaced one keeps the newer', () => {
     const a = () => undefined;
     const b = () => undefined;
-    const offA = setDialogSpace(a);
-    expect(dialogSpace()).toBe(a);
-    const offB = setDialogSpace(b);
+    const offA = setSurfaceSpace(a);
+    expect(surfaceSpace()).toBe(a);
+    const offB = setSurfaceSpace(b);
     offA();
-    expect(dialogSpace()).toBe(b);
+    expect(surfaceSpace()).toBe(b);
     offB();
-    expect(dialogSpace()).toBeNull();
+    expect(surfaceSpace()).toBeNull();
   });
 });

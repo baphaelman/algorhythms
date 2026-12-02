@@ -332,7 +332,7 @@ describe('player keys', () => {
     expect(fns.zoomBy.mock.calls).toEqual([[1.25], [0.8]]);
   });
 
-  it('work outside the wide layout, and not with a dialog open', () => {
+  it('work outside the wide layout; Space plays with a dialog open too', () => {
     h.state.wide = false;
     press(' ');
     expect(fns.togglePlay).toHaveBeenCalledTimes(1);
@@ -341,7 +341,7 @@ describe('player keys', () => {
     expect(fns.togglePlay).toHaveBeenCalledTimes(1);
     h.state.dialogOpen = true;
     press(' ');
-    expect(fns.togglePlay).toHaveBeenCalledTimes(1);
+    expect(fns.togglePlay).toHaveBeenCalledTimes(2);
   });
 });
 

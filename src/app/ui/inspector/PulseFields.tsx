@@ -20,7 +20,10 @@ import {
   parseOrder,
   removeStep,
   setAccent,
+  syllableBase,
+  syllableMap,
 } from '../../editor/pulse';
+import { formatSyllables, parseSyllables } from '../../../core/syllables';
 import { tuneBeat } from '../../editor/tune';
 import { CheckField, Chips, NumberField, TextField, fieldSetter } from './controls';
 import { formatNum } from './fields';
@@ -85,6 +88,27 @@ export function PulseFields({
         testId="insp-pulse-step"
       />
       <PatternCells m={m} />
+      <TextField
+        label="Syllables"
+        value={formatSyllables(m.syllables)}
+        placeholder="dm-ba-dm-ba"
+        testId="insp-pulse-syllables"
+        parse={() => ({ ok: true })}
+        feedback={(text) => {
+          const list = parseSyllables(text);
+          return list.length > 0
+            ? { ok: true, text: syllableMap(list, syllableBase(m, piece), piece) }
+            : null;
+        }}
+        onCommit={(text) => {
+          const list = parseSyllables(text);
+          updateMoment(
+            m.id,
+            { syllables: list.length > 0 ? list : undefined },
+            'Edit pulse syllables',
+          );
+        }}
+      />
       <NumberField
         label="Decay"
         unit="s"

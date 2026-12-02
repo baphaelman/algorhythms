@@ -23,12 +23,14 @@ import {
   common,
   deletePart,
   freePartName,
+  lineGainOf,
   momentsTargeting,
   partNames,
   partVoices,
   patchPart,
   renameError,
   renamePart,
+  setLineGain,
   setPartRangeBound,
 } from '../editor/parts';
 import {
@@ -525,6 +527,59 @@ function PartName({ part }: { part: string }) {
 const panText = (pan: number | 'auto' | undefined): string =>
   pan === undefined ? 'Mixed' : pan === 'auto' ? 'auto' : fmtPan(pan);
 
+/**
+ * One line louder (M13, `Piece.lineGains`): which line of `part` (top, bottom or a note) and by
+ * how many dB, kept through level moments. Choosing a line starts at +3 dB.
+ */
+function LouderLine({ part, label }: { part: string; label: string }) {
+  const piece = usePlayer((s) => s.piece);
+  const rule = lineGainOf(piece, part);
+  const voices = partVoices(piece, part);
+  return (
+    <span className="vd-louder" data-search="louder line top bottom">
+      <select
+        aria-label={`Louder line of ${label}`}
+        title="One line louder or quieter; level moments keep it"
+        data-testid="part-louder"
+        value={rule === null ? '' : String(rule.line)}
+        onChange={(e) => {
+          const v = e.target.value;
+          const line = v === 'top' || v === 'bottom' ? v : Number(v);
+          edit(
+            (p) => setLineGain(p, part, v === '' ? null : { line, db: rule?.db ?? 3 }),
+            'Louder line',
+          );
+        }}
+      >
+        <option value="">No louder line</option>
+        <option value="top">Top line</option>
+        <option value="bottom">Bottom line</option>
+        {voices.map((v, i) => (
+          <option key={v.id} value={String(i + 1)}>
+            {v.name ? `${v.name} (${v.id})` : v.id}
+          </option>
+        ))}
+      </select>
+      {rule !== null && (
+        <>
+          <NumberField
+            className="vd-num"
+            value={rule.db}
+            min={-24}
+            max={24}
+            label={`Louder line of ${label}, dB`}
+            testId="part-louder-db"
+            onCommit={(db) =>
+              edit((p) => setLineGain(p, part, { line: rule.line, db }), 'Louder line')
+            }
+          />
+          <span className="vd-note">dB</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 /** A part's header row: name, delete, and timbre, pan, gain and range for all its notes. */
 function PartHeader({ part, cols }: { part: string; cols: number }) {
   const piece = usePlayer((s) => s.piece);
@@ -629,7 +684,9 @@ function PartHeader({ part, cols }: { part: string; cols: number }) {
             </output>
           </span>
         </td>
-        <td />
+        <td>
+          <LouderLine part={part} label={label} />
+        </td>
         <td>
           <span className="vd-range">
             <NumberField
@@ -771,6 +828,7 @@ export function VoicesDrawer() {
             ))}
           </select>
         </label>
+        {!grouped && <LouderLine part="" label="the notes" />}
         <button type="button" disabled={!soloed} onClick={() => edit(clearSolo, 'Clear solo')}>
           Clear solo
         </button>

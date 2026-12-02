@@ -8,6 +8,7 @@
  * are M6 features, used by `bell` and the M6-c presets (`epiano`, `flute`, `marimba`, `brass`).
  */
 
+import { parseVowelName, withVowel } from './syllables';
 import type { Timbre } from './types';
 
 /**
@@ -227,6 +228,29 @@ export const BUILTIN_TIMBRES: Record<string, Timbre> = {
     drift: { cents: 1.5, rate: 0.2, amp: 0.03 },
   },
 };
+
+/**
+ * True for a struck timbre (M13 roll, fades): its strikes are crisp, as `Timbre.articulation`
+ * reads (`crisp`, absent: amount ≥ 0.5; dsp/constants CRISP_AMOUNT).
+ */
+export function isStruck(t: Timbre | undefined): boolean {
+  if (!t) return false;
+  return t.articulation?.crisp ?? (t.articulation?.amount ?? 0) >= 0.5;
+}
+
+/**
+ * The definition a timbre name resolves to (a piece's own first), or undefined. A compiled vowel
+ * name (`<timbre>~<vowel>`, core/syllables.ts) resolves to its timbre singing that vowel.
+ */
+export function timbreNamed(
+  name: string,
+  timbres?: Record<string, Timbre> | null,
+): Timbre | undefined {
+  if (timbres && typeof timbres === 'object' && Object.hasOwn(timbres, name)) return timbres[name];
+  if (Object.hasOwn(BUILTIN_TIMBRES, name)) return BUILTIN_TIMBRES[name];
+  const v = parseVowelName(name);
+  return v ? withVowel(timbreNamed(v.base, timbres), v.vowel) : undefined;
+}
 
 /** True if `name` is a key of `timbres` (a piece's own presets) or a built-in preset. */
 export function isTimbreName(name: string, timbres?: Record<string, Timbre> | null): boolean {

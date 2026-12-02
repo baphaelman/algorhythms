@@ -19,6 +19,7 @@ import {
 import { SHARE_DICTIONARY_V2 } from '../../../src/app/share-dict';
 import { newPiece } from '../../../src/core/defaults';
 import { withOpening } from '../opened-piece';
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { parsePiece } from '../../../src/core/schema';
 import { BUILTIN_TIMBRES } from '../../../src/core/timbres';
 import type { Piece } from '../../../src/core/types';
@@ -553,5 +554,102 @@ describe('the video in the piece (M17)', () => {
       { hud: 'time' },
     ])
       expect(parsePiece({ ...kite(), video: v }).ok).toBe(false);
+  });
+});
+
+describe('M13 K4 sound fields', () => {
+  /** Every K4 field: phases, noise-only, roll, syllables, one line louder, fades. */
+  function k4Piece(): Piece {
+    const piece = withOpening(newPiece({ seed: 9 }));
+    piece.timbres = {
+      breath: {
+        ...BUILTIN_TIMBRES.choir,
+        noise: { level: 0.4, bandwidth: 0.2, hz: 1800, only: true },
+      },
+      flat: { ...BUILTIN_TIMBRES.choir, phase: 'fixed' },
+    };
+    piece.defaults.glide = { ...piece.defaults.glide, roll: 0.125 };
+    piece.defaults.fades = { establish: 0.3, restOut: 0.1, restIn: 0.04, levelMin: 0 };
+    for (const v of piece.voices) v.part = 'pad';
+    piece.lineGains = [
+      { part: 'pad', line: 'top', db: 3 },
+      { part: 'pad', line: 2, db: -1.5 },
+    ];
+    piece.moments[0] = { ...piece.moments[0], fadeIn: 0.8 } as Piece['moments'][number];
+    piece.moments.push(
+      { id: 'un1', type: 'unison', at: 3, pitch: 57, octaves: false, target: 'all', fadeIn: 0 },
+      {
+        id: 'pl1',
+        type: 'pulse',
+        at: 4,
+        until: 6,
+        step: 0.25,
+        pattern: [1, 0.6],
+        decay: 0.2,
+        floor: 0.3,
+        mode: 'together',
+        syllables: ['ba', 'oo', 'flat'],
+      },
+      {
+        id: 'tn1',
+        type: 'tune',
+        at: 7,
+        notes: [
+          { pitch: 60, len: 0.5 },
+          { rest: true, len: 0.25 },
+          { pitch: 62, len: 1 },
+        ],
+        restOut: 0.15,
+        restIn: 0,
+        glide: { roll: 0 },
+      },
+      { id: 'lv1', type: 'level', at: 9, gain: 0.5, over: 0, minOver: 0 },
+    );
+    return parsed(piece);
+  }
+
+  it('every field survives save and a share link', async () => {
+    const p = k4Piece();
+    expect(p.timbres?.breath?.noise).toEqual({ level: 0.4, bandwidth: 0.2, hz: 1800, only: true });
+    expect(p.timbres?.flat?.phase).toBe('fixed');
+    expect(p.defaults.glide.roll).toBe(0.125);
+    expect(p.lineGains).toHaveLength(2);
+    const byId = (q: Piece, id: string) =>
+      q.moments.find((m) => m.id === id) as unknown as Record<string, unknown>;
+    expect(byId(p, 'pl1').syllables).toEqual(['ba', 'oo', 'flat']);
+    expect([byId(p, 'tn1').restOut, byId(p, 'tn1').restIn]).toEqual([0.15, 0]);
+    expect(byId(p, 'lv1').minOver).toBe(0);
+    expect(byId(p, 'un1').fadeIn).toBe(0);
+    expect(p.moments[0]).toHaveProperty('fadeIn', 0.8);
+    // The file.
+    expect(parsed(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    // The link.
+    const link = await encodeShareLink(p, BASE);
+    expect(link).toContain('#p=2.');
+    const back = await open(link);
+    expect(back).toEqual(p);
+    expect(await encodeShareLink(back, BASE)).toBe(link);
+  });
+
+  it('the Fades switch off (classic fades) round-trips', async () => {
+    const p = withOpening(newPiece({ seed: 9 }));
+    p.defaults.fades = { ...FADES_CLASSIC };
+    const q = parsed(p);
+    expect(await open(await encodeShareLink(q, BASE))).toEqual(q);
+  });
+
+  it('links made before K4 (d3472a8) open unchanged, without K4 fields, and re-encode the same', async () => {
+    const OLD = JSON.parse(
+      readFileSync(join(import.meta.dirname, 'fixtures/share-links-pre-k4.json'), 'utf8'),
+    ) as Record<string, string>;
+    expect(Object.keys(OLD)).toHaveLength(3);
+    for (const [name, link] of Object.entries(OLD)) {
+      const piece = example(name);
+      const back = await open(link);
+      expect(back).toEqual(piece);
+      expect(back.defaults).not.toHaveProperty('fades');
+      expect(back).not.toHaveProperty('lineGains');
+      expect(await encodeShareLink(piece, BASE)).toBe(link);
+    }
   });
 });

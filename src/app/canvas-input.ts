@@ -72,7 +72,7 @@ import {
 import { currentPps, onScoreFrame } from './loop';
 import { marquee } from './marquee';
 import { hideOctaves, showOctaves } from './octave-guide';
-import { dialogSpace, isSpace, spaceHold, spaceKey } from './space-key';
+import { isSpace, spaceHold, spaceKey, surfaceSpace } from './space-key';
 import { workspaceShown } from './export-surface';
 import { wheelIntent } from './wheel';
 import { camera, panBy, seekBy, seekTo, toggleLoop, togglePlay, usePlayer, zoomBy } from './store';
@@ -630,22 +630,17 @@ export function attachKeys(): () => void {
     if (!isSpace(e)) return;
     // ⌘/Ctrl/Alt+Space belong to the system; a release always ends the hold.
     if (e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey)) return;
-    // The poster workspace (M14) takes Space as a dialog does: its controls keep it.
+    // Every surface and dialog plays and pauses on Space (owner, 2026-12-01); only text typing
+    // keeps it. The Video workspace has its own toggle (its cards play silently).
     const modal = document.querySelector('dialog[open]') !== null;
     const dialog = modal || workspaceShown();
-    const own = dialog ? dialogSpace() : null;
     // The poster artboard pans on Space-drag (its release plays only if it didn't pan).
     const pan = !modal && workspaceShown() && document.querySelector('.artboard') !== null;
-    const out = spaceKey(e, space, {
-      editor: editorLayout(),
-      dialog,
-      dialogPlay: own !== null,
-      pan,
-    });
+    const out = spaceKey(e, space, { editor: editorLayout(), dialog, pan });
     if (!out.consume) return;
     e.preventDefault();
     e.stopPropagation();
-    if (out.toggle) (own ?? togglePlay)();
+    if (out.toggle) (surfaceSpace() ?? togglePlay)();
   };
   const onBlur = (): void => {
     space.down = false;

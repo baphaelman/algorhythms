@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { frameOptions, type VideoOptions } from '../../../src/app/video-export';
 import { compile } from '../../../src/core/compiler/compile';
+import { FADES_CLASSIC } from '../../../src/core/compiler/fades';
 import { parsePiece } from '../../../src/core/schema';
 import type { Piece } from '../../../src/core/types';
 import { EXPORT_LOOK } from '../../../src/render/look';
@@ -27,7 +28,9 @@ function song(name: string): Piece {
   if (!r.ok) throw new Error(r.errors.join('; '));
   return r.piece;
 }
+// Classic fades (M13 K4): the hashes predate fades by default, which change the drawn fade-ins.
 const KITE = song('kite-day');
+KITE.defaults.fades = { ...FADES_CLASSIC };
 const KITE_C = compile(KITE);
 
 const BASE: VideoOptions = {

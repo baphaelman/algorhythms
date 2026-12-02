@@ -128,11 +128,12 @@ test('every control works from the keyboard; Enter on Compose composes the brief
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight'); // Slow, Medium, Fast (WebKit radios don't wrap)
   await expect(chosen(page, 'speed')).toHaveText(['Fast']);
   await page.keyboard.press(TAB); // Parts: Surprise me
+  // Space plays and pauses even in a dialog (owner, 2026-12-01): Enter ticks a box.
   await page.keyboard.press(TAB); // Chords
-  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
   await page.keyboard.press(TAB); // Bass
   await page.keyboard.press(TAB); // Melody
-  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
   await expect(chosen(page, 'parts')).toHaveText(['Chords', 'Melody']);
   await page.keyboard.press(TAB); // Pulse
   await page.keyboard.press(TAB); // Bells
@@ -157,7 +158,7 @@ test('every control works from the keyboard; Enter on Compose composes the brief
   await page.keyboard.press(TAB); // Cancel
   await page.keyboard.press(TAB); // Watch the composer
   await expect(page.getByTestId('compose-watch')).toBeFocused();
-  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('compose-watch')).not.toBeChecked();
   await page.keyboard.press(TAB); // Compose
   await expect(page.getByTestId('compose-run')).toBeFocused();
