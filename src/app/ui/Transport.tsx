@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { live } from '../dom';
 import { clampLoop } from '../ruler';
-import { RecordToggle, TypingToggle } from './LiveDrawer';
+import { RecordToggle } from './LiveDrawer';
 import { pressPlay } from '../live-ui';
 import { scrubEnd, scrubTo, toggleLoop, usePlayer } from '../store';
 
-/** Play/pause, the time readout, the meter and the key and voice status. */
+/** Play/pause, the time readout, the meter and the key and line status. */
 export function Transport({
   children,
   history,
@@ -53,7 +53,6 @@ export function Transport({
       >
         Loop
       </button>
-      <TypingToggle />
       <RecordToggle where="transport" />
       {history}
       <div className="readout" role="timer" aria-label="Playback time">

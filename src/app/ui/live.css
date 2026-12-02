@@ -1,5 +1,5 @@
 /* Live drawer (PLAN.md §9, §11.2): a compact bottom panel, wide layout only; it can sit with the
-   Notes or Sound drawer. The transport's musical typing indicator. */
+   Lines or Sound drawer. Its musical typing indicator. */
 
 .app[data-layout='player'] .live-toggle,
 .app[data-layout='player'] .typing-toggle,
@@ -80,7 +80,7 @@
   font-size: 11px;
 }
 
-/* Musical typing on: a clear indicator in the transport (with the octave). */
+/* Musical typing on: a clear indicator (with the octave). */
 .typing-toggle[data-on] {
   background: var(--accent);
   border-color: var(--accent);

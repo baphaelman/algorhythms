@@ -207,8 +207,7 @@
   letter-spacing: 0.04em;
 }
 
-/* "Keep lines in order", "Hover sound" and "Snap to beats" (§11.3) are editor controls. */
-.app[data-layout='player'] .keep-order-toggle,
+/* "Hover sound" and "Snap to beats" (§11.3) are editor controls. */
 .app[data-layout='player'] .hover-sound-toggle,
 .app[data-layout='player'] .snap-beats-toggle {
   display: none;

@@ -33,16 +33,14 @@ import {
 } from '../render';
 import { composeView } from './compose-view';
 import { live, writeText } from './dom';
-import { inGesture, useEditor } from './editor/history';
-import { viewKeysOf } from './editor/camera-keys';
-import { cameraPathAt } from '../render/camera-path';
+import { useEditor } from './editor/history';
 import { PIANO_WIDTH } from './editor/piano';
 import { hoverPointer } from './hover';
 import { lineHighlight } from './line-highlight';
 import { live as liveEngine } from './live';
 import { LiveTrailBuffer } from './live-trail';
 import { previewState, type PreviewGhost } from './preview';
-import { camera, cameraOf, currentTime, isRecordClock, usePlayer } from './store';
+import { camera, cameraOf, currentTime, usePlayer } from './store';
 
 /** Duration of the future-ghost fade, ms (the prototype's 900). */
 const GHOST_TWEEN_MS = 900;
@@ -60,10 +58,9 @@ export const frameStats = {
   start: 0,
   window: 0,
   head: 0,
-  /** The last frame's playhead time, and whether it drew through the piece's camera path. */
+  /** The last frame's playhead time. */
   t: 0,
-  path: false,
-  /** The canvas's width / height as of the last frame (the camera path's aspect). */
+  /** The canvas's width / height as of the last frame. */
   aspect: 16 / 9,
   /** Opacity of the future lines as of the last frame. */
   ghost: 1,
@@ -267,27 +264,12 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
       dirty = true;
     }
 
-    // The editor's Camera (M11.5): while playing, the piece's camera path replaces Follow; a
-    // held view, a gesture (editing) or live mode keep the normal view. Follow still runs
-    // underneath, so stopping returns to it.
-    const keys =
-      view.cameraPath &&
-      transport.status === 'playing' &&
-      !held &&
-      !inGesture() &&
-      !liveEngine.active &&
-      !isRecordClock()
-        ? viewKeysOf(piece, compiled)
-        : null;
-    // Keys' windows are seconds at 16:9 of the same height: scaled to the canvas, as a video is.
-    const path = keys && height > 0 ? cameraPathAt(keys, t, width / height) : null;
-    const cam: CameraState = path ?? { start: camera.start, window: win };
-    if (!path && camera.pitch) cam.pitchRange = camera.pitch;
+    const cam: CameraState = { start: camera.start, window: win };
+    if (camera.pitch) cam.pitchRange = camera.pitch;
     frameStats.start = cam.start;
     frameStats.window = cam.window;
     frameStats.head = (t - cam.start) / cam.window;
     frameStats.t = t;
-    frameStats.path = path !== null;
     if (height > 0) frameStats.aspect = width / height;
     if (camera.pitch !== lastPitch) {
       lastPitch = camera.pitch;
@@ -420,7 +402,7 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
       const active = activeAt(compiled, t).length;
       writeText(
         live.status,
-        `${keyName(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} notes`,
+        `${keyName(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} lines`,
       );
     }
     // The DOM layers that follow the camera (ruler, lanes, playhead, …).

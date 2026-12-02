@@ -1,12 +1,12 @@
 /**
- * Pure piece recipes for parts in the Notes drawer and inspector (PLAN.md §11.3 revision 9).
+ * Pure piece recipes for parts in the Lines drawer and inspector (PLAN.md §11.3 revision 9).
  * A part exists while some voice names it (`VoiceDef.part`); `partOf` gives '' for none. Each
  * recipe returns the same piece when nothing changes (so `edit` records no entry).
  */
 
 import { inPartScope, partOf, partScope, renamePartIn, type PartScope } from '../../core/parts';
 import type { Moment, Piece, Pitch, VoiceDef, VoiceId } from '../../core/types';
-import { normalizeRange, patchVoice, type VoicePatch } from './voices';
+import { normalizeRange, patchVoice, setVoiceSend, type SendKey, type VoicePatch } from './voices';
 
 /** Part names in order of first appearance in the pool ('' excluded). */
 export function partNames(piece: Piece): string[] {
@@ -123,6 +123,13 @@ export function setPartRangeBound(piece: Piece, part: string, which: 0 | 1, n: P
   return patchPart(piece, part, (v) => ({
     range: which === 0 ? normalizeRange(n, v.range[1]) : normalizeRange(v.range[0], n),
   }));
+}
+
+/** Sets one effect send on every voice of `part` (the parts carry the sends, 2026-12-01). */
+export function setPartSend(piece: Piece, part: string, key: SendKey, value: number): Piece {
+  let out = piece;
+  for (const v of partVoices(piece, part)) out = setVoiceSend(out, v.id, key, value);
+  return out;
 }
 
 /** The value every voice shares, or undefined when they differ (or there are none). */

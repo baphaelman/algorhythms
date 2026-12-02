@@ -21,7 +21,7 @@
   pointer-events: none;
 }
 
-.app:is([data-mode='poster'], [data-mode='video']) :is(.loop-toggle, .typing-toggle, .live-record) {
+.app:is([data-mode='poster'], [data-mode='video']) :is(.loop-toggle, .live-record) {
   display: none;
 }
 

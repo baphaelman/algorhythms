@@ -41,7 +41,6 @@ import { momentArrivals, type ArrivalDot } from '../../../src/app/editor/arrival
 import { tickAt, walkAt } from '../../../src/app/editor/walk-steps';
 import { pitchAt } from '../../../src/core/query';
 import { undo, useEditor } from '../../../src/app/editor/history';
-import { setKeepOrder } from '../../../src/app/editor/line-order';
 import { loadPiece, usePlayer } from '../../../src/app/store';
 import type { ChordMoment, Moment, NoteMoment, WalkMoment } from '../../../src/core/types';
 import { piece } from '../core/compiler-fixtures';
@@ -51,7 +50,6 @@ const byId = (id: string) => moments().find((m) => m.id === id)!;
 const dotsOf = (id: string) => momentArrivals(usePlayer.getState().compiled, byId(id));
 
 beforeEach(() => {
-  setKeepOrder(false);
   loadPiece(
     piece({
       start: [48, 55, 60, 64],
@@ -166,15 +164,12 @@ describe('dragging arrival dots (revision 6: the dot moves)', () => {
     expect(score().walkSteps.length).toBe(n0);
   });
 
-  it('a note: sets `to` and writes the order preference; sideways moves its time (rev 7)', () => {
-    setKeepOrder(true);
+  it('a note: sets `to` and keeps lines in order (always on); sideways moves its time (rev 7)', () => {
     drag(dotsOf('n')[0], 65);
     expect(byId('n')).toMatchObject({ to: 65, order: true });
     expect(useEditor.getState().undoLabel).toBe('Move note');
-    setKeepOrder(false);
     stepNote('n', 1);
-    expect(byId('n')).toMatchObject({ to: 67 });
-    expect((byId('n') as NoteMoment).order).toBeUndefined();
+    expect(byId('n')).toMatchObject({ to: 67, order: true });
     // A note that sounds (the walk moved the line `n` names): sideways moves the change's time
     // (glide kept), no override.
     const v = score().voices[0];

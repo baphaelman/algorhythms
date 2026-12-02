@@ -8,9 +8,10 @@ import {
   freeVoiceId,
   heardVoices,
   normalizeRange,
+  lineCountEffects,
+  maxLines,
   patchVoice,
-  poolShrinkEffects,
-  resizePool,
+  setLineCount,
   timbreOptions,
   toggleMute,
   toggleSolo,
@@ -29,12 +30,18 @@ const valid = (p: Piece): void => {
   expect(errs).toEqual([]);
 };
 
-describe('resizePool', () => {
-  it('grows with unique ids, copying the last timbre and range', () => {
+/** `base()` with v1–v2 in part A and v3–v6 in part B. */
+const parted = (): Piece => {
+  const p = base();
+  return { ...p, voices: p.voices.map((v, i) => ({ ...v, part: i < 2 ? 'A' : 'B' })) };
+};
+
+describe('setLineCount', () => {
+  it('grows the unassigned lines with unique ids at the end, copying the last line', () => {
     let p = base();
-    p = patchVoice(p, 'v6', { timbre: 'organ', range: [40, 70] });
+    p = patchVoice(p, 'v6', { timbre: 'organ', range: [40, 70], pan: 'auto', gain: 1 });
     p = { ...p, voices: p.voices.map((v) => (v.id === 'v2' ? { ...v, id: 'v8' } : v)) };
-    const q = resizePool(p, 9);
+    const q = setLineCount(p, '', 9);
     expect(q.voices.map((v) => v.id)).toEqual([
       'v1',
       'v8',
@@ -51,15 +58,43 @@ describe('resizePool', () => {
     valid(q);
   });
 
-  it('clamps to 1..32 and returns the same piece when unchanged', () => {
-    const p = base();
-    expect(resizePool(p, 6)).toBe(p);
-    expect(resizePool(p, 99).voices).toHaveLength(32);
-    expect(resizePool(p, 0).voices).toHaveLength(1);
+  it("grows a part at the end of the pool with the part's settings", () => {
+    let p = parted();
+    p = patchVoice(p, 'v2', { timbre: 'reed', pan: -0.5, gain: 0.7, mute: true, color: '#ff0000' });
+    p = { ...p, voices: p.voices.map((v) => (v.id === 'v2' ? { ...v, sends: { reverb: 0.4 } } : v)) };
+    const q = setLineCount(p, 'A', 3);
+    expect(q.voices).toHaveLength(7);
+    expect(q.voices.slice(0, 6)).toEqual(p.voices);
+    const added = q.voices[6];
+    expect(added).toEqual({
+      id: 'v7',
+      timbre: 'reed',
+      pan: -0.5,
+      gain: 0.7,
+      range: p.voices[1].range,
+      sends: { reverb: 0.4 },
+      part: 'A',
+    });
+    valid(q);
   });
 
-  it('shrinks keeping the piece valid', () => {
+  it('keeps at least one line, fits the pool in 32, and is the same piece when unchanged', () => {
+    const p = parted();
+    expect(setLineCount(p, 'A', 2)).toBe(p);
+    expect(setLineCount(p, 'nope', 4)).toBe(p);
+    expect(maxLines(p, 'A')).toBe(28);
+    expect(setLineCount(p, 'A', 99).voices).toHaveLength(32);
+    const one = setLineCount(p, 'B', 0);
+    expect(one.voices.map((v) => v.id)).toEqual(['v1', 'v2', 'v3']);
+  });
+
+  it("removes a part's last lines from the middle of the pool, keeping the piece valid", () => {
+    // B = v1, v2, v5; A = v3, v4, v6. Removing two of B's lines takes v2 and v5.
     let p = base();
+    p = {
+      ...p,
+      voices: p.voices.map((v, i) => ({ ...v, part: [0, 1, 4].includes(i) ? 'B' : 'A' })),
+    };
     p = withMoments(p, [
       {
         id: 'start0',
@@ -87,31 +122,46 @@ describe('resizePool', () => {
         at: 3,
         by: 1,
         unit: 'semitones',
-        target: { voices: ['v5', 'v6'] },
+        target: { voices: ['v2', 'v5'] },
       },
       { id: 'splt', type: 'split', at: 4, count: 6, voicing: 'even' },
       { id: 'mrge', type: 'merge', at: 5, count: 5, which: 'top', fade: 2 },
-      { id: 'allv', type: 'shift', at: 6, by: 1, unit: 'semitones', target: 'all' },
+      {
+        id: 'allv',
+        type: 'shift',
+        at: 6,
+        by: 1,
+        unit: 'semitones',
+        target: 'all',
+        // Pool indices: v2 (1) goes, v3 (2) becomes 1, v6 (5) becomes 3.
+        overrides: [
+          { voice: 1, pitch: 60 },
+          { voice: 2, pitch: 62 },
+          { voice: 5, pitch: 64 },
+        ],
+      },
     ]);
-    expect(poolShrinkEffects(p, 4)).toEqual({ voices: ['v5', 'v6'], moments: 2 });
-    const q = resizePool(p, 4);
-    expect(q.voices.map((v) => v.id)).toEqual(['v1', 'v2', 'v3', 'v4']);
+    expect(lineCountEffects(p, 'B', 1)).toEqual({ voices: ['v2', 'v5'], moments: 2 });
+    const q = setLineCount(p, 'B', 1);
+    expect(q.voices.map((v) => v.id)).toEqual(['v1', 'v3', 'v4', 'v6']);
     expect(q.moments.map((m) => m.id)).toEqual(['start0', 'pin1', 'tgtA', 'splt', 'mrge', 'allv']);
-    // The opening keeps v1's own note (a by-voice chord drops the removed voices' pitches).
     expect(q.moments[0]).toMatchObject({
       target: { voices: ['v1'] },
       notes: { kind: 'pitches', pitches: [57] },
     });
-    expect(q.moments[2].target).toEqual({ voices: ['v1'] });
+    expect(q.moments[2].target).toEqual({ voices: ['v1', 'v6'] });
     expect((q.moments[3] as { count: number }).count).toBe(4);
     expect((q.moments[4] as { count: number }).count).toBe(4);
-    expect(q.moments[5]).toBe(p.moments[7]);
+    expect(q.moments[5].overrides).toEqual([
+      { voice: 1, pitch: 62 },
+      { voice: 3, pitch: 64 },
+    ]);
     valid(q);
   });
 
   it('clamps a chord count to the new pool', () => {
     const p = base();
-    const q = resizePool(
+    const q = setLineCount(
       {
         ...p,
         moments: [
@@ -126,6 +176,7 @@ describe('resizePool', () => {
           },
         ],
       },
+      '',
       3,
     );
     expect((q.moments[0] as { count: number }).count).toBe(3);
@@ -133,7 +184,7 @@ describe('resizePool', () => {
   });
 
   it('reports nothing when growing', () => {
-    expect(poolShrinkEffects(base(), 10)).toEqual({ voices: [], moments: 0 });
+    expect(lineCountEffects(base(), '', 10)).toEqual({ voices: [], moments: 0 });
   });
 });
 

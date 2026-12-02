@@ -59,7 +59,6 @@ import {
 } from './group-move';
 import { inRange } from './drag-edge';
 import { OCTAVE, octaveGuides, octaveSnap, octaveSpan } from './octave-drag';
-import { keepOrder, noteOrder } from './line-order';
 import { clipOf, pasteAnchor, pasteClip, type Clip } from './clipboard';
 import { freezeAll } from './freeze';
 import { toggledNotes, type ToggleRefusal } from './piano';
@@ -222,11 +221,11 @@ export function setChordNote(id: MomentId, index: number, pitch: number): boolea
   const piece = usePlayer.getState().piece;
   const m = chordOf(piece, id);
   const notes = m && chordNotes(piece, scoreOf(piece), m);
-  const keep = keepOrder();
-  const next = notes && withChordNote(notes, index, pitch, keep);
+  // Hand edits keep lines in order (always on since 2026-12-01; the inspector can let them cross).
+  const next = notes && withChordNote(notes, index, pitch, true);
   if (!m || !next) return false;
   const label = m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note';
-  return updateMoment(id, frozenPatch(m, next, keep), label);
+  return updateMoment(id, frozenPatch(m, next, true), label);
 }
 
 /** Moves note `index` of chord `id` one scale step (in the key at the chord's time). */
@@ -263,12 +262,11 @@ export function dragChordNote(
   const m = chordOf(piece, id);
   const notes = m && chordNotes(piece, scoreOf(piece), m);
   if (!m || !notes || index < 0 || index >= notes.length) return null;
-  const keep = keepOrder();
   beginGesture(m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note');
   return {
     to(pitch) {
-      const next = withChordNote(notes, index, pitch, keep);
-      updateGesture((p) => (next ? patchMoment(p, id, frozenPatch(m, next, keep)) : p));
+      const next = withChordNote(notes, index, pitch, true);
+      updateGesture((p) => (next ? patchMoment(p, id, frozenPatch(m, next, true)) : p));
     },
     end(cancel = false) {
       if (cancel) cancelGesture();
@@ -292,7 +290,6 @@ export interface PitchDrag {
 export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentId } {
   const t = Math.max(0, at);
   const piece = usePlayer.getState().piece;
-  const order = noteOrder();
   const host = noteHostAt(piece, t);
   beginGesture(`Add ${LABELS.note}`);
   if (host) {
@@ -310,7 +307,7 @@ export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentI
           from: next.from,
           to: next.to,
           changes: next.changes,
-          order: order ?? host.order,
+          order: true,
         });
       });
     set(base[k].to);
@@ -320,7 +317,7 @@ export function addNoteDrag(at: Seconds, from: Pitch): PitchDrag & { id: MomentI
   const [id] = newMomentIds(piece, 1);
   const base = defaultMoment('note', t, id, piece, scoreOf(piece));
   const m: NoteMoment = { ...(base as NoteMoment), from, to: from };
-  if (order) m.order = order;
+  m.order = true;
   updateGesture((p) => insertMoments(p, [m]));
   select([id]);
   return {
@@ -359,7 +356,7 @@ export function stepNote(id: MomentId, dir: 1 | -1, change?: number, octave = fa
   const next = withNoteChanges(m, list);
   const moved = updateMoment(
     id,
-    { from: next.from, to: next.to, changes: next.changes, order: noteOrder() },
+    { from: next.from, to: next.to, changes: next.changes, order: true },
     'Move note',
   );
   // Sounds the stepped note(s) once the edit has compiled (§11.3 auditioning).
@@ -450,8 +447,8 @@ export function dragDots(dots: readonly ArrivalDot[], grabbed: ArrivalDot): Dots
   const env: MoveEnv = {
     score,
     chordNotes: (m) => chordNotes(piece, score, m),
-    keep: keepOrder(),
-    order: noteOrder(),
+    keep: true,
+    order: true,
     ids: newMomentIds(piece, live.length),
   };
   const span = octaveSpan(live.map((d) => ({ pitch: d.pitch, range: range(d) })));

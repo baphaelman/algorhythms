@@ -42,7 +42,7 @@ async function loadShortPiece(page: Page, seconds = 6): Promise<void> {
 async function openManyVoices(page: Page, voices: number): Promise<void> {
   const piece = generate(77, { mode: 'dorian', voices, density: 0.45, length: 150 });
   await page.evaluate((p) => window.__algorhythms!.actions.loadPiece(p), piece);
-  await expect(page.getByTestId('keyvoices')).toContainText(`/ ${voices} notes`);
+  await expect(page.getByTestId('keyvoices')).toContainText(`/ ${voices} lines`);
 }
 
 async function exportAndDownload(page: Page): Promise<{ name: string; bytes: Uint8Array }> {

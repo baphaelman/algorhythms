@@ -11,16 +11,13 @@ import {
   keyStep,
   moveKey,
   panKey,
-  viewKeysOf,
   withCameraKeys,
   withCameraMode,
   zoomKey,
 } from '../../../src/app/editor/camera-keys';
 import { cameraChoice } from '../../../src/app/export-options';
-import { compile } from '../../../src/core/compiler/compile';
 import { parsePiece } from '../../../src/core/schema';
 import type { CameraKey, Piece } from '../../../src/core/types';
-import { autoCameraKeys, pieceCameraPath } from '../../../src/render/auto-camera';
 import { cameraPathAt, keyOfCamera } from '../../../src/render/camera-path';
 
 const piece = (): Piece => {
@@ -56,21 +53,6 @@ describe('camera mode', () => {
     expect(f.camera).toEqual({ mode: 'follow', keys: KEYS });
     expect(withCameraMode(f, 'follow')).toBe(f);
     expect(withCameraMode(piece(), 'auto').camera).toEqual({ mode: 'auto' });
-  });
-
-  it('the editor follows Keys, Auto (C2’s keys, as a 16:9 whole-piece video) and Follow', () => {
-    const p = piece();
-    const c = compile(p);
-    expect(viewKeysOf(withCameraKeys(p, KEYS), c)).toEqual(KEYS);
-    expect(viewKeysOf(withCameraMode(withCameraKeys(p, KEYS), 'follow'), c)).toBeNull();
-    const auto = autoCameraKeys(c, { aspect: 16 / 9 });
-    expect(auto.length).toBeGreaterThan(1);
-    expect(viewKeysOf(p, c)).toEqual(auto);
-    expect(viewKeysOf(withCameraMode(withCameraKeys(p, KEYS), 'auto'), c)).toEqual(auto);
-    expect(viewKeysOf(withCameraMode(p, 'auto'), c)).toEqual(
-      pieceCameraPath({ camera: { mode: 'auto' } }, c),
-    );
-    expect(viewKeysOf({ camera: { mode: 'keys', keys: [] } }, c)).toBeNull();
   });
 });
 

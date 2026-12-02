@@ -104,7 +104,7 @@ test('opens with the featured example loaded, not playing, at the start', async 
   await expect(page.getByTestId('title')).toHaveText('Kite Day');
   await expect(page.getByTestId('time')).toHaveText('00:00.0');
   await expect(page.getByTestId('duration')).not.toHaveText('00:00.0');
-  await expect(page.getByTestId('keyvoices')).toContainText(/C pentatonic major · \d+ \/ 9 notes/);
+  await expect(page.getByTestId('keyvoices')).toContainText(/C pentatonic major · \d+ \/ 9 lines/);
   // No audio before a gesture beyond preloading: nothing is playing.
   expect(await page.evaluate(() => window.__algorhythms!.engine()?.isPlaying ?? false)).toBe(false);
   expect(await page.evaluate(() => window.__algorhythms!.frameStats.start)).toBe(0);

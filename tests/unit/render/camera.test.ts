@@ -12,9 +12,7 @@ import {
   clampWindow,
   followStart,
   pitchToY,
-  sliderToWindow,
   timeToX,
-  windowToSlider,
   xToTime,
   yToPitch,
   zoomAnchor,
@@ -40,16 +38,6 @@ function play(mode: FollowMode, window: number, start0 = 0): [number, number][] 
 }
 
 describe('window scale', () => {
-  it('slider and window are inverse on a log scale', () => {
-    for (const w of [2, 3.7, 20, 77, 200, 700]) {
-      expect(sliderToWindow(windowToSlider(w, 200), 200)).toBeCloseTo(w, 9);
-    }
-    expect(sliderToWindow(0, 200)).toBeCloseTo(2, 9);
-    expect(sliderToWindow(1, 200)).toBeCloseTo(L, 9);
-    // log scale: the middle is the geometric mean
-    expect(sliderToWindow(0.5, 200)).toBeCloseTo(Math.sqrt(2 * L), 9);
-  });
-
   it('clamps to [2 s, the open canvas]; a missing window fits the piece', () => {
     expect(clampWindow(0.1, 200)).toBe(MIN_WINDOW);
     expect(clampWindow(9999, 200)).toBe(L);

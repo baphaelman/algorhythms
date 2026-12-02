@@ -7,7 +7,7 @@
  * handlers call `Graph.setTables` and `Graph.swap`, applied at the next block boundary), on a
  * compiled piece edited as the app edits it, over every ordered pair of the built-in presets plus
  * FM at non-integer ratios (1.41, 2.76) and the M6-a bell (stretch + FM 1.41 + noise):
- * - `voices`: the Voices drawer gives every note another timbre (`setAllTimbres`);
+ * - `voices`: every line gets another timbre (as the Lines drawer's group Sound does);
  * - `edit`: the Sound drawer redefines the timbre the notes use (an edit, Revert or a preset
  *   loaded over it): same name, new tables;
  * - `moment`: a `timbre` moment with fade 0 dropped just behind the playhead (display latency).
@@ -17,7 +17,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { setAllTimbres } from '../../src/app/editor/voices';
+import { patchVoice } from '../../src/app/editor/voices';
 import { DRY_MIX, M6A_BELL, makeScore } from '../../src/audio/fixtures/scores';
 import { createLoadedGraph, renderOffline } from '../../src/audio/offline';
 import { resolveTimbre, tablesFor, timbreKey } from '../../src/audio/timbres';
@@ -56,6 +56,10 @@ const DEF: Record<string, Timbre> = { ...BUILTIN_TIMBRES, ...CUSTOM };
 
 const SECONDS = 2.2;
 const blocks = (s: number) => Math.ceil((s * RATE) / BLOCK_FRAMES);
+
+/** Every line with `timbre` (one recipe). */
+const setAllTimbres = (p: Piece, timbre: string): Piece =>
+  p.voices.reduce((acc, v) => patchVoice(acc, v.id, { timbre }), p);
 
 /** Three notes, then a chord moment at 0.8 s gliding for 2 s (the swap lands mid-glide). */
 function basePiece(timbre: string, timbres: Record<string, Timbre> = {}): Piece {

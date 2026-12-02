@@ -1,16 +1,20 @@
 /**
- * Pure piece recipes for the Voices drawer (PLAN.md §11.3): pool size and per-voice settings.
+ * Pure piece recipes for the Lines drawer (PLAN.md §11.3): each part's line count and per-voice
+ * settings.
  * Each returns the same piece object when nothing changes (so `edit` records no entry), else a new
  * piece sharing the untouched parts. What sounds at the start is the moment at t = 0 (M4.5-27),
  * edited like any other moment.
  *
- * Shrinking the pool removes voices from the end (highest pool index) and keeps the piece valid:
- * `{ voices }` targets drop them, and a moment left with no target
- * voices is deleted; pins on removed voices are deleted; split, merge and chord counts are
- * clamped to the new pool size. `poolShrinkEffects` reports this beforehand.
+ * A part's line count (`setLineCount`) replaces the pool size (2026-12-01). New lines go at the end
+ * of the pool (no pool index moves) with the part's settings. Fewer lines removes the part's last
+ * ones and keeps the piece valid: `{ voices }` targets drop them, and a moment left with no target
+ * voices is deleted; pins on removed voices are deleted; overrides follow their voices' new pool
+ * indices; split, merge and chord counts are clamped to the new pool size. `lineCountEffects`
+ * reports this beforehand.
  */
 
-import { builtinTimbresFor, DEFAULT_RANGE, DEFAULT_TIMBRE } from '../../core/defaults';
+import { builtinTimbresFor } from '../../core/defaults';
+import { partOf } from '../../core/parts';
 import { BUILTIN_TIMBRES } from '../../core/timbres';
 import {
   MAX_VOICES,
@@ -41,7 +45,7 @@ export function freeVoiceId(voices: readonly VoiceDef[], from: number): VoiceId 
   return `v${n}`;
 }
 
-/** What shrinking the pool to `size` would remove. */
+/** What lowering a part's line count would remove. */
 export interface ShrinkEffects {
   /** Removed voice ids. */
   voices: VoiceId[];
@@ -49,14 +53,36 @@ export interface ShrinkEffects {
   moments: number;
 }
 
-function removedIds(piece: Piece, size: number): Set<VoiceId> {
-  return new Set(piece.voices.slice(size).map((v) => v.id));
+/** The lines of `part` ('' = unassigned) beyond the first `count` (at least one stays). */
+function removedIds(piece: Piece, part: string, count: number): Set<VoiceId> {
+  const keep = Math.max(1, count);
+  return new Set(
+    piece.voices
+      .filter((v) => partOf(v) === part)
+      .slice(keep)
+      .map((v) => v.id),
+  );
 }
 
-/** The moment after removing `gone` voices, or null when it must be deleted. */
-function pruneMoment(m: Moment, gone: Set<VoiceId>, size: number): Moment | null {
+/**
+ * The moment after removing `gone` voices, or null when it must be deleted. `index` maps an old
+ * pool index to the new one (-1: removed).
+ */
+function pruneMoment(
+  m: Moment,
+  gone: Set<VoiceId>,
+  size: number,
+  index: readonly number[],
+): Moment | null {
   let out = m;
   if (m.type === 'pin' && gone.has(m.voice)) return null;
+  if (m.overrides?.some((o) => index[o.voice] !== o.voice)) {
+    const overrides = m.overrides
+      .filter((o) => (index[o.voice] ?? -1) >= 0)
+      .map((o) => ({ ...o, voice: index[o.voice] }));
+    out = { ...out, overrides } as Moment;
+    if (overrides.length === 0) delete (out as { overrides?: unknown }).overrides;
+  }
   const t = m.target;
   if (t && t !== 'all' && 'voices' in t && t.voices.some((id) => gone.has(id))) {
     const voices = t.voices.filter((id) => !gone.has(id));
@@ -84,52 +110,65 @@ function pruneMoment(m: Moment, gone: Set<VoiceId>, size: number): Moment | null
   return out;
 }
 
-/** What `resizePool(piece, size)` would remove (all zero when growing). */
-export function poolShrinkEffects(piece: Piece, size: number): ShrinkEffects {
-  const n = clampInt(size, 1, MAX_VOICES);
-  const gone = removedIds(piece, n);
+/** Removes `gone` voices and prunes the moments (see the top of this file). */
+function removeVoices(piece: Piece, gone: Set<VoiceId>): Piece {
+  if (gone.size === 0) return piece;
+  const voices = piece.voices.filter((v) => !gone.has(v.id));
+  let next = 0;
+  const index = piece.voices.map((v) => (gone.has(v.id) ? -1 : next++));
+  const moments: Moment[] = [];
+  for (const m of piece.moments) {
+    const p = pruneMoment(m, gone, voices.length, index);
+    if (p) moments.push(p);
+  }
+  return { ...piece, voices, moments };
+}
+
+/** The most lines `part` can have: the rest of the pool's room (MAX_VOICES). */
+export function maxLines(piece: Piece, part: string): number {
+  const own = piece.voices.filter((v) => partOf(v) === part).length;
+  return MAX_VOICES - (piece.voices.length - own);
+}
+
+/** What `setLineCount(piece, part, count)` would remove (all zero when growing). */
+export function lineCountEffects(piece: Piece, part: string, count: number): ShrinkEffects {
+  const gone = removedIds(piece, part, Math.round(count));
+  if (gone.size === 0) return { voices: [], moments: 0 };
+  let next = 0;
+  const index = piece.voices.map((v) => (gone.has(v.id) ? -1 : next++));
   return {
     voices: [...gone],
-    moments:
-      gone.size === 0 ? 0 : piece.moments.filter((m) => pruneMoment(m, gone, n) === null).length,
+    moments: piece.moments.filter((m) => pruneMoment(m, gone, next, index) === null).length,
   };
 }
 
 /**
- * Sets the pool size (clamped to 1..32). New voices copy the last voice's timbre and range, with
- * auto pan and gain 1; removed voices are pruned as described at the top of this file.
+ * Sets how many lines part `part` ('' = the unassigned lines) has, from 1 to the pool's room.
+ * New lines copy the part's last line's timbre, range, pan, gain and sends (not its name, colour,
+ * mute or solo) and go at the end of the pool; fewer removes the part's last lines. The same
+ * piece when the part has no lines or nothing changes.
  */
-export function resizePool(piece: Piece, size: number): Piece {
-  const n = clampInt(size, 1, MAX_VOICES);
-  const cur = piece.voices.length;
-  if (n === cur) return piece;
-  if (n > cur) {
-    const last = piece.voices.at(-1);
-    const voices = [...piece.voices];
-    for (let i = cur; i < n; i++) {
-      voices.push({
-        id: freeVoiceId(voices, i + 1),
-        timbre: last?.timbre ?? DEFAULT_TIMBRE,
-        pan: 'auto',
-        gain: 1,
-        range: last ? [last.range[0], last.range[1]] : [DEFAULT_RANGE[0], DEFAULT_RANGE[1]],
-      });
-    }
-    return withTimbres({ ...piece, voices });
+export function setLineCount(piece: Piece, part: string, count: number): Piece {
+  const own = piece.voices.filter((v) => partOf(v) === part);
+  const last = own.at(-1);
+  if (!last) return piece;
+  const n = clampInt(count, 1, maxLines(piece, part));
+  if (n < own.length) return removeVoices(piece, removedIds(piece, part, n));
+  if (n === own.length) return piece;
+  const voices = [...piece.voices];
+  for (let i = own.length; i < n; i++) {
+    const v: VoiceDef = {
+      id: freeVoiceId(voices, voices.length + 1),
+      timbre: last.timbre,
+      pan: last.pan,
+      gain: last.gain,
+      range: [last.range[0], last.range[1]],
+    };
+    if (last.sends) v.sends = { ...last.sends };
+    if (last.part !== undefined) v.part = last.part;
+    voices.push(v);
   }
-  const gone = removedIds(piece, n);
-  const moments: Moment[] = [];
-  let changed = false;
-  for (const m of piece.moments) {
-    const p = pruneMoment(m, gone, n);
-    if (p !== m) changed = true;
-    if (p) moments.push(p);
-  }
-  return {
-    ...piece,
-    voices: piece.voices.slice(0, n),
-    moments: changed ? moments : piece.moments,
-  };
+  return withTimbres({ ...piece, voices });
 }
 
 /** Copies built-in presets the voices use into `piece.timbres` when missing (self-contained file). */
@@ -208,19 +247,6 @@ export function timbreOptions(piece: Piece, current?: string): string[] {
   for (const b of Object.keys(BUILTIN_TIMBRES)) if (!names.includes(b)) names.push(b);
   if (current !== undefined && !names.includes(current)) names.push(current);
   return names;
-}
-
-/** Sets one timbre on every voice (one recipe, so one undo entry when passed to `edit`). */
-export function setAllTimbres(piece: Piece, timbre: string): Piece {
-  let out = piece;
-  for (const v of piece.voices) out = patchVoice(out, v.id, { timbre });
-  return out;
-}
-
-/** The timbre every voice shares, or undefined when they differ. */
-export function commonTimbre(voices: readonly VoiceDef[]): string | undefined {
-  const t = voices[0]?.timbre;
-  return voices.every((v) => v.timbre === t) ? t : undefined;
 }
 
 // ---------------------------------------------------------------------------------------------
