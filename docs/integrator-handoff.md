@@ -4,14 +4,14 @@ For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep
 
 ## Now (2026-12-01)
 - **Direction changed (owner, 2026-12-01; `docs/owner-decisions.md` → Answered → "Direction"):** freeze presentation work; phase 0 wrap-up → phase 1 One app (replaces M16) → phase 2 writing a song is fast → phase 3 announce or not. One focus at a time: new ideas go to owner-decisions "Ideas waiting". The owner's notes for phases 1–2 are in owner-decisions.
-- **main / live:** d3472a8 live (M13 K1–K3); main = be1cfa1 (docs). Preview artifact v98.
+- **main / live:** b704a17 live (Late Bloom, CI green, Pages `main-DcQcluTc.js`). Preview artifact v99.
 - **Phase 0 (running):**
-  - Late Bloom: cherry-picked onto main as 5c8c360 in `<scratchpad>/integrate` (owner: push). Verifying, then push.
-  - K4 sound: builder [M13 K4 sound: finish (resume)] works in the old worktree `/Users/raps/.t3/worktrees/algorhythms/t3-4ceae69e-4e59deb73bfbaee4` (branch `t3/m13-k4-sound`, from caabae1 + fades WIP), merges 5c8c360, ports 6260/4260. Fades UI = one piece-wide switch (integrator call). Writes `docs/k4-ab-links.md`; reports every new control (for the phase-1 cut list). Then merge, verify (+ `test:perf`), push, send the owner the A/B links.
+  - Late Bloom: live at b704a17 (5c8c360 + app.spec count b704a17).
+  - K4 sound: builder [M13 K4 sound: finish (resume 2)] (the first resume died on a network outage) works in the old worktree `/Users/raps/.t3/worktrees/algorhythms/t3-4ceae69e-4e59deb73bfbaee4` (branch `t3/m13-k4-sound`, from caabae1 + fades WIP), merges b704a17, ports 6280/4280. Fades UI = one piece-wide switch (integrator call). Writes `docs/k4-ab-links.md`; reports every new control (for the phase-1 cut list). Then merge, verify (+ `test:perf`), push, send the owner the A/B links.
   - K5 dropped (owner). After K4: prune stale local branches and T3 worktrees (all merged ones), put `~/algorhythms` back on `main` (check no session uses it).
-- **Phase 1 mapping (running):** two read-only research agents write to `<scratchpad>/phase1/`: `inventory.md` (every control by screen, first-pass keep/hide/cut, naming inconsistencies) and `architecture.md` (one transport design; gallery looks → bundled songs, per piece). Then the integrator sends the owner the phase-1 map (scope, builder split, cut list to approve, open questions, the bar). Launch nothing for phase 1 before the owner's yes.
+- **Phase 1 mapping (running):** two read-only research agents write to `<scratchpad>/phase1/`: `inventory.md` (every control by screen, first-pass keep/hide/cut, naming inconsistencies) and `architecture.md` (done: one transport = the store's player, drop export-state's preview clock; 5 pieces have gallery looks, script ~½ day + 30–60 min hand work each; gaps: grain, legend, poster pitch range, Late Bloom's drum lanes ~1 day). Then the integrator sends the owner the phase-1 map (scope, builder split, cut list to approve, open questions, the bar). Launch nothing for phase 1 before the owner's yes.
 - **Small open items** (frozen with presentation unless they block phase 1): hover-to-hear Add-card labels compile once per chord card on each stopped-playhead move; poster: split line doesn't follow its part's in-row move, Layers doesn't highlight a row piece's part, old wide text boxes keep their width, text box corner resize 1–2 px off a guide, gradient handles have no keyboard path, Section strip press moves the nearer handle; video: One-row camera hides only whole parts.
-- **Ports** in use up to 6260/4260; the next builder gets 6270/4270. The integrator verifies on 5490/4490.
+- **Ports** in use up to 6280/4280; the next builder gets 6290/4290. The integrator verifies on 5490/4490.
 
 | Milestone | State |
 |---|---|
