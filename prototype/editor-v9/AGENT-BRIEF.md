@@ -1,6 +1,6 @@
-# Editor v8: make a song on the real engine, then suggest
+# Editor v9: make a song on the real engine, then suggest
 
-v8 is the line editor (v7's interactions and look) running on the app's real engine. Every edit writes the app's moments into a real piece (`.algorhythms.json`); the real compiler works out the lines and the real `drawScore` draws them. Lines merge and thicken where they meet; what you see is what plays. Your job: **make an original song in it the way a person would, then report what got in the way.**
+v9 is the line editor (v7's interactions and look) running on the app's real engine. Every edit writes the app's moments into a real piece (`.algorhythms.json`); the real compiler works out the lines and the real `drawScore` draws them. Lines merge and thicken where they meet; what you see is what plays. Your job: **make an original song in it the way a person would, then report what got in the way.**
 
 ## Before you start
 
@@ -13,6 +13,13 @@ v8 is the line editor (v7's interactions and look) running on the app's real eng
   - The look is an instrument panel (monospace, hairlines). A rounded look was rejected as "kiddy".
 - The sound is a stand-in (an oscillator per line following the compiled pitch and level). You won't hear it anyway: judge with your eyes and your music theory.
 
+## Poster and Video (v9)
+
+- MUSIC / POSTER / VIDEO in the top bar switch screens; time, selection and the range stay. `ed.where('screen', 'poster')` switches too.
+- The timeline strip on every screen: the ruler (drag: the range), **Sections** (double-click to name one; a name is a moment's label), and the poster's rows or the video's section, opening/ending cards and camera keys.
+- Poster: click a layer (or a channel in Layers) to select it, drag to move, handles resize; ⌘-wheel zooms, wheel pans. Video: the app's frame renderer on the shared transport.
+- Hooks: `sectionAt(t)`, `strip(row, t)`, `artboard(fx, fy)`, `layer(channel)`, `posterLayout()`, `rowLabels()`, `posterSelection()`, `sections()`, `range()`, `section()`.
+
 ## Rules
 
 - **Never play audio out loud.** Drive the page only with `drive.cjs` (headless, muted Chromium). No browser pane, no dev server.
@@ -23,8 +30,8 @@ v8 is the line editor (v7's interactions and look) running on the app's real eng
 
 ```sh
 pnpm install   # once: drive.cjs uses the repo's Playwright
-node prototype/editor-v8/build.mjs   # only if you changed src/ (builders)
-node prototype/editor-v8/drive.cjs prototype/editor-v8/runs/<YYYY-MM-DD>-<slug> <steps.cjs>
+node prototype/editor-v9/build.mjs   # only if you changed src/ (builders)
+node prototype/editor-v9/drive.cjs prototype/editor-v9/runs/<YYYY-MM-DD>-<slug> <steps.cjs>
 ```
 
 Each run loads `song.json` from the run folder (or `--song <id>` opens a bundled one), runs your steps, saves the piece, takes a screenshot and prints `state()`. Work in small batches and look at the screenshots.

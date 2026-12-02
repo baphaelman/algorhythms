@@ -45,8 +45,9 @@ input[type="color"] { width: 44px; height: 22px; border: 1px solid var(--rule); 
 .exportpic img { max-width: 100%; max-height: 58vh; display: block; }
 @media (max-width: 980px) {
   .work.ws { grid-template-columns: minmax(0, 1fr); }
-  .stage { height: 340px; }
-  .ws .parts { max-height: none; }
+  .stage { height: 300px; }
+  .ws .center { order: -1; }
+  .ws .parts { max-height: 260px; overflow: auto; }
 }
 </style>
 </head>

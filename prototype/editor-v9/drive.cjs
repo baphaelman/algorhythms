@@ -1,6 +1,6 @@
-// Drives editor v8 in headless, muted Chromium, one batch of steps at a time.
+// Drives editor v9 in headless, muted Chromium, one batch of steps at a time.
 //
-//   node prototype/editor-v8/drive.cjs <run-dir> <steps.cjs> [--light] [--size 1440x900]
+//   node prototype/editor-v9/drive.cjs <run-dir> <steps.cjs> [--light] [--size 1440x900]
 //
 // Opens index.html, loads <run-dir>/song.json if it exists (your song so far), runs the steps file,
 // then saves the song back to <run-dir>/song.json, a screenshot to <run-dir>/shots/, and prints the

@@ -1,4 +1,4 @@
-// node prototype/editor-v8/build.mjs : bundles src/main.ts (with the real src/core and src/render) into index.html.
+// node prototype/editor-v9/build.mjs : bundles src/main.ts (with the real src/core, src/render and pure src/app modules) into index.html.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
