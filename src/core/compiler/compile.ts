@@ -90,7 +90,9 @@ import {
   type Piece,
   type Pitch,
   type PulseMoment,
+  type ChordMoment,
   type PulseRecord,
+  type UnisonMoment,
   type Seconds,
   type Segment,
   type TimbreChange,
@@ -116,6 +118,7 @@ import { Projector } from './project';
 import { EventClass, EventQueue } from './queue';
 import { foldApart, type FoldNote } from './fold-apart';
 import { foldIntoRange, sanitizeRange } from './range';
+import { fadeLength, pieceFades, type Fades } from './fades';
 import { lineTrims } from './line-gain';
 import { withRolls } from './roll';
 import { syllableTimeline } from './syllables';
@@ -451,6 +454,8 @@ export class Compiler {
   private destEpoch: Int32Array;
   private destVal: Float64Array;
   private birthProjector: Projector | null = null;
+  /** M13: the piece's fades (compiler/fades.ts). */
+  private readonly fades: Fades;
 
   constructor(
     readonly piece: Piece,
@@ -458,6 +463,7 @@ export class Compiler {
     readonly options: CompileOptions = {},
   ) {
     this.trace = tracing ? { moments: [], end: 0 } : null;
+    this.fades = pieceFades(piece);
     this.key = piece.key;
     this.keys = [{ t: 0, key: piece.key }];
     const endAt = piece.end?.at;
@@ -995,7 +1001,11 @@ export class Compiler {
         return;
       case 'level': {
         const vs = this.resolveTarget(m.target, m.id);
-        const over = Number.isFinite(m.over) && m.over > 0 ? m.over : 0;
+        const asked = Number.isFinite(m.over) && m.over > 0 ? m.over : 0;
+        // M13: the shortest ramp (a level with over 0 ramps over 30 ms by default), only on lines
+        // that have sounded that long: one born since (or later) takes the gain at once, so a
+        // struck line set quiet at its entry doesn't strike loud first.
+        const over = Math.max(asked, fadeLength(m.minOver, this.fades.levelMin));
         if (!Number.isFinite(m.gain)) {
           this.diag('error', 'invalid-moment', 'The level gain is not a number.', m.id);
           return;
@@ -1004,12 +1014,19 @@ export class Compiler {
           this.noEffect(m, vs, this.sortedActive());
         }
         const change = { t: T, gain: m.gain, over };
-        for (const v of vs) this.voices[v].level.push(change);
+        const entry = over > asked ? { t: T, gain: m.gain, over: asked } : change;
+        let ramp = asked;
+        for (const v of vs) {
+          const l = this.voices[v].life;
+          const c = l !== null && l.born <= T - over ? change : entry;
+          this.voices[v].level.push(c);
+          ramp = Math.max(ramp, c.over);
+        }
         this.levelMerging(vs, change);
         if (vs.length === 0)
           this.diag('info', 'no-targets', 'The level targets no active voice.', m.id);
-        this.span(i, T, T + over);
-        this.activity(T + over);
+        this.span(i, T, T + ramp);
+        this.activity(T + ramp);
         this.traceMoment(i, vs, m.target !== undefined && m.target !== 'all', null, null);
         return;
       }
@@ -2066,6 +2083,7 @@ export class Compiler {
         this.touch();
         if (line.frontier.alive && !line.pendingBirth && !line.resting) {
           line.restFrom = starts[k];
+          line.restOut = this.restOut(m);
           moved = true;
         }
       }
@@ -2144,7 +2162,7 @@ export class Compiler {
       st.moved || (res !== null && (res.moves.length > 0 || (enter && res.births.length > 0)));
     // After a rest: a line already on the note comes back now (no move will start).
     if (line.resting && !(res && res.moves.some((mv) => mv.voice === v))) {
-      this.comeBack(line, starts[k], line.frontier.heading, m.id, REST_ATTACK);
+      this.comeBack(line, starts[k], line.frontier.heading, m.id, this.restIn(m, line, starts[k]));
       moved = true;
     }
     if (
@@ -2182,6 +2200,68 @@ export class Compiler {
   private tuneNoteTime(m: TuneMoment, k: number, g: Glide, starts: readonly Seconds[]): Seconds {
     if (g.land !== true || this.tuneStartsAt(m, k)) return starts[k];
     return landing(starts[k], g, starts[k - 1]).start;
+  }
+
+  /**
+   * M13: the establishing fade-in (compiler/fades.ts). A line an establishing chord or unison
+   * brought in from silence (`establish`: nothing sounding just before, born at the moment's
+   * time with no fade, its first segment the moment's) fades in over the moment's `fadeIn`, else
+   * the piece's (none for a struck timbre), at most its life less its fade-out. Lives are copied.
+   */
+  private establishFades(
+    timbres: readonly TimbreChange[][],
+  ): (v: number, lives: Life[], segs: readonly Segment[]) => Life[] {
+    // By id and time: a progression's chords share its id.
+    const from = new Map<string, ChordMoment | UnisonMoment>();
+    this.moments.forEach((m, i) => {
+      if (this.valid[i] && (m.type === 'chord' || m.type === 'unison'))
+        from.set(`${m.id}@${m.at}`, m);
+    });
+    const all = this.voices.flatMap((r) => r.lives);
+    const silentBefore = (t: Seconds) =>
+      !all.some((l) => l.born < t && (l.died === undefined || l.died > t));
+    return (v, lives, segs) => {
+      let out: Life[] | null = null;
+      lives.forEach((l, k) => {
+        if (l.fadeIn !== 0 || l.crossIn) return;
+        const s = segs.find((x) => x.t0 === l.born);
+        const m = s?.momentId !== undefined ? from.get(`${s.momentId}@${l.born}`) : undefined;
+        if (!m || !silentBefore(l.born)) return;
+        let fade: Seconds;
+        if (m.fadeIn !== undefined) fade = fadeLength(m.fadeIn, this.fades.establish);
+        else {
+          let name = timbres[v][0]?.preset ?? 'sine';
+          for (const c of timbres[v]) if (c.t <= l.born) name = c.preset;
+          fade = isStruck(timbreNamed(name, this.piece.timbres)) ? 0 : this.fades.establish;
+        }
+        if (l.died !== undefined) fade = Math.min(fade, l.died - l.born - (l.fadeOut ?? 0));
+        if (!(fade > 0)) return;
+        out ??= lives.slice();
+        out[k] = { ...l, fadeIn: fade };
+      });
+      return out ?? lives;
+    };
+  }
+
+  /** M13: the fade-out at a tune's rests (its own `restOut`, else the piece's). */
+  private restOut(m: TuneMoment): Seconds {
+    return fadeLength(m.restOut, this.fades.restOut);
+  }
+
+  /**
+   * M13: the fade-in of tune `m`'s note after a rest on `run` at t: its own `restIn`, else the
+   * piece's, or REST_ATTACK for a struck timbre (its strike is the entry).
+   */
+  private restIn(m: TuneMoment, run: VoiceRun, t: Seconds): Seconds {
+    if (m.restIn !== undefined) return fadeLength(m.restIn, this.fades.restIn);
+    return this.struckAt(run, t) ? REST_ATTACK : this.fades.restIn;
+  }
+
+  /** True when `run`'s timbre at t (as its timbre moments so far set it) is struck. */
+  private struckAt(run: VoiceRun, t: Seconds): boolean {
+    let name = run.def.timbre;
+    for (const e of run.timbre) if (e.t <= t) name = e.preset;
+    return isStruck(timbreNamed(name, this.piece.timbres));
   }
 
   /** Revision 10: resting `run` comes back at t on p (a jump), fading in over `fadeIn`. */
@@ -2489,8 +2569,9 @@ export class Compiler {
     if (run.resting && !mv.death) {
       // Revision 10: a resting line comes back on the move's note, without a glide: a tune's
       // next note strikes, another moment fades it in as a silent part coming in.
-      const tune = this.moments[mv.momentIndex]?.type === 'tune';
-      const fadeIn = tune ? REST_ATTACK : Math.max(REST_RETURN_MIN, mv.dur / 2);
+      const tm = this.moments[mv.momentIndex];
+      const tune = tm?.type === 'tune' ? tm : null;
+      const fadeIn = tune ? this.restIn(tune, run, mv.t0) : Math.max(REST_RETURN_MIN, mv.dur / 2);
       this.comeBack(run, mv.t0, mv.to, mv.momentId, fadeIn);
       this.span(mv.momentIndex, mv.t0, mv.t0);
       return true;
@@ -3267,6 +3348,7 @@ export class Compiler {
       if (s === undefined) struck.set(name, (s = isStruck(timbreNamed(name, this.piece.timbres))));
       return s;
     };
+    const establishFade = this.establishFades(timbres);
     const voices: CompiledVoice[] = this.voices.map((run) => {
       const def = run.def;
       let lives: Life[] = run.lives.filter((l) => l.died === undefined || l.died > l.born);
@@ -3274,12 +3356,13 @@ export class Compiler {
       if (run.rests.length > 0 || run.resting) {
         // Revision 10: tune rests cut the lives (the simulation kept the line holding).
         const rests = run.resting
-          ? [...run.rests, { from: run.restFrom, to: Infinity, fadeIn: 0 }]
+          ? [...run.rests, { from: run.restFrom, to: Infinity, fadeIn: 0, out: run.restOut }]
           : run.rests;
         const cut = cutRests(lives, run.segs, rests);
         lives = cut.lives.filter((l) => l.died === undefined || l.died > l.born);
         segments = cut.segments;
       }
+      lives = establishFade(run.index, lives, segments);
       const sends: CompiledVoice['sends'] = {};
       if (def.sends && typeof def.sends.reverb === 'number') sends.reverb = def.sends.reverb;
       if (def.sends && typeof def.sends.delay === 'number') sends.delay = def.sends.delay;

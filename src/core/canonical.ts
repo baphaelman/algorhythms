@@ -115,8 +115,8 @@ const COMMON: Record<string, Spec> = {
 
 /** Field specs by moment type, on top of `COMMON`. */
 const MOMENTS: Record<string, Record<string, Spec>> = {
-  chord: { notes: noteSet, register: pitches },
-  unison: { pitch: roundOther },
+  chord: { notes: noteSet, register: pitches, fadeIn: roundTime },
+  unison: { pitch: roundOther, fadeIn: roundTime },
   split: { notes: noteSet },
   merge: { fade: roundTime },
   shift: { by: roundOther, seq: each(obj({ by: roundOther, len: roundStep })) },
@@ -132,7 +132,7 @@ const MOMENTS: Record<string, Record<string, Spec>> = {
   },
   note: { from: roundOther, to: roundOther, changes: each(fromTo), back: roundTime },
   pin: { pitch: roundOther },
-  level: { gain: roundLevel, over: roundTime },
+  level: { gain: roundLevel, over: roundTime, minOver: roundTime },
   pulse: {
     until: roundTime,
     step: roundStep,
@@ -141,7 +141,11 @@ const MOMENTS: Record<string, Record<string, Spec>> = {
     floor: roundLevel,
     restart: roundStep,
   },
-  tune: { notes: each(obj({ pitch: roundOther, len: roundStep })) },
+  tune: {
+    notes: each(obj({ pitch: roundOther, len: roundStep })),
+    restOut: roundTime,
+    restIn: roundTime,
+  },
   progression: { chords: each(obj({ len: roundStep })), register: pitches },
   timbre: { fade: roundTime },
 };
@@ -169,7 +173,15 @@ const hudLayout: Spec = {
 
 const PIECE: Spec = obj({
   tuning: obj({ referenceHz: roundOther }),
-  defaults: obj({ glide }),
+  defaults: obj({
+    glide,
+    fades: obj({
+      establish: roundTime,
+      restOut: roundTime,
+      restIn: roundTime,
+      levelMin: roundTime,
+    }),
+  }),
   voices: each(
     obj({
       pan: roundLevel,

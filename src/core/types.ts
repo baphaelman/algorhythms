@@ -323,6 +323,11 @@ export interface ChordMoment extends MomentBase {
    * pitch i goes to the i-th voice brought in (the target's listed voices, else pool order).
    */
   byVoice?: boolean;
+  /**
+   * M13: fade-in when it establishes from silence (absent: `defaults.fades.establish`, 0.5 s;
+   * 0 cuts in).
+   */
+  fadeIn?: Seconds;
 }
 
 /** All targeted voices go to one pitch (or its nearest octaves). From silence it establishes. */
@@ -330,6 +335,8 @@ export interface UnisonMoment extends MomentBase {
   type: 'unison';
   /** The pitch, or 'center' (middle of the targeted voices) or 'tonic' (of the key in effect). */
   pitch: Pitch | 'center' | 'tonic';
+  /** M13: fade-in when it establishes from silence (as `ChordMoment.fadeIn`). */
+  fadeIn?: Seconds;
   /** Each voice goes to the nearest octave of the pitch class instead. */
   octaves: boolean;
 }
@@ -511,6 +518,8 @@ export interface LevelMoment extends MomentBase {
   gain: number;
   /** Ramp length. */
   over: Seconds;
+  /** M13: the shortest ramp (absent: `defaults.fades.levelMin`, 30 ms); 0 lets `over: 0` step. */
+  minOver?: Seconds;
 }
 
 /**
@@ -611,6 +620,12 @@ export interface TuneMoment extends MomentBase {
    * drops `fit` when the notes are edited by hand. The compiler ignores it.
    */
   fit?: TuneFit;
+  /**
+   * M13: fade-out at its rests and fade-in of the notes coming back after them (absent:
+   * `defaults.fades.restOut` 0.2 s and `restIn` 50 ms).
+   */
+  restOut?: Seconds;
+  restIn?: Seconds;
 }
 
 /** A tune's fit to the chords (M10b-5). */
@@ -1271,8 +1286,15 @@ export interface Piece {
   };
   /** Initial key; `key` moments change it. */
   key: Key;
-  /** Defaults merged under each moment's partial glide. */
-  defaults: { glide: Glide };
+  /**
+   * Defaults merged under each moment's partial glide. `fades` (M13; compiler/fades.ts): the
+   * establishing fade-in, tune rest fade-out and comeback, and the shortest level ramp, each
+   * absent = the default (0.5 s, 0.2 s, 50 ms, 30 ms).
+   */
+  defaults: {
+    glide: Glide;
+    fades?: { establish?: Seconds; restOut?: Seconds; restIn?: Seconds; levelMin?: Seconds };
+  };
   /** The voice pool (max 32). Array index = pool index, used for every tie-break. */
   voices: VoiceDef[];
   /** All moments. Array order breaks ties between moments with equal `at`. */

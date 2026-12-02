@@ -336,6 +336,29 @@ This is the *input* form: fields with defaults are optional here.
             }
           },
           "additionalProperties": {}
+        },
+        "fades": {
+          "description": "Fades (M13): establishing fade-in, tune rest fade-out and comeback, shortest level ramp (s).",
+          "type": "object",
+          "properties": {
+            "establish": {
+              "type": "number",
+              "minimum": 0
+            },
+            "restOut": {
+              "type": "number",
+              "minimum": 0
+            },
+            "restIn": {
+              "type": "number",
+              "minimum": 0
+            },
+            "levelMin": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": {}
         }
       },
       "additionalProperties": {}
@@ -562,6 +585,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "fadeIn": {
+                "description": "Fade-in when it establishes from silence (M13; absent: the piece default).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "chord"
@@ -1032,6 +1060,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "fadeIn": {
+                "description": "Fade-in when it establishes from silence (M13; absent: the piece default).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "unison"
@@ -3766,6 +3799,11 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "minOver": {
+                "description": "Shortest ramp (M13; absent: the piece default, 30 ms).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "level"
@@ -4366,6 +4404,16 @@ This is the *input* form: fields with defaults are optional here.
           {
             "type": "object",
             "properties": {
+              "restOut": {
+                "description": "Fade-out at its rests (M13; absent: 0.2 s).",
+                "type": "number",
+                "minimum": 0
+              },
+              "restIn": {
+                "description": "Fade-in of a note after a rest (M13; absent: 50 ms).",
+                "type": "number",
+                "minimum": 0
+              },
               "type": {
                 "type": "string",
                 "const": "tune"

@@ -212,6 +212,9 @@ const D = MOMENT_DEFAULTS;
 
 const MOMENT_SCHEMAS = {
   chord: z.looseObject({
+    fadeIn: nonNegative
+      .optional()
+      .describe('Fade-in when it establishes from silence (M13; absent: the piece default).'),
     type: z.literal('chord'),
     ...momentBase,
     notes: NoteSetSchema,
@@ -234,6 +237,9 @@ const MOMENT_SCHEMAS = {
       .describe('Pitches go to the voices in order, unsorted (lines may cross).'),
   }),
   unison: z.looseObject({
+    fadeIn: nonNegative
+      .optional()
+      .describe('Fade-in when it establishes from silence (M13; absent: the piece default).'),
     type: z.literal('unison'),
     ...momentBase,
     pitch: z.union([pitch, z.enum(['center', 'tonic'])]).default(D.unison.pitch),
@@ -367,6 +373,9 @@ const MOMENT_SCHEMAS = {
   pin: z.looseObject({ type: z.literal('pin'), ...momentBase, voice: id, pitch }),
   key: z.looseObject({ type: z.literal('key'), ...momentBase, key: KeySchema }),
   level: z.looseObject({
+    minOver: nonNegative
+      .optional()
+      .describe('Shortest ramp (M13; absent: the piece default, 30 ms).'),
     type: z.literal('level'),
     ...momentBase,
     gain: nonNegative,
@@ -422,6 +431,8 @@ const MOMENT_SCHEMAS = {
       ),
   }),
   tune: z.looseObject({
+    restOut: nonNegative.optional().describe('Fade-out at its rests (M13; absent: 0.2 s).'),
+    restIn: nonNegative.optional().describe('Fade-in of a note after a rest (M13; absent: 50 ms).'),
     type: z.literal('tune'),
     ...momentBase,
     notes: z
@@ -1110,7 +1121,22 @@ export const PieceSchema = z
     seed: z.number().int().default(0).describe('Piece seed; moment seeds derive from it.'),
     tuning: TuningSchema.prefault({}),
     key: KeySchema.default(() => cloneJson(DEFAULT_KEY) as z.output<typeof KeySchema>),
-    defaults: z.looseObject({ glide: GlideSchema.prefault({}) }).prefault({}),
+    defaults: z
+      .looseObject({
+        glide: GlideSchema.prefault({}),
+        fades: z
+          .looseObject({
+            establish: nonNegative.optional(),
+            restOut: nonNegative.optional(),
+            restIn: nonNegative.optional(),
+            levelMin: nonNegative.optional(),
+          })
+          .optional()
+          .describe(
+            'Fades (M13): establishing fade-in, tune rest fade-out and comeback, shortest level ramp (s).',
+          ),
+      })
+      .prefault({}),
     voices: z
       .array(VoiceSchema)
       .default(() => defaultVoices() as z.output<typeof VoiceSchema>[])
