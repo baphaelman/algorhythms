@@ -7,6 +7,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { escapeOut, openVideoExport } from './export-open';
 import type { CameraKey, PieceCamera } from '../../src/core/types';
 
@@ -33,9 +34,11 @@ const cameraOf = (page: Page) =>
     () => (window as unknown as HookWindow).__algorhythms.store.getState().piece.camera ?? null,
   );
 
+/** Kite Day without its stored look (O3), optionally with a camera. */
 async function load(page: Page, camera?: PieceCamera): Promise<void> {
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page);
   if (!camera) return;
   await page.evaluate((camera) => {
     const h = (window as unknown as HookWindow).__algorhythms;

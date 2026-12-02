@@ -55,6 +55,21 @@ export async function seek(page: Page, t: number): Promise<void> {
   await page.evaluate((to) => window.__algorhythms!.actions.seek(to), t);
 }
 
+/**
+ * Reopens the current piece without its stored look (`camera`, `video`, `poster`): the bundled
+ * songs carry their gallery looks (O3), and specs of the default video or poster use them plain.
+ */
+export async function withoutLook(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const h = window.__algorhythms!;
+    const p = structuredClone(h.store.getState().piece) as Record<string, unknown>;
+    delete p.camera;
+    delete p.video;
+    delete p.poster;
+    h.actions.loadPiece(p);
+  });
+}
+
 declare global {
   interface Window {
     __algorhythms?: Hook;

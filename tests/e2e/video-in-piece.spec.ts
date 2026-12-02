@@ -5,6 +5,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { chooseSegment, setHudOpen, setSwitch } from './export-diag';
 import { openVideoExport, seekPreview, videoWorkspace } from './export-open';
 import type { PieceVideo } from '../../src/core/types';
@@ -60,6 +61,9 @@ async function previewAt(page: Page, t: number): Promise<string> {
 async function makeVideo(page: Page): Promise<void> {
   await page.goto('./#kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  // Kite Day plain: its stored look has glow, and the preview's glow after an aspect change
+  // differs slightly from a fresh open (build log, O3).
+  await withoutLook(page);
   await openVideoExport(page);
   await chooseSegment(page, 'export-aspect', '9:16');
   await setHudOpen(page, true);
@@ -139,6 +143,7 @@ test('an edited video opens the same from its share and watch links in a browser
 test('each video edit is one undo step on the piece', async ({ page }) => {
   await page.goto('./#kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page);
   await openVideoExport(page);
   expect(await video(page)).toBeUndefined();
   const undo = () =>

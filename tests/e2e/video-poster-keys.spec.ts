@@ -5,6 +5,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import { openPoster, switchMode, videoWorkspace, seekPreview } from './export-open';
 import { chooseSegment } from './export-diag';
 import type { PieceCamera } from '../../src/core/types';
@@ -49,6 +50,7 @@ test('Over the poster: Keys from the view, + Key at the preview, Delete; One row
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page);
   // A poster edit gives the piece a poster: it plays Over the poster.
   await openPoster(page);
   await chooseSegment(page, 'look-guides', 'Lines');

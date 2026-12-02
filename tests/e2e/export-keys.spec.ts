@@ -6,6 +6,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { withoutLook } from './app-hook';
 import {
   backToMusic,
   escapeOut,
@@ -19,9 +20,11 @@ import {
 /** The workspace's Video mode (M15: the old Export dialog's place). */
 const dialog = (page: Page) => page.getByTestId('video-workspace');
 
+/** Kite Day without its stored look (O3): the default video. */
 async function load(page: Page): Promise<void> {
   await page.goto('./?example=kite-day');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
+  await withoutLook(page);
 }
 
 /** The video dialog (Menu → Export → Video) or the poster workspace (→ Poster). */
