@@ -3,7 +3,8 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
-- **Editor prototype** (sent 2026-12-02, https://claude.ai/artifact/1F2j6iYPzBvoPWjSRoW6Wm): a line-first redesign of the music editor (owner's notes below). Your reaction decides phase 2's design; the phase 2 map's waves B and C (Write bar, selection) wait for it.
+- **Editor prototype** (sent 2026-12-02, https://claude.ai/artifact/1F2j6iYPzBvoPWjSRoW6Wm, v6): a line-first redesign of the music editor (owner's notes below). Iterated on your notes: instrument-panel look, no readouts, chord strips per channel, Any chord grid, drums as a pattern per bar, song files. Your reaction decides phase 2's design; the phase 2 map's waves B and C (Write bar, selection) wait for it.
+- **Agent song test** (ready): an agent makes a song in the prototype and reports friction and suggestions. Brief: `prototype/line-editor/AGENT-BRIEF.md`. Its song opens with Song → File → Load song….
 - **Phase 2 map** (`docs/phase2/map.md`): on hold until the prototype is answered. Wave A (chords that behave) and the drums and pan questions still stand.
 - **Phase 1 test:** make a short piece, its poster and its video in the new app; send what gets in the way.
 - **K4 A/B listen** (harmonic phases off/on, fades off/on): share links once K4 is pushed.
