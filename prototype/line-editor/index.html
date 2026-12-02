@@ -1178,7 +1178,7 @@ function panelLine(p, li) {
   const live = L.notes.filter(n => !n.out);
   const state = p.role === 'melody' ? (live.length ? 'plays melodies' : 'silent: no melody on it yet') : `follows the ${partTrack(p) === mainTrack() ? 'song’s' : 'channel’s own'} chords`;
   let h = crumbs([['Song', 'sel.song'], [esc(p.name), 'sel.part', `data-id="${p.id}"`], [`L${li + 1}`, 'sel.line', ds]]);
-  h += head('Line', `${esc(p.name)} · L${li + 1}`, [['State', state], ['Notes', live.length], ['Range', live.length ? `${pName(Math.min(...live.map(n => n.p)))}–${pName(Math.max(...live.map(n => n.p)))}` : '—']], `${p.id.toUpperCase()}/L${li + 1}`);
+  h += head('Line', `${esc(p.name)} · L${li + 1}`, [['State', state], ['Notes', live.length], ['Range', live.length ? `${pName(Math.min(...live.map(n => n.p)))}–${pName(Math.max(...live.map(n => n.p)))}` : '—']], `${esc(p.name.toUpperCase())}/L${li + 1}`);
   h += sec('Level', rng('line.level', 'Level', 0, 1, 0.01, p.lineLevel[li] ?? 1, ds) + `<div class="acts"><button class="btn" data-act="line.mute" ${ds} aria-pressed="${!!p.lineMute[li]}">Mute line</button><button class="btn" data-act="line.solo" ${ds} aria-pressed="${!!p.lineSolo[li]}">Solo line</button></div>`);
   if (p.role === 'melody') {
     const mels = song.melodies.filter(m => m.part === p.id);
@@ -1199,7 +1199,7 @@ function panelNote() {
   let h = crumbs([['Song', 'sel.song'], [esc(p.name), 'sel.part', pds], [`L${L.li + 1}`, 'sel.line', lds], [pName(n.p), 'noop']]);
   const kv = [['Role', relation(n.p, c)], ['Line', `${esc(p.name)} · L${L.li + 1}`], ['At', `${barBeat(n.t0)} → ${barBeat(n.t1)}`], ['Freq', fHz(n.p)]];
   if (n.copy) kv.splice(1, 0, ['Copy of', `${pName(melNote(n).src.p)} on L${srcLine(melNote(n).m) + 1} · ${SHIFTS.find(x => x[0] === n.shift)[1].toLowerCase()}`]);
-  h += head('Note', pName(n.p) + (n.out ? ' <span class="note">· rests</span>' : n.copy ? ' <span class="note">· copy</span>' : ''), kv, `${p.id.toUpperCase()}/L${L.li + 1}${n.copy ? ' · COPY' : ''}`);
+  h += head('Note', pName(n.p) + (n.out ? ' <span class="note">· rests</span>' : n.copy ? ' <span class="note">· copy</span>' : ''), kv, `${esc(p.name.toUpperCase())}/L${L.li + 1}${n.copy ? ' · COPY' : ''}`);
   const pitch = `<div class="pitch"><button class="btn" data-act="note.step" data-v="-1" title="One step down in the key (↓)">−1 step</button>
     <input class="exact big" id="note-pitch" data-exact="note.pitch" value="${pName(n.p)}" aria-label="Note name: type a note like D5 or F#4" spellcheck="false">
     <button class="btn" data-act="note.step" data-v="1" title="One step up in the key (↑)">+1 step</button></div>
@@ -1333,7 +1333,7 @@ function panelBeat() {
 function panelDrumRow(i) {
   const dp = drumsPart(), kd = dp.kit[i], ds = `data-i="${i}"`, hits = drumHits(dp, i).length;
   let h = crumbs([['Song', 'sel.song'], [esc(dp.name), 'sel.part', `data-id="${dp.id}"`], [esc(kd.name), 'noop']]);
-  h += head('Drum row', esc(kd.name), [['Type', DRUM_TYPES[kd.type].label], ['Sound', kd.sound], ['Hits', `${hits} in the song`]], `${dp.id.toUpperCase()}/${kd.name.toUpperCase()}`);
+  h += head('Drum row', esc(kd.name), [['Type', DRUM_TYPES[kd.type].label], ['Sound', kd.sound], ['Hits', `${hits} in the song`]], `${esc(dp.name.toUpperCase())}/${esc(kd.name.toUpperCase())}`);
   h += sec('Sound', seg('drum.sound', DRUM_TYPES[kd.type].sounds.map(s => [s, s]), kd.sound, ds));
   h += sec('Level', rng('drum.level', 'Level', 0, 1, 0.01, kd.level, ds));
   h += `<div class="acts"><button class="btn" data-act="line.mute" data-id="${dp.id}" ${ds} aria-pressed="${!!dp.lineMute[i]}">Mute row</button><button class="btn" data-act="line.solo" data-id="${dp.id}" ${ds} aria-pressed="${!!dp.lineSolo[i]}">Solo row</button>${dp.kit.length > 1 ? `<button class="btn warn" data-act="drum.removeRow" ${ds}>Remove row</button>` : ''}</div>`;
