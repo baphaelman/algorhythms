@@ -81,15 +81,15 @@ const LABELS: Record<MomentType, string> = {
   merge: 'merge',
   shift: 'shift',
   spread: 'spread',
-  walk: 'walk',
+  walk: 'wander',
   note: 'note',
   pin: 'pin',
   key: 'key change',
   level: 'level',
   pulse: 'pulse',
-  tune: 'tune',
+  tune: 'melody',
   progression: 'progression',
-  timbre: 'timbre change',
+  timbre: 'sound change',
 };
 
 let cached: { piece: Piece; score: CompiledScore } | null = null;
@@ -201,7 +201,7 @@ export function moveWalkStep(ref: StepRef, dir: 1 | -1): boolean {
   const moved = updateMoment(
     w.id,
     { fixed },
-    w.fixed ? 'Move walk step' : 'Freeze walk and move step',
+    w.fixed ? 'Move wander step' : 'Freeze wander and move step',
   );
   // Sounds the step's new note once the edit has compiled (§11.3 auditioning).
   if (moved) auditionStepAfterEdit(ref);
@@ -422,7 +422,7 @@ function dotLabel(piece: Piece, score: CompiledScore, dot: ArrivalDot): string |
   const m = piece.moments.find((x) => x.id === dot.momentId);
   if (a.kind === 'none' || !m) return null;
   if (m.type === 'chord') return m.frozenFrom ? 'Move chord note' : 'Freeze chord and move note';
-  if (m.type === 'walk') return m.fixed ? 'Move walk step' : 'Freeze walk and move step';
+  if (m.type === 'walk') return m.fixed ? 'Move wander step' : 'Freeze wander and move step';
   if (m.type === 'note') return 'Move note';
   return `Move ${LABELS[m.type]} note`;
 }
@@ -535,7 +535,7 @@ export function stepTuneDot(id: MomentId, k: number, dir: 1 | -1, chromatic = fa
     : stepTuneNote(sounding, k, dir, keyAt(score, start));
   if (!stepped) return false;
   const notes = shiftTuneNotes(stepped, -shift);
-  if (!updateMoment(id, { notes }, 'Move tune note')) return false;
+  if (!updateMoment(id, { notes }, 'Move melody note')) return false;
   const pitch = stepped[k].pitch ?? note.pitch + shift;
   auditionPointsAfterEdit([{ pitch, t: start + note.len / 2 }]);
   return true;
@@ -552,7 +552,7 @@ export function nudgeTuneDot(id: MomentId, k: number, dir: 1 | -1): boolean {
   const step = tuneBeat(piece.view) ?? 0.1;
   const r = moveTuneStarts(m, new Map([[k, tuneNoteStarts(m)[k] + dir * step]]));
   if (!r) return false;
-  return updateMoment(id, r.at === m.at ? { notes: r.notes } : r, 'Move tune note');
+  return updateMoment(id, r.at === m.at ? { notes: r.notes } : r, 'Move melody note');
 }
 
 /** Removes voice `voice`'s override from moment `id` ("Clear override"). False if none. */
@@ -586,7 +586,7 @@ export function addPointDrag(at: Seconds, voice: number, from: Pitch): PitchDrag
   const w = ins.walk;
   const ref: StepRef = { momentId: w.id, tick: ins.tick, voice: id };
   const base = w.fixed ?? freezeWalk(score, w.id);
-  beginGesture(w.fixed ? 'Add walk step' : 'Freeze walk and add step');
+  beginGesture(w.fixed ? 'Add wander step' : 'Freeze wander and add step');
   const set = (pitch: Pitch): void =>
     updateGesture((p) =>
       patchMoment(p, w.id, { fixed: withNote(base, { tick: ins.tick, voice: id, pitch }) }),

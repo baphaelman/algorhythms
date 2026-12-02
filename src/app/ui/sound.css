@@ -250,3 +250,24 @@
   color: var(--paper);
   border-color: var(--ink);
 }
+
+/* A section's rarely needed sliders (2026-12-01), collapsed under "More". */
+.sd-more {
+  grid-column: 1 / -1;
+}
+
+.sd-more summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 0;
+}
+
+.sd-more-body {
+  display: grid;
+  grid-template-columns: max-content 110px minmax(9ch, max-content);
+  align-items: center;
+  gap: 3px 8px;
+}

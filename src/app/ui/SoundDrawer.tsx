@@ -1,7 +1,8 @@
 /**
- * The Sound drawer (PLAN.md §11.3): pick a timbre and edit it (partials, stretch, brightness,
- * FM, strike partials, noise, accent, articulation, vibrato), save it as a preset file, or load
- * one into notes; and the piece's master FX (editor/mix-edit.ts).
+ * The Sound drawer (PLAN.md §11.3): pick a sound (a timbre) and edit it (partials, stretch,
+ * brightness, FM, strike partials, noise, accent, articulation, vibrato; rarely needed sliders
+ * under More), save it as a preset file, or load one into lines; and the piece's master FX
+ * (editor/mix-edit.ts). No search box (2026-12-01).
  * Wide layout only. Edits apply live through the store's recompile and hot-swap; a slider drag is
  * one undo entry, a keyboard step one each (editor/timbre-edit.ts). Editing a built-in stores an
  * edited copy in the piece under its name; Revert puts the built-in's values back. The piece's own
@@ -26,13 +27,10 @@ import {
   isSectionDefault,
   MIX_CONTROLS,
   mixValue,
-  normaliseOf,
   resetSection,
   setMixAt,
-  setNormalise,
   fadesOn,
   setFades,
-  setPanAuto,
   type MixControl,
   type MixSection,
 } from '../editor/mix-edit';
@@ -95,11 +93,9 @@ import {
   type TimbreControl,
   type TimbreFn,
 } from '../editor/timbre-edit';
-import { hasParts } from '../editor/parts';
 import { timbreOptions } from '../editor/voices';
 import { pushNotice, usePlayer } from '../store';
 import { useVoicesDrawer } from './VoicesDrawer';
-import { PanelSearch } from './PanelSearch';
 import './sound.css';
 
 // One bottom drawer at a time: opening Notes closes Sound and the other way round.
@@ -222,7 +218,7 @@ function Row({
 }) {
   const value = valueAt(timbre, ctl.path) ?? ctl.fallback;
   return (
-    <label className="sd-row" data-search="">
+    <label className="sd-row">
       <span className="sd-label">{ctl.label}</span>
       <Slider
         ctl={ctl}
@@ -237,6 +233,16 @@ function Row({
         {formatValue(ctl, value ?? (disabled ? undefined : 0))}
       </output>
     </label>
+  );
+}
+
+/** A section's rarely needed controls, collapsed (2026-12-01). */
+function More({ section, children }: { section: string; children: ReactNode }) {
+  return (
+    <details className="sd-more" data-testid={`more-${section}`}>
+      <summary>More</summary>
+      <div className="sd-more-body">{children}</div>
+    </details>
   );
 }
 
@@ -257,6 +263,8 @@ function Section({
   children?: ReactNode;
 }) {
   const off = toggle !== undefined && !toggle.on;
+  const controls = TIMBRE_CONTROLS.filter((c) => c.section === section);
+  const more = controls.filter((c) => c.more);
   return (
     <fieldset className="sd-section" data-section={section}>
       <legend>
@@ -276,10 +284,19 @@ function Section({
           title
         )}
       </legend>
-      {TIMBRE_CONTROLS.filter((c) => c.section === section).map((c) => (
-        <Row key={c.id} ctl={c} timbre={timbre} name={name} disabled={off} />
-      ))}
+      {controls
+        .filter((c) => !c.more)
+        .map((c) => (
+          <Row key={c.id} ctl={c} timbre={timbre} name={name} disabled={off} />
+        ))}
       {children}
+      {more.length > 0 && (
+        <More section={section}>
+          {more.map((c) => (
+            <Row key={c.id} ctl={c} timbre={timbre} name={name} disabled={off} />
+          ))}
+        </More>
+      )}
     </fieldset>
   );
 }
@@ -297,7 +314,7 @@ function Partials({ timbre, name }: { timbre: Timbre; name: string }) {
             className={`sd-bar${stretched && i >= STRETCH_PARTIALS ? ' sd-unused' : ''}`}
             title={
               stretched && i >= STRETCH_PARTIALS
-                ? 'Not played: stretched timbres play 16'
+                ? 'Not played: stretched sounds play 16'
                 : undefined
             }
           >
@@ -462,7 +479,6 @@ function StrikePartials({ timbre, name }: { timbre: Timbre; name: string }) {
 const MIX_SECTIONS: readonly (readonly [MixSection, string])[] = [
   ['reverb', 'Reverb'],
   ['delay', 'Delay'],
-  ['sends', 'Sends'],
   ['tone', 'Tone'],
   ['bus', 'Glue and width'],
 ];
@@ -482,12 +498,9 @@ function MixRow({
   const value = mixValue(mix, ctl.path);
   const isDelay = ctl === DELAY_TIME;
   const text = isDelay ? formatDelay(value, view) : formatMix(ctl, value);
-  const label =
-    ctl.section === 'sends' || ctl.section === 'bus'
-      ? ctl.label
-      : `${title} ${ctl.label.toLowerCase()}`;
+  const label = ctl.section === 'bus' ? ctl.label : `${title} ${ctl.label.toLowerCase()}`;
   return (
-    <label className="sd-row" data-search="">
+    <label className="sd-row">
       <span className="sd-label">{ctl.label}</span>
       <GestureRange
         position={positionOf(ctl, value)}
@@ -506,29 +519,20 @@ function MixRow({
 }
 
 /**
- * Master FX (§8.6): reverb, delay, default sends and auto pan, tone, glue and width; each with a
- * Reset to the defaults. Applies to the whole piece; heard live (the engine smooths every change).
+ * Master FX (§8.6): fades, reverb, delay, tone, glue and width; each with a Reset to the defaults.
+ * Applies to the whole piece; heard live (the engine smooths every change). Level normalisation
+ * is by part, and the sends are the parts' (Lines drawer), since 2026-12-01.
  */
-function Master({
-  mix,
-  view,
-  parts,
-  fades,
-}: {
-  mix: MixSettings;
-  view: ViewSettings;
-  parts: boolean;
-  fades: boolean;
-}) {
+function Master({ mix, view, fades }: { mix: MixSettings; view: ViewSettings; fades: boolean }) {
   return (
     <>
       <p className="sd-hint sd-group" data-testid="master">
-        The whole piece's effects, after every note. The limiter is always on (ceiling{' '}
+        The whole piece's effects, after every line. The limiter is always on (ceiling{' '}
         <span data-testid="mx-limiter">{mix.limiter.ceilingDb} dBFS</span>).
       </p>
       <fieldset className="sd-section" data-section="mix-level">
         <legend>Level</legend>
-        <label className="sd-row" data-search="fades fade in out soft rests">
+        <label className="sd-row">
           <span className="sd-label">Fades</span>
           <input
             type="checkbox"
@@ -543,29 +547,6 @@ function Master({
           On: a chord from silence fades in, rests fade out and back in, level jumps ramp. Off:
           notes cut in and out.
         </p>
-        {parts && (
-          <label className="sd-row" data-search="">
-            <span className="sd-label">Level normalisation</span>
-            <select
-              aria-label="Level normalisation"
-              data-testid="mx-normalise"
-              value={normaliseOf(mix)}
-              onChange={(e) =>
-                edit(setNormalise(e.target.value as 'all' | 'part'), 'Level normalisation')
-              }
-            >
-              <option value="part">by part</option>
-              <option value="all">whole mix</option>
-            </select>
-            <span />
-          </label>
-        )}
-        {parts && (
-          <p className="sd-hint sd-wide">
-            By part: a part joining doesn't lower the others. Whole mix: every line shares one
-            level.
-          </p>
-        )}
       </fieldset>
       {MIX_SECTIONS.map(([section, title]) => (
         <fieldset key={section} className="sd-section" data-section={`mix-${section}`}>
@@ -574,7 +555,6 @@ function Master({
             <button
               type="button"
               className="sd-reset"
-              data-search-skip
               data-testid={`mx-${section}-reset`}
               disabled={isSectionDefault(mix, section)}
               title={`Put the default ${title.toLowerCase()} settings back`}
@@ -583,28 +563,15 @@ function Master({
               Reset
             </button>
           </legend>
-          {MIX_CONTROLS.filter((c) => c.section === section).map((c) => (
+          {MIX_CONTROLS.filter((c) => c.section === section && !c.more).map((c) => (
             <MixRow key={c.id} ctl={c} title={title} mix={mix} view={view} />
           ))}
-          {section === 'sends' && (
-            <label className="sd-row" data-search="">
-              <span className="sd-label">Auto pan</span>
-              <select
-                aria-label="Auto pan"
-                data-testid="mx-pan-auto"
-                value={mix.panAuto}
-                onChange={(e) =>
-                  edit(setPanAuto(e.target.value as MixSettings['panAuto']), 'Auto pan')
-                }
-              >
-                <option value="index">by note</option>
-                <option value="pitch">by pitch</option>
-              </select>
-              <span />
-            </label>
-          )}
-          {section === 'sends' && (
-            <p className="sd-hint sd-wide">Notes can override these in the Notes drawer.</p>
+          {MIX_CONTROLS.some((c) => c.section === section && c.more) && (
+            <More section={`mix-${section}`}>
+              {MIX_CONTROLS.filter((c) => c.section === section && c.more).map((c) => (
+                <MixRow key={c.id} ctl={c} title={title} mix={mix} view={view} />
+              ))}
+            </More>
           )}
           {section === 'bus' && (
             <p className="sd-hint sd-wide">
@@ -619,7 +586,7 @@ function Master({
 }
 
 const SOUND_TABS: readonly (readonly [SoundTab, string])[] = [
-  ['timbre', 'Timbre'],
+  ['timbre', 'Sounds'],
   ['master', 'Master'],
 ];
 
@@ -638,10 +605,10 @@ function decodeTarget(s: string): LoadTarget {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** Who uses the timbre: its notes, and the timbre changes (M6) to it. */
-function usersText(notes: number, changes: number): string {
-  const n = notes === 0 ? 'No notes use it' : `${plural(notes, 'note uses', 'notes use')} it`;
-  return changes === 0 ? n : `${n} · ${plural(changes, 'timbre change', 'timbre changes')}`;
+/** Who uses the sound: its lines, and the Sound moments (M6) to it. */
+function usersText(lines: number, changes: number): string {
+  const n = lines === 0 ? 'No lines use it' : `${plural(lines, 'line uses', 'lines use')} it`;
+  return changes === 0 ? n : `${n} · ${plural(changes, 'Sound moment', 'Sound moments')}`;
 }
 
 /**
@@ -666,7 +633,7 @@ function RenameTimbre({ name }: { name: string }) {
     }
     const next = draft.trim();
     close();
-    if (next !== name && edit((p) => renameTimbre(p, name, next), 'Rename timbre')) {
+    if (next !== name && edit((p) => renameTimbre(p, name, next), 'Rename sound')) {
       selectTimbre(next);
     }
   };
@@ -675,7 +642,7 @@ function RenameTimbre({ name }: { name: string }) {
       <button
         type="button"
         data-testid="sound-rename"
-        title="Rename this timbre (its notes and timbre changes follow)"
+        title="Rename this sound (its lines and Sound moments follow)"
         onClick={() => setDraft(name)}
       >
         Rename
@@ -821,8 +788,6 @@ export function SoundDrawer() {
           ×
         </button>
       </header>
-      {/* The search box scrolls with the body (pinned at its top), so it costs the drawer no
-          height. */}
       <div
         key={tab}
         className="sd-body"
@@ -830,18 +795,11 @@ export function SoundDrawer() {
         role="tabpanel"
         aria-labelledby={`sound-tab-${tab}`}
       >
-        <PanelSearch scope="sound" label="the sound drawer" priority={1}>
-          {tab === 'master' ? (
-            <Master
-              mix={piece.mix}
-              view={piece.view}
-              parts={hasParts(piece)}
-              fades={fadesOn(piece)}
-            />
-          ) : (
-            <TimbreBody timbre={timbre} name={name} />
-          )}
-        </PanelSearch>
+        {tab === 'master' ? (
+          <Master mix={piece.mix} view={piece.view} fades={fadesOn(piece)} />
+        ) : (
+          <TimbreBody timbre={timbre} name={name} />
+        )}
       </div>
     </section>
   );
@@ -870,9 +828,9 @@ function TimbreHead({
   return (
     <>
       <label className="ctl">
-        <span>Timbre</span>
+        <span>Sound</span>
         <select
-          aria-label="Timbre to edit"
+          aria-label="Sound to edit"
           data-testid="sound-timbre"
           value={name}
           onChange={(e) => selectTimbre(e.target.value)}
@@ -897,12 +855,12 @@ function TimbreHead({
           disabled={users.length > 0}
           title={
             users.length > 0
-              ? `${plural(users.length, 'note uses', 'notes use')} it: give them another timbre first`
+              ? `${plural(users.length, 'line uses', 'lines use')} it: give them another sound first`
               : changes > 0
-                ? `Delete it; ${plural(changes, 'timbre change', 'timbre changes')} will name a missing timbre`
-                : 'Delete this timbre from the piece'
+                ? `Delete it; ${plural(changes, 'Sound moment', 'Sound moments')} will name a missing sound`
+                : 'Delete this sound from the piece'
           }
-          onClick={() => edit((p) => deleteTimbre(p, name), 'Delete timbre')}
+          onClick={() => edit((p) => deleteTimbre(p, name), 'Delete sound')}
         >
           Delete
         </button>
@@ -913,9 +871,9 @@ function TimbreHead({
           data-testid="sound-revert"
           disabled={!modified}
           title={`Put the built-in ${name}'s values back`}
-          onClick={() => edit((p) => revertTimbre(p, name), 'Revert timbre')}
+          onClick={() => edit((p) => revertTimbre(p, name), 'Reset sound')}
         >
-          Revert
+          Reset
         </button>
       )}
       <button
@@ -924,7 +882,7 @@ function TimbreHead({
         title="A copy under a new name, to edit separately"
         onClick={() => {
           const out = duplicateTimbre(usePlayer.getState().piece, name);
-          if (edit(() => out.piece, 'Duplicate timbre')) selectTimbre(out.name);
+          if (edit(() => out.piece, 'Duplicate sound')) selectTimbre(out.name);
         }}
       >
         Duplicate
@@ -939,19 +897,19 @@ function TimbreHead({
         <label className="ctl">
           <span>into</span>
           <select
-            aria-label="Notes that get the loaded preset"
+            aria-label="Lines that get the loaded preset"
             data-testid="preset-target"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           >
-            <option value="users">notes using {name}</option>
-            <option value="all">all notes</option>
+            <option value="users">lines using {name}</option>
+            <option value="all">all lines</option>
             {piece.voices.map((v) => (
               <option key={v.id} value={encodeTarget({ voice: v.id })}>
                 {v.name ? `${v.name} (${v.id})` : v.id}
               </option>
             ))}
-            <option value="none">no notes (add to piece)</option>
+            <option value="none">no lines (add to piece)</option>
           </select>
         </label>
       </span>
@@ -965,7 +923,7 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
     <>
       <Partials timbre={timbre} name={name} />
       <Section title="Shape" section="shape" timbre={timbre} name={name}>
-        <label className="sd-row" data-search="phases crest">
+        <label className="sd-row">
           <span className="sd-label">Phases</span>
           <select
             aria-label="Phases"
@@ -997,7 +955,7 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
         name={name}
         toggle={{ on: timbre.noise !== undefined, set: setNoiseOn }}
       >
-        <label className="sd-row" data-search="tone noise only percussion">
+        <label className="sd-row">
           <span className="sd-label">Tone</span>
           <input
             type="checkbox"
@@ -1011,7 +969,7 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
             }
           />
         </label>
-        <label className="sd-row" data-search="noise centre center hz">
+        <label className="sd-row">
           <span className="sd-label">Noise on</span>
           <select
             aria-label="Noise centre"
@@ -1038,7 +996,7 @@ function TimbreBody({ timbre, name }: { timbre: Timbre; name: string }) {
         )}
       </Section>
       <Section title="Articulation" section="articulation" timbre={timbre} name={name}>
-        <label className="sd-row" data-search="">
+        <label className="sd-row">
           <span className="sd-label">Strike</span>
           <select
             aria-label="Strike"

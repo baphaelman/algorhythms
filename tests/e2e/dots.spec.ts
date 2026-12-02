@@ -2,8 +2,8 @@
  * Every dot is draggable (PLAN.md §11.3 revision 6, §15 M4.5; M4.5-20): dragging a dot moves it
  * (vertically its pitch, sideways its arrival) by editing its moment, never adding one: a split's
  * dot writes an override, a chord dot freezes the chord, hover dots drag the same way, undo
- * restores. Note points (double-click) with Keep lines in order off cross, on don't; inside a walk
- * a double-click adds a step. Chromium only.
+ * restores. Note points (double-click) keep lines in order (always on since 2026-12-01); inside a
+ * walk a double-click adds a step. Chromium only.
  */
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -317,30 +317,12 @@ async function notePastNeighbour(page: Page): Promise<M> {
   return ns[0];
 }
 
-test('with Keep lines in order off (default) a dragged note crosses its neighbour', async ({
-  page,
-}) => {
-  const toggle = page.getByTestId('keep-order-toggle');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  const n = await notePastNeighbour(page);
-  expect(n.order).toBeUndefined();
-  expect(await movers(page, n.id)).toBe(1);
-  await expect(page.getByTestId('insp-note-order')).not.toBeChecked();
-});
-
-test('with Keep lines in order on it does not cross', async ({ page }) => {
-  const toggle = page.getByTestId('keep-order-toggle');
-  await page.getByTestId('view-options').click();
-  await toggle.click();
-  await page.keyboard.press('Escape');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+test('a dragged note keeps lines in order (always on): it does not cross', async ({ page }) => {
+  await expect(page.getByTestId('keep-order-toggle')).toHaveCount(0);
   const n = await notePastNeighbour(page);
   expect(n.order).toBe(true);
   expect(await movers(page, n.id)).toBe(2);
   await expect(page.getByTestId('insp-note-order')).toBeChecked();
-  // The preference survives a reload.
-  await page.reload();
-  await expect(page.getByTestId('keep-order-toggle')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('double-clicking a walk line between steps adds a step (freezing the walk); undo', async ({
@@ -388,7 +370,7 @@ test('double-clicking a walk line between steps adds a step (freezing the walk);
   expect(walk.fixed).toBeDefined();
   await expect.poll(async () => (await steps()).length).toBe(before.length + 1);
   expect(await added(page)).toHaveLength(0);
-  expect(await undoLabel(page)).toBe('Freeze walk and add step');
+  expect(await undoLabel(page)).toBe('Freeze wander and add step');
   await expect(page.getByTestId('walk-dot')).toHaveCount(before.length + 1);
   await undo(page);
   expect((await byId(page, 'walk1')).fixed).toBeUndefined();

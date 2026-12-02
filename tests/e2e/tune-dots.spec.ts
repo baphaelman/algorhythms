@@ -142,7 +142,7 @@ test('a dot per note at its start; drag: pitch snaps to the key, start to beats,
   await expect(dots(page)).toHaveCount(3);
   await expect(dots(page).nth(1)).toHaveAttribute('data-t', '5.000');
   await expect(dots(page).nth(1)).toHaveAttribute('data-pitch', '62');
-  await expect(dots(page).nth(2)).toHaveAttribute('aria-label', 'Tune note 3, E4 at 0:06.00');
+  await expect(dots(page).nth(2)).toHaveAttribute('aria-label', 'Melody note 3, E4 at 0:06.00');
   const scale = await pps(page);
   await shot(page, 'tune-dots.png');
 
@@ -152,7 +152,7 @@ test('a dot per note at its start; drag: pitch snaps to the key, start to beats,
   expect(p1).toBeGreaterThan(62);
   expect(C_MAJOR.has(p1 % 12)).toBe(true);
   expect(await lens(page)).toEqual([1, 1, 2]);
-  expect(await H(page).undoLabel()).toBe('Move tune note');
+  expect(await H(page).undoLabel()).toBe('Move melody note');
   // The dot stays selected and its row shows it.
   await expect(dots(page).nth(1)).toHaveAttribute('data-picked', 'true');
   await expect(rows(page).nth(1)).toHaveAttribute('data-picked', 'true');
@@ -194,7 +194,7 @@ test('dot and row select each other; arrows on a focused dot', async ({ page }) 
   // ↑: a scale step (D4 → E4); Alt+↑: a semitone (E4 → F4); ↓ back to E4.
   await page.keyboard.press('ArrowUp');
   expect(await pitches(page)).toEqual([60, 64, 64]);
-  expect(await H(page).undoLabel()).toBe('Move tune note');
+  expect(await H(page).undoLabel()).toBe('Move melody note');
   await page.keyboard.press('Alt+ArrowUp');
   expect(await pitches(page)).toEqual([60, 65, 64]);
   await page.keyboard.press('ArrowDown');

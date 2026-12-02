@@ -55,7 +55,7 @@ export type EndEdit =
 export interface LaneItem {
   id: MomentId;
   type: MomentType;
-  /** `label`, else the chord name, `level 55%`, the key name, or the type (§11.2). */
+  /** `label`, else the chord name, `level 55%`, the key name, or the type's name (§11.2). */
   text: string;
   at: Seconds;
   /** Span start and end (seconds); equal to `at` for a point. */
@@ -204,6 +204,17 @@ export function endDragDelta(item: Pick<LaneItem, 'land'>, raw: Seconds): Second
  * A moment's name on the lane: its label, else chord name, `level 55%`, key, "Shift" (a note
  * moment with several changes), a timbre change's preset, or type.
  */
+/** A moment type's name in the UI, lower case (phase 1 naming: Melody, Wander, Sound). */
+export function typeName(type: MomentType): string {
+  return type === 'tune'
+    ? 'melody'
+    : type === 'walk'
+      ? 'wander'
+      : type === 'timbre'
+        ? 'sound'
+        : type;
+}
+
 export function momentText(m: Moment, chordName?: string): string {
   const label = m.label?.trim();
   if (label) return label;
@@ -213,7 +224,7 @@ export function momentText(m: Moment, chordName?: string): string {
   if (m.type === 'timbre' && typeof m.preset === 'string' && m.preset !== '') return m.preset;
   // Grouped note changes (§11.3 revision 7): several at once read as one "Shift".
   if (m.type === 'note' && noteChanges(m).length > 1) return 'Shift';
-  return m.type;
+  return typeName(m.type);
 }
 
 /**

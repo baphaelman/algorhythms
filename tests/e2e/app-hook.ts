@@ -38,6 +38,7 @@ export interface Hook {
     recompileNow(): unknown;
     select(ids: string[]): void;
     seek(t: number): void;
+    zoomTo(x: number): void;
   };
   encodeShareLink(piece: unknown, base?: string): Promise<string>;
   editor: {
@@ -53,6 +54,14 @@ export interface Hook {
 /** Moves the playhead to `t` s (the editor layout has no scrubber; the ruler seeks by pointer). */
 export async function seek(page: Page, t: number): Promise<void> {
   await page.evaluate((to) => window.__algorhythms!.actions.seek(to), t);
+}
+
+/**
+ * Zooms as the view bar's old slider did at `pos` (0..1000, log between 2 s and the open canvas);
+ * the slider went on 2026-12-01 (pinch, scroll and keys zoom).
+ */
+export async function zoomTo(page: Page, pos: number): Promise<void> {
+  await page.evaluate((x) => window.__algorhythms!.actions.zoomTo(x / 1000), pos);
 }
 
 declare global {

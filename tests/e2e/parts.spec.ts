@@ -1,6 +1,6 @@
 /**
- * R9-6 parts UI (PLAN.md §11.3 revision 9): build parts in the Notes drawer, choose a part in the
- * inspector, rename it (targets follow, one undo entry) and set a whole-part timbre.
+ * R9-6 parts UI (PLAN.md §11.3 revision 9): build parts in the Lines drawer, choose a part in the
+ * inspector, rename it (targets follow, one undo entry) and set a whole-part sound.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -42,14 +42,17 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   const insp = page.getByTestId('inspector');
 
-  // No parts: no Part chooser, no Part column.
+  // No parts: no Part chooser, no Part column; one group of all lines with no name field.
   await select(page, CHORD);
   await expect(insp.getByTestId('insp-part')).toHaveCount(0);
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
-  await expect(drawer.getByTestId('part-group')).toHaveCount(0);
+  await expect(drawer.getByTestId('part-group')).toHaveCount(1);
+  await expect(drawer.getByTestId('part-group')).toHaveAttribute('data-part', '');
+  await expect(drawer.getByTestId('part-name')).toHaveCount(0);
+  await expect(drawer.getByRole('columnheader', { name: 'Part' })).toHaveCount(0);
 
-  // New part puts every note in Part 1; the last two move to a new part, Part 2.
+  // New part puts every line in Part 1; the last two move to a new part, Part 2.
   const vs = await voices(page);
   const [a, b] = [vs.at(-2)!.id, vs.at(-1)!.id];
   await drawer.getByTestId('new-part').click();
@@ -107,15 +110,17 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
   await page.keyboard.press('ControlOrMeta+Shift+z');
   expect(await targetOf(page, CHORD)).toEqual({ part: 'Bass' });
 
-  // Whole-part timbre: only Bass changes; the all-notes menu then reads Mixed.
+  // Whole-part sound: only Bass changes.
   const bass = drawer.locator('[data-testid="part-group"][data-part="Bass"]');
+  const p1 = drawer.locator('[data-testid="part-group"][data-part="Part 1"]');
+  const p1Sound = await p1.getByTestId('part-timbre').inputValue();
   const before = await voices(page);
   const other = before.at(-1)!.timbre === 'organ' ? 'reed' : 'organ';
   await bass.getByTestId('part-timbre').selectOption(other);
   const after = await voices(page);
   expect(after.filter((v) => v.part === 'Bass').every((v) => v.timbre === other)).toBe(true);
   expect(after.filter((v) => v.part !== 'Bass')).toEqual(before.filter((v) => v.part !== 'Bass'));
-  await expect(drawer.getByTestId('timbre-all')).toHaveValue('\u0000mixed');
+  await expect(p1.getByTestId('part-timbre')).toHaveValue(p1Sound);
   await undo(page);
   expect(await voices(page)).toEqual(before);
 

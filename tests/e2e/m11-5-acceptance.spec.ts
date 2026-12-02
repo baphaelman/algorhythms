@@ -1,7 +1,7 @@
 /**
  * M11.5 acceptance (PLAN.md §15 M11.5) checks the C1–C3 specs didn't cover: the camera survives
  * Save as file and reopening it; key markers show only the section's keys; the Camera controls
- * and the editor's Camera toggle fit and read at 1280, 1440, 1920 and 600 px, light and dark,
+ * fit and read at 1280, 1440, 1920 and 600 px, light and dark,
  * and are reached by Tab in order.
  */
 
@@ -130,18 +130,10 @@ const SIZES = [
 
 for (const [w, h] of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`Camera controls and the editor toggle fit at ${w}×${h} ${scheme}`, async ({ page }) => {
+    test(`Camera controls fit at ${w}×${h} ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width: w, height: h });
       await load(page, { mode: 'keys', keys: KEYS });
-
-      // The editor's toggle: on screen, one line, not clipped.
-      const toggle = page.getByTestId('camera-path-toggle');
-      await expect(toggle).toBeVisible();
-      const tb = (await toggle.boundingBox())!;
-      expect(tb.x + tb.width).toBeLessThanOrEqual(w);
-      expect(tb.y + tb.height).toBeLessThanOrEqual(h);
-      expect(tb.height).toBeLessThan(40);
 
       await openVideo(page);
       await expect(markers(page)).toHaveCount(4);
@@ -212,8 +204,4 @@ test('Tab: the Section, then each key in time order, then + Key and Delete', asy
   await markers(page).first().focus();
   await escapeOut(page);
   await expect(page.getByTestId('menu-button')).toBeFocused();
-  // The editor's toggle by keyboard (Enter; Space always plays).
-  await page.getByTestId('camera-path-toggle').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('camera-path-toggle')).toHaveAttribute('aria-pressed', 'true');
 });

@@ -95,7 +95,7 @@ test('add a timbre change, edit preset and fade, see it on the Sound row, undo',
   expect(added.at).toBeCloseTo(10, 3);
   expect(added.fade).toBe(2);
   expect(before).not.toContain(added.preset);
-  expect(await H(page).undoLabel()).toBe('Add timbre change');
+  expect(await H(page).undoLabel()).toBe('Add sound change');
   const insp = page.getByTestId('inspector');
   await expect(insp.getByRole('heading')).toContainText('Sound');
 
@@ -174,7 +174,7 @@ test('renaming the piece’s own timbre in the Sound drawer renames its moments;
   });
   await page.getByTestId('sound-toggle').click();
   await page.getByTestId('sound-timbre').selectOption('mine');
-  await expect(page.getByTestId('sound-users')).toHaveText('No notes use it · 1 timbre change');
+  await expect(page.getByTestId('sound-users')).toHaveText('No lines use it · 1 Sound moment');
 
   // A taken name is refused; Enter on a free one renames the timbre and the moment together.
   await page.getByTestId('sound-rename').click();
@@ -187,7 +187,7 @@ test('renaming the piece’s own timbre in the Sound drawer renames its moments;
   await name.press('Enter');
   await expect(page.getByTestId('sound-timbre')).toHaveValue('warm pad');
   expect((await timbres(page))[0].preset).toBe('warm pad');
-  expect(await H(page).undoLabel()).toBe('Rename timbre');
+  expect(await H(page).undoLabel()).toBe('Rename sound');
   await expect(page.getByTestId('lane').locator('[data-moment="tmb1"] .lane-label')).toHaveText(
     'warm pad',
   );
@@ -197,7 +197,7 @@ test('renaming the piece’s own timbre in the Sound drawer renames its moments;
   // Delete: the moment stays and reports its missing timbre.
   await page.getByTestId('sound-timbre').selectOption('mine');
   await page.getByTestId('sound-delete').click();
-  expect(await H(page).undoLabel()).toBe('Delete timbre');
+  expect(await H(page).undoLabel()).toBe('Delete sound');
   expect((await timbres(page))[0].preset).toBe('mine');
   await page.evaluate(() => (window.__algorhythms as unknown as Hook).editor.select(['tmb1']));
   await expect(

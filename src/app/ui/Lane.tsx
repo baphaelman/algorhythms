@@ -68,6 +68,7 @@ import {
   revealPan,
   revealScroll,
   splitLanePx,
+  typeName,
   spokenTime,
   DOT_H,
   LABEL_INSET,
@@ -1443,7 +1444,8 @@ function itemTitle(
 }
 
 function itemLabel(it: LaneItem): string {
-  const kind = it.text === it.type ? it.type : `${it.text} (${it.type})`;
+  const type = typeName(it.type);
+  const kind = it.text === type ? type : `${it.text} (${type})`;
   const long = it.end - it.start;
   const span =
     long <= 1e-3

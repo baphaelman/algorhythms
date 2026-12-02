@@ -163,7 +163,7 @@ test('One line louder: no parts and per part, dB, kept on rename, undo', async (
     );
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
-  // No parts: one control in the drawer's header, for every note.
+  // No parts: one control, in the header of the one group (all lines).
   const top = drawer.getByTestId('part-louder');
   await expect(top).toHaveCount(1);
   await top.selectOption('top');

@@ -84,7 +84,10 @@ export function ViewBar() {
       </div>
       <div className="vb-row">
         <div className="ctl zoom" role="group" aria-label="Zoom">
-          <output data-testid="window-out" title="Visible window (pinch, Ctrl/⌘-scroll or − = zoom)">
+          <output
+            data-testid="window-out"
+            title="Visible window (pinch, Ctrl/⌘-scroll or − = zoom)"
+          >
             {formatWindow(win)}
           </output>
           <button

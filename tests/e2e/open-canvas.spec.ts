@@ -103,13 +103,15 @@ test('the view pans past the end, shows the bar grid there, and keeps working', 
   const before = (await state(page)).start;
   await page.mouse.wheel(-400, 0);
   await expect.poll(async () => (await state(page)).start).toBeLessThan(before);
-  await page.getByTestId('zoom-out').click();
+  await page.locator('body').click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press('-');
   await expect.poll(async () => (await state(page)).window).toBeGreaterThan(20);
   await page.getByTestId('zoom-fit').click();
   await expect.poll(async () => state(page)).toMatchObject({ start: 0 });
   expect((await state(page)).window).toBeCloseTo(30, 3);
   // Zoom out goes past Fit (the open canvas).
-  await page.getByTestId('zoom-out').click();
+  await page.locator('body').click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press('-');
   await expect.poll(async () => (await state(page)).window).toBeGreaterThan(30);
 });
 
@@ -145,8 +147,9 @@ test('dragging the end handle sets the end; undo restores; double-click is autom
   page,
 }) => {
   await open(page);
-  await page.getByTestId('zoom-out').click();
-  await page.getByTestId('zoom-out').click();
+  await page.locator('body').click({ position: { x: 3, y: 3 } });
+  await page.keyboard.press('-');
+  await page.keyboard.press('-');
   const end = page.getByTestId('ruler-end');
   await expect(end).toHaveAttribute('data-t', '30');
   await expect(end).toHaveAttribute('data-auto', 'false');

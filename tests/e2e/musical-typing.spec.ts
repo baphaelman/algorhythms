@@ -2,8 +2,8 @@
  * Musical typing (PLAN.md §9 "Inputs", §15 M7 acceptance: "while musical typing is on, no editor
  * shortcut fires from a letter key"). With the mode on, every letter (and Shift+letter) plays or
  * is swallowed: the piece, the selection and the undo history stay as they were and no moment is
- * added. With it off (`), a shortcut works again. Also: the indicator and octave, key repeat,
- * window blur, text fields, ⌘/Ctrl shortcuts and Space.
+ * added. With it off (`), a shortcut works again. Also: the indicator and octave (in the Live
+ * drawer), key repeat, window blur, text fields, ⌘/Ctrl shortcuts and Space.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -29,6 +29,10 @@ const events = (page: Page) =>
       .engine()
       .events.map((e) => `${e.kind}${e.pitch}`),
   );
+
+/** Musical typing's state (its button lives in the Live drawer, which may be closed). */
+const typing = (page: Page) =>
+  page.evaluate(() => (window as unknown as LiveWindow).__algorhythms.live.ui.getState().typing);
 
 const held = (page: Page) =>
   page.evaluate(() => (window as unknown as LiveWindow).__algorhythms.live.inputs.held);
@@ -153,7 +157,8 @@ test('octave keys, key repeat, blur, text fields and modified shortcuts', async 
   // Closing the drawer turns the mode off.
   await page.getByTestId('live-toggle').click();
   await expect(page.getByTestId('live-drawer')).toHaveCount(0);
-  await expect(page.getByTestId('typing-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('typing-toggle')).toHaveCount(0);
+  expect(await typing(page)).toBe(false);
 });
 
 test('a note key with typing on and the drawer closed opens the Live drawer and plays', async ({
@@ -163,7 +168,7 @@ test('a note key with typing on and the drawer closed opens the Live drawer and 
   await page.getByTestId('play').click(); // a user activation first
   await page.getByTestId('play').click();
   await page.keyboard.press('Backquote');
-  await expect(page.getByTestId('typing-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => typing(page)).toBe(true);
   await page.keyboard.down('f');
   await expect(page.getByTestId('live-drawer')).toHaveAttribute('data-running', 'true');
   // Pressed while live mode started: sent once it ran.

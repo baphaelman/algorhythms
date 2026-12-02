@@ -6,7 +6,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import './app-hook';
+import { zoomTo } from './app-hook';
 
 const DURATION_END = 40;
 
@@ -98,7 +98,7 @@ async function setWindow(page: Page, w: number): Promise<void> {
   const D = await page.evaluate(() => window.__algorhythms!.store.getState().compiled.duration);
   const hi = Math.max(4 * D, D + 600);
   const k = Math.log(w / 2) / Math.log(hi / 2);
-  await page.getByTestId('window-slider').fill(String(Math.round(k * 1000)));
+  await zoomTo(page, Math.round(k * 1000));
 }
 
 const frames = (page: Page, n = 2) =>

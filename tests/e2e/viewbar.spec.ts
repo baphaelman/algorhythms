@@ -1,7 +1,7 @@
 /**
  * Compact view bar (build-log "Compact view bar"): Add + Next on one row and the view controls on
- * a second at 1280 px (≤ 3 rows at 1024); Lines, Theme, HUD and Keep lines in order live in the
- * "View ▾" popover, the keys hint in "?". Chromium only (layout).
+ * a second at 1280 px (≤ 3 rows at 1024); Lines, Theme, HUD and Hover sound live in the "View ▾"
+ * popover. Chromium only (layout).
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -182,14 +182,24 @@ test('View popover: opens, toggles theme and HUD, closes on Escape and outside p
   await expect(panel).toBeHidden();
 });
 
-test('? shows the keys hint', async ({ page }) => {
+test('phase 1 cuts: no zoom buttons or slider, Camera, Typing, Keep lines in order or "?"', async ({
+  page,
+}) => {
   await open(page, 1280, 800);
-  await expect(page.locator('.keys')).toBeHidden();
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
-  await expect(page.locator('.keys')).toBeVisible();
-  await expect(page.locator('.keys')).toContainText('plays and pauses');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.keys')).toBeHidden();
+  for (const id of [
+    'zoom-in',
+    'zoom-out',
+    'window-slider',
+    'camera-path-toggle',
+    'typing-toggle',
+    'keep-order-toggle',
+    'view-help',
+  ])
+    await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expect(page.getByTestId('zoom-fit')).toBeVisible();
+  await expect(page.getByTestId('voices-toggle')).toHaveText('Lines');
+  await page.getByTestId('view-options').click();
+  await expect(page.getByTestId('hover-sound-toggle')).toBeVisible();
 });
 
 test('390 px wide: the bar wraps without horizontal scroll', async ({ page }) => {

@@ -2,9 +2,8 @@
  * The camera UI (PLAN.md §15 M11.5 C3): the Export dialog's Camera (Follow / Auto / Keys write
  * the piece, one undo entry each; Edit copies Auto's keys), key markers on the preview's
  * timeline (add, move, delete by mouse and keyboard), the preview shaping the selected key (the
- * export's frame matches), and the editor's Camera toggle (off: Follow as today; on while
- * playing: the camera path; a zoom turns it off; remembered). The camera survives a reload and
- * a share link.
+ * export's frame matches). The camera survives a reload and a share link. (The editor's Camera
+ * toggle went on 2026-12-01: the camera is seen in the Video workspace.)
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -13,7 +12,6 @@ import { guarded } from './export-diag';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as VideoExport from '../../src/app/video-export';
 import type { CameraKey, PieceCamera } from '../../src/core/types';
-import { cameraPathAt } from '../../src/render/camera-path';
 
 interface HookWindow {
   __algorhythms: {
@@ -31,7 +29,6 @@ interface HookWindow {
       t: number;
       start: number;
       window: number;
-      path: boolean;
       aspect: number;
       drawn: number;
     };
@@ -316,105 +313,6 @@ test('the preview shapes the selected key: drag pans, wheel zooms; the export fr
   expect(r.camera).toBe('keys');
   expect(r.bad).toBeLessThan(0.002);
   expect(k.window).toBeGreaterThan(25);
-});
-
-test('editor Camera: off follows as today; on while playing draws the path; a zoom turns it off', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  // Keys with no move in the first 4 s would hide a mismatch: these move from 0.
-  const keys: CameraKey[] = [
-    { at: 0, window: 6, place: 0.2, pitch: 64, range: 24 },
-    { at: 6, window: 14, place: 0.6, pitch: 68, range: 30 },
-  ];
-  await load(page, { mode: 'keys', keys });
-  const toggle = page.getByTestId('camera-path-toggle');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-
-  const sample = () =>
-    page.evaluate(() => {
-      const h = (window as unknown as HookWindow).__algorhythms;
-      const f = h.frameStats;
-      return {
-        t: f.t,
-        start: f.start,
-        window: f.window,
-        path: f.path,
-        aspect: f.aspect,
-        editorWindow: h.store.getState().view.window,
-        status: h.store.getState().transport.status,
-      };
-    });
-
-  // Off: the editor's own window, no path.
-  await page.getByTestId('play').click();
-  await expect.poll(async () => (await sample()).status).toBe('playing');
-  for (let i = 0; i < 3; i++) {
-    const s = await sample();
-    expect(s.path).toBe(false);
-    expect(s.window).toBeCloseTo(s.editorWindow, 6);
-    await page.waitForTimeout(150);
-  }
-  await page.getByTestId('play').click();
-
-  // On: the frame's camera is the path at the frame's time.
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  // Stopped: the normal view.
-  expect((await sample()).path).toBe(false);
-  await page.evaluate(() => (window as unknown as HookWindow).__algorhythms.actions.seek(0.5));
-  await page.getByTestId('play').click();
-  await expect.poll(async () => (await sample()).path).toBe(true);
-  for (let i = 0; i < 5; i++) {
-    const s = await sample();
-    // Windows are seconds at 16:9: the editor's canvas shows them scaled to its aspect.
-    const want = cameraPathAt(keys, s.t, s.aspect)!;
-    expect(s.path).toBe(true);
-    expect(Math.abs(s.aspect - 16 / 9)).toBeGreaterThan(0.05);
-    expect(s.start, `start at ${s.t}`).toBeCloseTo(want.start, 6);
-    expect(s.window, `window at ${s.t}`).toBeCloseTo(want.window, 6);
-    await page.waitForTimeout(200);
-  }
-  await page.getByTestId('play').click();
-
-  // Auto (no camera): the 16:9 Auto video's camera at the playhead (C2's keys), at this aspect.
-  await page.evaluate(() => {
-    const h = (window as unknown as HookWindow).__algorhythms;
-    const p = structuredClone(h.store.getState().piece) as Record<string, unknown>;
-    delete p.camera;
-    h.actions.loadPiece(p);
-    h.actions.seek(0.5);
-  });
-  await page.getByTestId('play').click();
-  await expect.poll(async () => (await sample()).path).toBe(true);
-  for (let i = 0; i < 4; i++) {
-    const s = await sample();
-    const video = await page.evaluate(async (t) => {
-      const h = (window as unknown as HookWindow).__algorhythms;
-      const m = await h.videoExport();
-      const st = h.store.getState();
-      const opts = { aspect: '16:9', size: '720', fps: 30, theme: 'dark', hud: true };
-      const o = { ...opts, camera: 'auto' } as never;
-      const cam = m.videoCameraAt(st.piece as never, st.compiled as never, o, t);
-      return { cam, keys: m.videoAutoKeys(st.compiled as never, o) };
-    }, s.t);
-    // The video's camera, its window scaled to the editor's aspect about the playhead.
-    const f = s.aspect / (16 / 9);
-    expect(s.window, `auto window at ${s.t}`).toBeCloseTo(video.cam.window * f, 6);
-    expect(s.start, `auto start at ${s.t}`).toBeCloseTo(s.t - (s.t - video.cam.start) * f, 6);
-    expect(s.start).toBeCloseTo(cameraPathAt(video.keys, s.t, s.aspect)!.start, 6);
-    await page.waitForTimeout(200);
-  }
-  // A zoom while playing turns it off.
-  await page.getByTestId('zoom-in').click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(async () => (await sample()).path).toBe(false);
-  await page.getByTestId('play').click();
-
-  // Remembered per browser.
-  await toggle.click();
-  await page.reload();
-  await expect(page.getByTestId('camera-path-toggle')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the camera survives a reload (My pieces) and a share link', async ({ page, context }) => {

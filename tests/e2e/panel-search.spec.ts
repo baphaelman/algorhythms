@@ -1,5 +1,6 @@
 /**
- * Search in the editors' side panels (owner, 2026-11-27): typing filters the panel's settings
+ * Search in the Poster and Video side panels (owner, 2026-11-27; the Music editor's went on
+ * 2026-12-01): typing filters the panel's settings
  * with the matched words highlighted; collapsed sections holding a match open and close again;
  * no match says so with Clear; ⌘/Ctrl+F focuses the open editor's box; Escape clears, a second
  * lets go, and the editor's own Escape works after; switching editors clears the term.
@@ -143,56 +144,18 @@ test('Poster: filters the Look, opens the HUD, clears on switching editors', asy
   await expect(workspace(page)).toBeHidden();
 });
 
-test('Music: the inspector and the sound drawer', async ({ page }) => {
+test('Music: the inspector and the Sound drawer have no search box (2026-12-01)', async ({
+  page,
+}) => {
   // Drift, a chord in Tidewater Hymn.
   await page.evaluate(() =>
     (window.__algorhythms as unknown as { editor: { select(ids: string[]): void } }).editor.select([
       'Zd0uQh',
     ]),
   );
-  const insp = page.getByTestId('inspector');
-  await expect(insp.locator('[data-moment-id]')).toBeVisible();
-  const search = box(page, 'inspector');
-
-  await page.keyboard.press('ControlOrMeta+f');
-  expect(await focused(search)).toBe(true);
-  await page.keyboard.type('time');
-  await expect(page.getByTestId('insp-at')).toBeVisible();
-  await expect(page.getByTestId('insp-label')).toBeHidden();
-  await expect(insp.getByRole('heading')).toContainText('Chord');
-  await expectHighlights(page, ['time']);
-
-  // Escape clears, a second lets go, and the editor's Escape clears the selection after.
-  await page.keyboard.press('Escape');
-  await expect(search).toHaveValue('');
-  await expect(page.getByTestId('insp-label')).toBeVisible();
-  await page.keyboard.press('Escape');
-  expect(await focused(search)).toBe(false);
-  await expect(insp.locator('[data-moment-id]')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(insp).toContainText('No moment selected');
-
-  // The open sound drawer takes ⌘/Ctrl+F.
+  await expect(page.getByTestId('inspector').locator('[data-moment-id]')).toBeVisible();
+  await expect(box(page, 'inspector')).toHaveCount(0);
   await page.getByTestId('sound-toggle').click();
-  await page.getByTestId('sound-tab-master').click();
-  await expect(page.getByTestId('master')).toBeVisible();
-  await page.keyboard.press('ControlOrMeta+f');
-  const sound = box(page, 'sound');
-  expect(await focused(sound)).toBe(true);
-  await page.keyboard.type('decay');
-  await expect(page.getByTestId('mx-rev-decay')).toBeVisible();
-  await expect(page.getByTestId('mx-rev-size')).toBeHidden();
-  await expect(page.getByTestId('master')).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('mx-rev-size')).toBeVisible();
-  await page.keyboard.press('Escape');
   await expect(page.getByTestId('sound-drawer')).toBeVisible();
-
-  // Opening the export workspace clears the music editor's terms.
-  await sound.fill('decay');
-  await openPoster(page);
-  await backToMusic(page);
-  if (!(await page.getByTestId('sound-drawer').isVisible()))
-    await page.getByTestId('sound-toggle').click();
-  await expect(box(page, 'sound')).toHaveValue('');
+  await expect(box(page, 'sound')).toHaveCount(0);
 });

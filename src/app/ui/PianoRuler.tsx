@@ -151,7 +151,7 @@ export function PianoRuler() {
         announce(
           r.reason === 'last-note'
             ? 'A chord keeps at least one note'
-            : `All ${piece.voices.length} notes are in use; add notes in the Notes drawer`,
+            : `All ${piece.voices.length} lines are in use; add lines in the Lines drawer`,
         );
       }
       return;

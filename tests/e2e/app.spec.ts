@@ -8,7 +8,7 @@ import { deflateRawSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { seek } from './app-hook';
+import { seek, zoomTo } from './app-hook';
 
 const ROOT = join(import.meta.dirname, '../..');
 const EXAMPLES = join(ROOT, 'examples');
@@ -187,25 +187,21 @@ test('the piece ends with the view parked at its end, and play restarts it', asy
   await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeLessThan(5);
 });
 
-test('the window slider is logarithmic from 2 s to the open canvas; = and − zoom', async ({
+test('the window runs from 2 s to the open canvas; = and − zoom; the readout shows it', async ({
   page,
 }) => {
   await openApp(page);
-  const slider = page.getByTestId('window-slider');
   const out = page.getByTestId('window-out');
   const { duration } = await getState(page);
-  await slider.fill('0');
+  await zoomTo(page, 0);
   await expect(out).toHaveText('2.0 s');
   expect((await getState(page)).view.window).toBeCloseTo(2, 5);
   // The far end is the open canvas (§11.3 revision 7): max(4 × the piece, its end + 10 min).
   const canvas = Math.max(duration * 4, duration + 600);
-  await slider.fill('1000');
+  await zoomTo(page, 1000);
   expect((await getState(page)).view.window).toBeCloseTo(canvas, 3);
-  await slider.fill('500');
-  // Log scale: the middle is the geometric mean of 2 s and the canvas.
-  expect((await getState(page)).view.window).toBeCloseTo(Math.sqrt(2 * canvas), 1);
 
-  await slider.fill('300');
+  await zoomTo(page, 300);
   const w = (await getState(page)).view.window;
   await page.locator('body').click({ position: { x: 3, y: 3 } });
   await page.keyboard.press('=');
@@ -228,7 +224,7 @@ test('a middle-button drag pans the paused view', async ({ page }) => {
   await openApp(page);
   await seek(page, 60);
   await expect(page.getByTestId('time')).toHaveText('01:00.0');
-  await page.getByTestId('window-slider').fill('300');
+  await zoomTo(page, 300);
   await frames(page);
   const box = (await page.getByTestId('stage').boundingBox())!;
   const y = box.y + box.height / 2;
@@ -248,7 +244,7 @@ test('a middle-button drag pans the paused view', async ({ page }) => {
 test('line colours change the picture', async ({ page }) => {
   await openApp(page);
   await seek(page, 50);
-  await page.getByTestId('window-slider').fill('300');
+  await zoomTo(page, 300);
   await page.getByTestId('view-options').click();
   await page.getByRole('button', { name: 'Ink', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute(
@@ -463,7 +459,7 @@ test('phone viewport shows the player-only layout', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'player');
   expect(await page.locator('[data-slot]').count()).toBe(0);
-  for (const id of ['play', 'time', 'scrubber', 'window-slider', 'stage']) {
+  for (const id of ['play', 'time', 'scrubber', 'zoom-fit', 'stage']) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
   const overflow = await page.evaluate(
@@ -482,7 +478,7 @@ test('screenshots: desktop light, desktop dark, phone', async ({ page }, info) =
   const dir = process.env.E2E_SHOT_DIR ?? join(ROOT, 'test-results/screenshots');
   const settle = async () => {
     await seek(page, 62);
-    await page.getByTestId('window-slider').fill('300');
+    await zoomTo(page, 300);
     await frames(page);
   };
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -131,7 +131,8 @@ describe('dragging arrival dots (revision 6: the dot moves)', () => {
     drag(dot, dot.pitch + 1);
     const c = byId('c') as ChordMoment;
     expect(c.frozenFrom).toBeDefined();
-    expect(c.byVoice).toBe(true);
+    // Hand edits keep lines in order (always on): not by voice.
+    expect(c.byVoice).toBeUndefined();
     expect(c.overrides).toBeUndefined();
     expect(useEditor.getState().undoLabel).toBe('Freeze chord and move note');
     undo();
@@ -150,7 +151,7 @@ describe('dragging arrival dots (revision 6: the dot moves)', () => {
       voice: dot.step!.voice,
       pitch: dot.pitch + 2,
     });
-    expect(useEditor.getState().undoLabel).toBe('Freeze walk and move step');
+    expect(useEditor.getState().undoLabel).toBe('Freeze wander and move step');
     undo();
     // Sideways by half a tick: the step moves to a fractional tick and arrives where dropped.
     const n0 = score().walkSteps.length;
@@ -235,7 +236,7 @@ describe('adding a point (double-click / N-click)', () => {
       pitch: from + 1,
     });
     expect(score().walkSteps.filter((s) => s.momentId === 'w')).toHaveLength(steps0 + 1);
-    expect(useEditor.getState().undoLabel).toBe('Freeze walk and add step');
+    expect(useEditor.getState().undoLabel).toBe('Freeze wander and add step');
     expect(useEditor.getState().selection).toEqual(['w']);
     undo();
     expect((byId('w') as WalkMoment).fixed).toBeUndefined();

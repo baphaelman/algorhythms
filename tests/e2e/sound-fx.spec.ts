@@ -80,7 +80,9 @@ test('drag reverb decay: one undo entry; Reset puts the defaults back', async ({
   await blurAndUndo(page);
   expect((await piece(page)).mix).toEqual(before.mix);
 
-  // Reset: the defaults, one entry; disabled once at the defaults.
+  // Reset: the defaults, one entry; disabled once at the defaults. Damping is under More.
+  await expect(page.getByTestId('mx-rev-damping')).toBeHidden();
+  await page.getByTestId('more-mix-reverb').locator('summary').click();
   await drag(page, 'mx-rev-damping', 0.9);
   await drag(page, 'mx-rev-size', 0.2);
   const reset = page.getByTestId('mx-reverb-reset');
@@ -139,23 +141,12 @@ test('add a strike partial, edit it, undo', async ({ page }) => {
   expect((await piece(page)).timbres[name]).toEqual(before);
 });
 
-test('level normalisation: only with parts; by part by default; one undo entry', async ({
-  page,
-}) => {
-  await openSound(page, 'tidewater-hymn', 'master');
-  await expect(page.getByTestId('mx-normalise')).toHaveCount(0);
-
+test('Master: no level normalisation or default sends (2026-12-01)', async ({ page }) => {
   await openSound(page, 'porch-light', 'master');
-  const sel = page.getByTestId('mx-normalise');
-  await expect(sel).toHaveValue('part');
-  const norm = async () => ((await piece(page)).mix as unknown as { normalise?: string }).normalise;
-  expect(await norm()).toBe('part');
-  await sel.selectOption('all');
-  expect(await norm()).toBe('all');
-  expect((await editor(page)).undoLabel).toBe('Level normalisation');
-  await blurAndUndo(page);
-  expect(await norm()).toBe('part');
-  await expect(sel).toHaveValue('part');
+  await expect(page.getByTestId('mx-fades')).toBeVisible();
+  for (const id of ['mx-normalise', 'mx-sends-reset', 'mx-send-rev', 'mx-send-dly', 'mx-pan-auto'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByTestId('sound-drawer').getByRole('searchbox')).toHaveCount(0);
 });
 
 test('glue and width (§12 "Ready for YouTube"): sliders, one undo entry each, Reset', async ({

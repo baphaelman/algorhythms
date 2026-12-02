@@ -1,6 +1,7 @@
 /**
- * M4g Voices drawer (PLAN.md §11.3): open it, change the pool size, mute a voice, change a timbre,
- * and undo restores each change. Chromium only.
+ * The Lines drawer (PLAN.md §11.3; was Notes / Voices, phase 1 2026-12-01): open it, change the
+ * line count, mute a line, change the lines' sound, and undo restores each change. Lines keep only
+ * colour, gain, mute, solo and part; the group header has the rest. Chromium only.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -12,6 +13,7 @@ interface VoiceLite {
   id: string;
   timbre: string;
   mute?: boolean;
+  sends?: { reverb?: number; delay?: number };
 }
 
 const voices = (page: Page) =>
@@ -24,26 +26,37 @@ const blurAndUndo = async (page: Page): Promise<void> => {
   await page.keyboard.press('ControlOrMeta+z');
 };
 
-test('voices drawer edits the pool, mute and timbre, and undo restores them', async ({ page }) => {
+test('lines drawer edits the line count, mute and sound, and undo restores them', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('play')).toBeVisible();
 
   const before = await voices(page);
   const n = before.length;
-  const first = before[0];
   const second = before[1];
 
+  await expect(page.getByTestId('voices-toggle')).toHaveText('Lines');
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
   await expect(drawer).toBeVisible();
-  await expect(drawer.locator('tbody tr')).toHaveCount(n);
+  await expect(drawer.getByRole('heading', { name: 'Lines' })).toBeVisible();
+  const rows = drawer.locator('tr[data-voice]');
+  await expect(rows).toHaveCount(n);
+  // A line row: colour, gain, mute, solo (no parts: no Part column); no sound, pan, sends, range.
+  const row = rows.first();
+  await expect(row.locator('input[type="color"]')).toHaveCount(1);
+  await expect(row.locator('input[type="range"]')).toHaveCount(1);
+  await expect(row.locator('select, input[type="number"]')).toHaveCount(0);
+  await expect(drawer.getByTestId('pool-size')).toHaveCount(0);
+  await expect(drawer.getByTestId('timbre-all')).toHaveCount(0);
 
-  // Pool size: typed and committed with Enter.
-  const pool = page.getByTestId('pool-size');
-  await pool.fill(String(n + 2));
-  await pool.press('Enter');
-  await expect(drawer.locator('tbody tr')).toHaveCount(n + 2);
+  // Line count (no parts: the one group of all lines), typed and committed with Enter.
+  const count = drawer.getByTestId('line-count');
+  await count.fill(String(n + 2));
+  await count.press('Enter');
+  await expect(rows).toHaveCount(n + 2);
   expect((await voices(page)).length).toBe(n + 2);
 
   // Mute during playback: playback keeps going, and the compiled score carries the mute.
@@ -61,19 +74,20 @@ test('voices drawer edits the pool, mute and timbre, and undo restores them', as
   );
   await page.getByTestId('play').click();
 
-  // Timbre.
-  const other = first.timbre === 'organ' ? 'reed' : 'organ';
-  await page.getByTestId(`timbre-${first.id}`).selectOption(other);
-  expect((await voices(page))[0].timbre).toBe(other);
+  // The group's sound: every line at once, one undo entry.
+  const sound = drawer.getByTestId('part-timbre');
+  const other = before[0].timbre === 'organ' ? 'reed' : 'organ';
+  await sound.selectOption(other);
+  expect((await voices(page)).every((v) => v.timbre === other)).toBe(true);
 
   // Undo, newest first.
   await blurAndUndo(page);
-  await expect(page.getByTestId(`timbre-${first.id}`)).toHaveValue(first.timbre);
+  await expect(sound).toHaveValue(before[0].timbre);
   await blurAndUndo(page);
   await expect(page.getByTestId(`mute-${second.id}`)).toHaveAttribute('aria-pressed', 'false');
   expect((await voices(page))[1].mute).toBeFalsy();
   await blurAndUndo(page);
-  await expect(drawer.locator('tbody tr')).toHaveCount(n);
+  await expect(rows).toHaveCount(n);
   expect(await voices(page)).toEqual(before);
 
   // Close.
@@ -81,32 +95,43 @@ test('voices drawer edits the pool, mute and timbre, and undo restores them', as
   await expect(drawer).toHaveCount(0);
 });
 
-test('All notes timbre sets every note at once, undoes in one step, and shows Mixed', async ({
-  page,
-}) => {
+test("a part's line count and sends act on that part only", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('play')).toBeVisible();
   await page.getByTestId('voices-toggle').click();
-  await expect(page.getByTestId('voices-drawer')).toBeVisible();
+  const drawer = page.getByTestId('voices-drawer');
 
+  // Part 1 holds every line; the last line moves to Part 2.
   const before = await voices(page);
-  const all = page.getByTestId('timbre-all');
-  const target = before.every((v) => v.timbre === 'reed') ? 'organ' : 'reed';
-  await all.selectOption(target);
-  for (const v of before) await expect(page.getByTestId(`timbre-${v.id}`)).toHaveValue(target);
-  await expect(all).toHaveValue(target);
+  const last = before.at(-1)!.id;
+  await drawer.getByTestId('new-part').click();
+  await drawer.getByTestId(`part-${last}`).selectOption({ label: 'New part…' });
+  const p2 = drawer.locator('[data-testid="part-group"][data-part="Part 2"]');
+  await expect(p2.locator('tr[data-voice]')).toHaveCount(1);
 
+  // Three lines in Part 2: two new lines at the end of the pool, in Part 2, with its sound.
+  await p2.getByTestId('line-count').fill('3');
+  await p2.getByTestId('line-count').press('Enter');
+  await expect(p2.locator('tr[data-voice]')).toHaveCount(3);
+  const grown = await voices(page);
+  expect(grown).toHaveLength(before.length + 2);
+  expect(grown.slice(-2).every((v) => v.timbre === before.at(-1)!.timbre)).toBe(true);
+
+  // Its reverb send: Part 2's lines only.
+  const send = p2.getByTestId('part-send-reverb');
+  await send.focus();
+  await page.keyboard.press('ArrowRight');
+  const sent = await voices(page);
+  const r = sent.at(-1)!.sends?.reverb;
+  expect(r).toBeDefined();
+  expect(sent.slice(-3).every((v) => v.sends?.reverb === r)).toBe(true);
+  expect(sent.slice(0, -3).every((v) => v.sends?.reverb === undefined)).toBe(true);
+
+  // Back to one line: the part's last lines go.
   await blurAndUndo(page);
-  expect(await voices(page)).toEqual(before);
-  for (const v of before) {
-    await expect(page.getByTestId(`timbre-${v.id}`)).toHaveValue(v.timbre);
-  }
-
-  // Redo the pick, then change one note: the menu shows Mixed (a disabled placeholder).
-  await all.selectOption(target);
-  const other = target === 'organ' ? 'glass' : 'organ';
-  await page.getByTestId(`timbre-${before[0].id}`).selectOption(other);
-  await expect(all.locator('option:checked')).toHaveText('Mixed');
-  await expect(all.locator('option', { hasText: 'Mixed' })).toBeDisabled();
+  await p2.getByTestId('line-count').fill('1');
+  await p2.getByTestId('line-count').press('Enter');
+  await expect(p2.locator('tr[data-voice]')).toHaveCount(1);
+  expect((await voices(page)).map((v) => v.id)).toEqual(before.map((v) => v.id));
 });

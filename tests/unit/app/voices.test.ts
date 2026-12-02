@@ -61,7 +61,10 @@ describe('setLineCount', () => {
   it("grows a part at the end of the pool with the part's settings", () => {
     let p = parted();
     p = patchVoice(p, 'v2', { timbre: 'reed', pan: -0.5, gain: 0.7, mute: true, color: '#ff0000' });
-    p = { ...p, voices: p.voices.map((v) => (v.id === 'v2' ? { ...v, sends: { reverb: 0.4 } } : v)) };
+    p = {
+      ...p,
+      voices: p.voices.map((v) => (v.id === 'v2' ? { ...v, sends: { reverb: 0.4 } } : v)),
+    };
     const q = setLineCount(p, 'A', 3);
     expect(q.voices).toHaveLength(7);
     expect(q.voices.slice(0, 6)).toEqual(p.voices);

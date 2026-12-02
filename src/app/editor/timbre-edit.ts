@@ -436,6 +436,8 @@ export interface SliderControl {
   unit: string;
   /** The value an absent optional field means (e.g. `fm.held` = 1). */
   fallback?: number;
+  /** Shown under its section's "More" disclosure (2026-12-01). */
+  more?: true;
 }
 
 export interface TimbreControl extends SliderControl {
@@ -458,12 +460,15 @@ const c = (
 export const TIMBRE_CONTROLS: readonly TimbreControl[] = [
   c('stretch', 'Stretch', 'shape', ['stretch'], -0.5, 1, 0.005),
   c('tilt', 'Brightness', 'shape', ['brightness', 'tilt'], -12, 6, 0.1, ' dB/oct'),
-  c('track', 'Brightness tracking', 'shape', ['brightness', 'track'], 0, 1, 0.01),
+  {
+    ...c('track', 'Brightness tracking', 'shape', ['brightness', 'track'], 0, 1, 0.01),
+    more: true,
+  },
   c('detune', 'Detune spread', 'shape', ['detuneSpread'], 0, 20, 0.1, ' ct'),
   c('accent', 'Accent', 'shape', ['accent'], 0, 1, 0.01),
   c('fm-ratio', 'FM ratio', 'fm', ['fm', 'ratio'], 0.05, 16, 0.01, '', 'log'),
   c('fm-index', 'FM index', 'fm', ['fm', 'index'], 0, 10, 0.01),
-  c('fm-track', 'FM index tracking', 'fm', ['fm', 'indexTrack'], -4, 4, 0.05),
+  { ...c('fm-track', 'FM index tracking', 'fm', ['fm', 'indexTrack'], -4, 4, 0.05), more: true },
   { ...c('fm-held', 'FM held', 'fm', ['fm', 'held'], 0, 1, 0.01), fallback: 1 },
   c('noise-level', 'Noise level', 'noise', ['noise', 'level'], 0, 2, 0.005, '', 'sqrt'),
   c('noise-band', 'Noise band', 'noise', ['noise', 'bandwidth'], 0.02, 8, 0.01, '', 'log'),

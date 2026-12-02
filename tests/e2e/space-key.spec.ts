@@ -64,12 +64,6 @@ test('Space toggles playback after clicking any control, and the control does no
   await spaceToggles(page);
   expect(await count()).toBe(n0 + 1);
 
-  // Slider.
-  const slider = page.getByTestId('window-slider');
-  await slider.click();
-  const win = await slider.inputValue();
-  await spaceToggles(page, async () => expect(await slider.inputValue()).toBe(win));
-
   // A chip (the inspector's degree picker) and a checkbox (Muted).
   await page.evaluate((id) => window.__algorhythms!.actions.select([id]), CHORD);
   const insp = page.getByTestId('inspector');
@@ -85,7 +79,7 @@ test('Space toggles playback after clicking any control, and the control does no
   await page.keyboard.press('Enter');
   await expect(mute).not.toBeChecked();
 
-  // The Notes drawer's toggle, a mute chip inside it and its timbre select.
+  // The Lines drawer's toggle, a mute chip inside it and a group's Sound select.
   const toggle = page.getByTestId('voices-toggle');
   await toggle.click();
   const drawer = page.getByTestId('voices-drawer');
@@ -98,7 +92,12 @@ test('Space toggles playback after clicking any control, and the control does no
   await vmute.click();
   await expect(vmute).toHaveAttribute('aria-pressed', 'true');
   await spaceToggles(page, pressed(vmute, 'true'));
-  const sel = page.getByTestId('timbre-all');
+  // A slider (a line's gain).
+  const slider = drawer.locator(`tr[data-voice="${first}"] input[type="range"]`);
+  await slider.focus();
+  const gain = await slider.inputValue();
+  await spaceToggles(page, async () => expect(await slider.inputValue()).toBe(gain));
+  const sel = drawer.getByTestId('part-timbre').first();
   const opts = await sel
     .locator('option:not([disabled])')
     .evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
