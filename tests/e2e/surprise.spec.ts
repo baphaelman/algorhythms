@@ -110,10 +110,28 @@ test('works in the phone layout, in both themes', async ({ page }) => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(box.y).toBeGreaterThanOrEqual(0);
+    // Taller than the window: only the questions scroll, Compose stays on screen too.
+    const run = (await setup(page).getByTestId('compose-run').boundingBox())!;
+    expect(run.y + run.height).toBeLessThanOrEqual(700);
     await setup(page).getByTestId('compose-surprise').click();
     await expect(setup(page)).toBeHidden();
     expect((await snapshot(page)).body).not.toBe(before);
   }
+});
+
+test('a short window keeps the head and Compose on screen; the questions scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await openSetup(page);
+  const head = (await setup(page).getByTestId('compose-surprise').boundingBox())!;
+  const run = (await setup(page).getByTestId('compose-run').boundingBox())!;
+  expect(head.y).toBeGreaterThanOrEqual(0);
+  expect(run.y + run.height).toBeLessThanOrEqual(420);
+  const scrolls = await setup(page)
+    .locator('.setup-body')
+    .evaluate((el) => el.scrollHeight > el.clientHeight);
+  expect(scrolls).toBe(true);
 });
 
 test.describe('replacing an edited piece', () => {

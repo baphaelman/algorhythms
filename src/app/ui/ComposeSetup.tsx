@@ -143,89 +143,92 @@ export function ComposeSetup() {
               {SURPRISE_LABEL}
             </button>
           </header>
-          <Chips
-            name={`${id}-mood`}
-            label="Mood"
-            testId="compose-mood"
-            options={MOODS}
-            value={a.mood}
-            onChange={(mood) => setComposeAnswers({ mood })}
-          />
-          <Chips
-            name={`${id}-length`}
-            label="Length"
-            testId="compose-length"
-            options={LENGTHS}
-            value={a.length}
-            onChange={(length) => setComposeAnswers({ length })}
-          />
-          <Chips
-            name={`${id}-shape`}
-            label="Shape"
-            testId="compose-shape"
-            options={SHAPES}
-            value={a.shape}
-            onChange={(shape) => setComposeAnswers({ shape })}
-          />
-          <Chips
-            name={`${id}-speed`}
-            label="Speed"
-            testId="compose-speed"
-            options={SPEEDS}
-            value={a.speed}
-            onChange={(speed) => setComposeAnswers({ speed })}
-          />
-          <fieldset className="setup-q" data-testid="compose-parts">
-            <legend>Parts</legend>
-            <div className="chips">
-              <label className={a.parts === SURPRISE ? 'on' : undefined}>
-                <input
-                  type="checkbox"
-                  checked={a.parts === SURPRISE}
-                  onChange={() => setComposeAnswers({ parts: SURPRISE })}
-                />
-                <span>{SURPRISE_LABEL}</span>
-              </label>
-              {PARTS.map((p) => {
-                const on = a.parts !== SURPRISE && a.parts.includes(p.id);
-                return (
-                  <label key={p.id} className={on ? 'on' : undefined}>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => {
-                        const now = a.parts === SURPRISE ? [] : a.parts;
-                        const next = on ? now.filter((x) => x !== p.id) : [...now, p.id];
-                        setComposeAnswers({ parts: next.length > 0 ? next : SURPRISE });
-                      }}
-                    />
-                    <span>{p.label}</span>
-                  </label>
-                );
-              })}
+          {/* Only the questions scroll: the head (Surprise me) and Compose stay on screen. */}
+          <div className="setup-body">
+            <Chips
+              name={`${id}-mood`}
+              label="Mood"
+              testId="compose-mood"
+              options={MOODS}
+              value={a.mood}
+              onChange={(mood) => setComposeAnswers({ mood })}
+            />
+            <Chips
+              name={`${id}-length`}
+              label="Length"
+              testId="compose-length"
+              options={LENGTHS}
+              value={a.length}
+              onChange={(length) => setComposeAnswers({ length })}
+            />
+            <Chips
+              name={`${id}-shape`}
+              label="Shape"
+              testId="compose-shape"
+              options={SHAPES}
+              value={a.shape}
+              onChange={(shape) => setComposeAnswers({ shape })}
+            />
+            <Chips
+              name={`${id}-speed`}
+              label="Speed"
+              testId="compose-speed"
+              options={SPEEDS}
+              value={a.speed}
+              onChange={(speed) => setComposeAnswers({ speed })}
+            />
+            <fieldset className="setup-q" data-testid="compose-parts">
+              <legend>Parts</legend>
+              <div className="chips">
+                <label className={a.parts === SURPRISE ? 'on' : undefined}>
+                  <input
+                    type="checkbox"
+                    checked={a.parts === SURPRISE}
+                    onChange={() => setComposeAnswers({ parts: SURPRISE })}
+                  />
+                  <span>{SURPRISE_LABEL}</span>
+                </label>
+                {PARTS.map((p) => {
+                  const on = a.parts !== SURPRISE && a.parts.includes(p.id);
+                  return (
+                    <label key={p.id} className={on ? 'on' : undefined}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => {
+                          const now = a.parts === SURPRISE ? [] : a.parts;
+                          const next = on ? now.filter((x) => x !== p.id) : [...now, p.id];
+                          setComposeAnswers({ parts: next.length > 0 ? next : SURPRISE });
+                        }}
+                      />
+                      <span>{p.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <div className="setup-q">
+              <label htmlFor={`${id}-start`}>Start from</label>
+              <select
+                id={`${id}-start`}
+                data-testid="compose-start"
+                value={startValue(a.start)}
+                onChange={(e) => setComposeAnswers({ start: parseStart(e.target.value) })}
+              >
+                <option value={SURPRISE}>{SURPRISE_LABEL}</option>
+                <option value="none">Nothing</option>
+                {hasMelody && <option value="melody">The open piece&rsquo;s melody</option>}
+                <optgroup label="Chord progression">
+                  {PROGRESSIONS.map((p) => (
+                    <option key={p.name} value={`p:${p.name}`}>
+                      {p.name} ({p.nick})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
-          </fieldset>
-          <div className="setup-q">
-            <label htmlFor={`${id}-start`}>Start from</label>
-            <select
-              id={`${id}-start`}
-              data-testid="compose-start"
-              value={startValue(a.start)}
-              onChange={(e) => setComposeAnswers({ start: parseStart(e.target.value) })}
-            >
-              <option value={SURPRISE}>{SURPRISE_LABEL}</option>
-              <option value="none">Nothing</option>
-              {hasMelody && <option value="melody">The open piece&rsquo;s melody</option>}
-              <optgroup label="Chord progression">
-                {PROGRESSIONS.map((p) => (
-                  <option key={p.name} value={`p:${p.name}`}>
-                    {p.name} ({p.nick})
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            <More id={id} a={a} />
           </div>
-          <More id={id} a={a} />
           <div className="dialog-actions">
             <button type="button" onClick={closeSetup}>
               Cancel
