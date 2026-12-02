@@ -1898,7 +1898,7 @@ export class Compiler {
       this.diag(
         'info',
         'range-fold',
-        `${folded} target(s) outside a line's range were folded by octave.`,
+        `${folded} target(s) outside a voice's range were folded by octave.`,
         m.id,
       );
     }
@@ -1961,7 +1961,7 @@ export class Compiler {
     this.diag(
       'warn',
       'fold-apart',
-      `${n} target(s) outside a line's range would fold onto another line of their part and ` +
+      `${n} target(s) outside a voice's range would fold onto another line of their part and ` +
         'merge with it; they took the nearest free note instead. Widen the range to keep the shape.',
       id,
     );
