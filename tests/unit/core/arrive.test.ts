@@ -30,12 +30,12 @@ const EXAMPLES = join(import.meta.dirname, '../../../examples');
  * (2026-11-22): cartographers-rain's split after its merge takes back the merged weight.
  */
 const PRE_REV6: Record<string, string> = {
-  'clockwork-heron.algorhythms.json': '596f6249a680347c',
+  'clockwork-heron.algorhythms.json': '882b258d40195a96',
   // M4.5-30: LnSpr1 hits both range edges; it no longer folds. M5: canonical times (≤ 1e-13 s).
-  'lanterns-over-salt-flats.algorhythms.json': 'cbcee86781d28e95',
+  'lanterns-over-salt-flats.algorhythms.json': '0eb2283357ed92ca',
   'seven-doors-in-fog.algorhythms.json': '59ee4a1ef9e4b868',
   'the-cartographers-rain.algorhythms.json': '05aae9ab194ab0cf',
-  'tidewater-hymn.algorhythms.json': '0c5d3a62a9e535c8',
+  'tidewater-hymn.algorhythms.json': '4f7cec66f5a1084a',
 };
 
 function loadExample(file: string): Piece {

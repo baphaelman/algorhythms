@@ -199,7 +199,7 @@ export function planMoment(
     host.diag(
       'info',
       'range-fold',
-      `${folded} target(s) outside a voice's range were folded by octave.`,
+      `${folded} target(s) outside a line's range were folded by octave.`,
     );
   }
   if (clamped > 0) {
