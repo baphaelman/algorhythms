@@ -230,6 +230,11 @@ export function stopRecordClock(at: Seconds): void {
   setTransport({ status: 'paused' });
 }
 
+/** True while the recording clock drives the playhead. */
+export function isRecordClock(): boolean {
+  return recording !== null;
+}
+
 /** The playhead time, seconds: what the picture and readouts show right now. */
 export function currentTime(): Seconds {
   if (recording) return recording.now();
