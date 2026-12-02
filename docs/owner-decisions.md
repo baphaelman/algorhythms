@@ -3,7 +3,8 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
-- **Phase 2 map** (`docs/phase2/map.md`): yes? Three questions: the Write bar replacing Add/Next/Type chords; drums in this phase; two-finger pan too slow or stopping early.
+- **Editor prototype** (sent 2026-12-02, https://claude.ai/artifact/1F2j6iYPzBvoPWjSRoW6Wm): a line-first redesign of the music editor (owner's notes below). Your reaction decides phase 2's design; the phase 2 map's waves B and C (Write bar, selection) wait for it.
+- **Phase 2 map** (`docs/phase2/map.md`): on hold until the prototype is answered. Wave A (chords that behave) and the drums and pan questions still stand.
 - **Phase 1 test:** make a short piece, its poster and its video in the new app; send what gets in the way.
 - **K4 A/B listen** (harmonic phases off/on, fades off/on): share links once K4 is pushed.
 - **Optional, M17 device checks:** play a watch link in real fullscreen on the Mac (and an iPhone if handy), e.g. https://baphaelman.github.io/algorhythms/#w&kite-day; scan a poster's QR code with a phone camera.
@@ -27,6 +28,12 @@ Music editor:
 - A chord's Time should be a slider, not a text box; change similar fields too; keep the text box? (integrator: slider plus number, like Tempo.) → phase 2
 - Bringing a note up means doing it line by line, because the editor doesn't scroll while dragging. → phase 2
 - Clicking is line-based: it selects the moment and, within it, the line. Delete on a selected chord note removes that note only, and the selection falls back to the moment. The right panel stays about the moment, under the line's own settings (e.g. melody changes). → phase 2
+
+## Owner notes on the editor (2026-12-02)
+- "Making a melody is very clunky, I don't even remember how to change which note it's on. Feels like I should just be able to select which lines it goes on in the right panel? Plus then I can easily have two lines doing the same thing."
+- "The entire music editor should be line-based, since that's what you actually see. Clicking a line should emphasize that line (in the context of its current moment? showing itself across all the moments?)." Also: transitions look brighter than the flat parts. (Cause, found 2026-12-02: a click selects the chord moment that owns that stretch, and a chord moment owns only the glide into it, so only the bends are highlighted and everything else dims to 30%.)
+- "'Next' made sense for the ethereal, nebula-like pieces I initially wanted to make, but as it is it doesn't really know what it's doing; or it can be useful for like 30 seconds."
+- Asked for: reimagine the music editor from the user's side first. Someone who knows nothing about music can use it; someone who does can dig in anywhere without feeling constrained. Everything intuitive and easy to get to. A prototype artifact first, before anything else.
 
 ## Answered
 - **Phase 1 map (2026-12-01):** "no vetoes, open on night sleeper": the whole map in `docs/phase1/map.md` (one transport, first visit on Night Sleeper in the watch view, gallery looks, one naming, the 13 cuts, the menu and a Library: "the menu should also be completely reworked; it's a long unscrollable mess right now; songs should be in their own place").
