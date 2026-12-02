@@ -440,6 +440,7 @@ A search box pinned at the top of each editor's side panel filters its settings 
 - **Crease's voice colours** are now its dark palette (#e0784a / #8ea6ff / #9a958c), in `crease.ts`; the crease line is a pitch guide at D4 (#3b3f4b).
 - **Late Bloom:** the two hidden drum partners and the hat parts are hidden poster layers; line width 1.6 (the app's base is thicker than the gallery's).
 - **Left out (freeze):** grain, legends, Late Bloom's drum lanes, the poster pitch range.
+- **First visit (scope 3):** a bare `/` with no `algorhythms*` localStorage key opens Night Sleeper (`FIRST_VISIT_ID`) in the watch view, paused at 0. `startPlayer` then checks My pieces (`hasSavedPieces`): any saved piece → Kite Day in the editor, as before. Hashes and `?example=` unchanged. Specs that used a bare `./` for Kite Day now ask for `?example=kite-day`; `auto-camera.spec` strips Crease's stored look to test Auto. **More songs** (end screen) opens the Library. Tests: `first-visit.spec.ts`, `examples.test.ts`.
 - **Tests:** `gallery-looks.test.ts` (each look stored, the first frame uses it for any viewer, poster passes `posterIssues`, music unchanged, the other pieces keep the defaults). Tests that need a look-less Kite Day, or the default poster, strip the fields. Audio and compiler goldens unchanged.
 ## M13 K4: Sound (2026-11-27 to 2026-12-01)
 All six items committed with their tests (fades: 2673f25, 68edeb6; switch 8a61863).
