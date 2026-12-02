@@ -127,7 +127,12 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .center { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; min-width: 0; min-height: 0; }
 .score-wrap { position: relative; border: 1px solid var(--rule); background: var(--score); overflow: hidden; min-height: 460px; touch-action: none; }
 #score { display: block; user-select: none; -webkit-user-select: none; }
-.hints { font: 11px/1.6 var(--f-mono); color: var(--ink-2); height: 36px; overflow: hidden; letter-spacing: .02em; }
+.under { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.hints { font: 11px/1.6 var(--f-mono); color: var(--ink-2); height: 36px; overflow: hidden; letter-spacing: .02em; flex: 1; min-width: 0; }
+.zoomctl { display: flex; flex: none; padding-top: 1px; }
+.zoomctl button { font: 500 10px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--rule); background: none; color: var(--ink-2); padding: 5px 8px; margin-right: -1px; min-width: 26px; }
+.zoomctl button:hover { color: var(--accent); }
+.zoomctl button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); position: relative; }
 .hints b { color: var(--accent); font-weight: 500; letter-spacing: .1em; }
 .hints kbd { margin-right: 3px; }
 .tip { position: absolute; pointer-events: none; font: 11px/1.3 var(--f-mono); background: var(--ink); color: var(--paper); padding: 4px 6px; white-space: nowrap; z-index: 3; text-transform: uppercase; letter-spacing: .04em; }
@@ -158,6 +163,7 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .cfn { font: 9.5px var(--f-mono); fill: var(--ink-2); letter-spacing: .08em; }
 .edge { fill: transparent; cursor: ew-resize; }
 .edge:hover { fill: var(--accent); opacity: .45; }
+.strip-off { fill: var(--score); opacity: .72; pointer-events: none; }
 .addc { cursor: pointer; }
 .addc rect { fill: transparent; stroke: var(--rule); }
 .addc:hover rect { stroke: var(--accent); }
@@ -365,7 +371,12 @@ dialog b { font-weight: 500; color: var(--accent); }
         <svg id="score" tabindex="0" aria-label="The score: lines of sound over time. Click a line to edit a note."></svg>
         <div class="tip" id="tip" hidden></div>
       </div>
-      <div class="hints" id="hints"></div>
+      <div class="under">
+        <div class="hints" id="hints"></div>
+        <div class="zoomctl" role="group" aria-label="Zoom the time axis">
+          <button id="z-out" title="Zoom out (⌘−, or ⌘ + wheel / pinch)" aria-label="Zoom out">−</button><button id="z-fit" title="Fit the whole song (⌘0)">Fit</button><button id="z-in" title="Zoom in (⌘=, or ⌘ + wheel / pinch)" aria-label="Zoom in">+</button>
+        </div>
+      </div>
     </section>
     <aside class="panel" id="panel"></aside>
   </main>
@@ -769,9 +780,11 @@ function momentFallback(b, tr) { const c = chordAt(b, tr); sel = c ? { kind: 'mo
 const $ = id => document.getElementById(id);
 const svg = $('score'), wrap = $('wrap'), panel = $('panel'), partsNav = $('parts'), tip = $('tip');
 let G = null;
-const X = b => G.x0 + b * G.ppb;
+// The time axis: view.ppb is null at Fit (the whole song), else pixels per beat; view.b0 the first beat shown.
+const view = { ppb: null, b0: 0 };
+const X = b => G.x0 + (b - G.b0) * G.ppb;
 const Y = p => G.plotTop + (G.hi - p) * (G.plotBot - G.plotTop) / (G.hi - G.lo);
-const beatAt = x => (x - G.x0) / G.ppb;
+const beatAt = x => (x - G.x0) / G.ppb + G.b0;
 const pitchAt = y => G.hi - (y - G.plotTop) * (G.hi - G.lo) / (G.plotBot - G.plotTop);
 const f1 = v => v.toFixed(1);
 
@@ -844,13 +857,18 @@ function renderScore() {
   const dp = drumsPart(), nK = dp ? dp.kit.length : 0, rowH = 15, nT = song.tracks.length, stripH = 38;
   let pMin = 40, pMax = 76;
   for (const [, L] of compiled) for (const n of L.notes) { pMin = Math.min(pMin, n.p); pMax = Math.max(pMax, n.p); }
-  G = { W, H, x0: 92, ppb: (W - 92 - 44) / total(), lo: Math.min(33, pMin - 2), hi: Math.max(86, pMax + 2), rowH, stripH };
+  const avail = W - 92 - 44, fitP = avail / total();
+  if (view.ppb != null && view.ppb <= fitP + 1e-6) view.ppb = null;
+  const ppb = view.ppb ?? fitP, span = avail / ppb;
+  view.b0 = view.ppb == null ? 0 : clamp(view.b0, 0, Math.max(0, total() - span));
+  G = { W, H, x0: 92, ppb, b0: view.b0, span, fitP, lo: Math.min(33, pMin - 2), hi: Math.max(86, pMax + 2), rowH, stripH };
   G.plotTop = 22 + nT * stripH + 8;
   G.beatTop = nK ? H - 8 - nK * rowH - 18 : H;
   G.drumTop = G.beatTop + 18;
   G.plotBot = nK ? G.beatTop - 12 : H - 10;
   const dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark').trim() === '1';
-  const T = total(), m = song.meter, o = [], xr = f1(X(T));
+  const T = total(), m = song.meter, o = [], lab = [], xr = f1(Math.min(X(T), W + 2));
+  const vb0 = Math.max(0, Math.floor(G.b0) - 1), vb1 = Math.min(T, Math.ceil(G.b0 + (W - G.x0) / G.ppb) + 1);   // beats in view
   const focus = !!sel;
   svg.classList.toggle('focus', focus);
   svg.classList.toggle('drawing', tool === 'draw');
@@ -861,15 +879,15 @@ function renderScore() {
       <stop offset="${at(f0)}" style="stop-color:${c};stop-opacity:${p.fadeIn ? 0.08 : 1}"/><stop offset="${at(f1b)}" style="stop-color:${c};stop-opacity:1"/>
       <stop offset="${at(e0)}" style="stop-color:${c};stop-opacity:1"/><stop offset="${at(e1)}" style="stop-color:${c};stop-opacity:${p.fadeOut ? 0.08 : 1}"/></linearGradient>`;
   }).join('');
-  o.push(`<defs><filter id="glow" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>${grads}</defs>`);
-  o.push(`<rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`);
+  const head0 = `<defs><filter id="glow" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>${grads}<clipPath id="tclip"><rect x="${G.x0 - 1}" y="0" width="${W - G.x0 + 1}" height="${H}"/></clipPath></defs><rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`;
   // ruler
-  o.push(`<rect class="ruler" data-ruler="1" x="${G.x0}" y="0" width="${f1(X(T) - G.x0)}" height="20"/>`);
-  for (let b = 0; b <= T; b++) o.push(`<line class="tick" x1="${f1(X(b))}" x2="${f1(X(b))}" y1="${b % m ? 15 : 4}" y2="20"/>`);
-  for (let bar = 0; bar < song.bars; bar++) o.push(`<text class="barno" x="${f1(X(bar * m) + 4)}" y="12">${pad2(bar + 1)}</text>`);
-  o.push(`<text class="barno" x="${G.x0 - 8}" y="12" text-anchor="end">BAR</text>`);
+  o.push(`<rect class="ruler" data-ruler="1" x="${G.x0}" y="0" width="${f1(Math.min(X(T), W) - G.x0)}" height="20"/>`);
+  for (let b = vb0; b <= vb1; b++) o.push(`<line class="tick" x1="${f1(X(b))}" x2="${f1(X(b))}" y1="${b % m ? 15 : 4}" y2="20"/>`);
+  const every = m * G.ppb < 22 ? 2 : 1;
+  for (let bar = Math.floor(vb0 / m); bar < Math.min(song.bars, vb1 / m + 1); bar++) if (bar % every === 0) o.push(`<text class="barno" x="${f1(X(bar * m) + 4)}" y="12">${pad2(bar + 1)}</text>`);
+  lab.push(`<text class="barno" x="${G.x0 - 8}" y="12" text-anchor="end">BAR</text>`);
   // grid
-  for (let b = 0; b <= T; b++) {
+  for (let b = vb0; b <= vb1; b++) {
     const x = f1(X(b)), bar = b % m === 0;
     o.push(`<line class="${bar ? 'gl-bar' : 'gl-beat'}" x1="${x}" x2="${x}" y1="${bar ? 22 : G.plotTop}" y2="${G.plotBot}"/>`);
     if (nK) o.push(`<line class="${bar ? 'gl-bar' : 'gl-beat'}" x1="${x}" x2="${x}" y1="${bar ? G.beatTop : G.drumTop}" y2="${G.drumTop + nK * rowH}"/>`);
@@ -878,12 +896,12 @@ function renderScore() {
   const pps = (G.plotBot - G.plotTop) / (G.hi - G.lo);
   for (let p = G.lo + 1; p < G.hi; p++) {
     const blk = [1, 3, 6, 8, 10].includes(mod(p, 12)), y = Y(p) - pps / 2;
-    o.push(`<rect class="${blk ? 'pk-b' : 'pk-w'}" x="4" y="${f1(y + 0.5)}" width="${blk ? 7 : 11}" height="${f1(Math.max(1, pps - 1))}"/>`);
+    lab.push(`<rect class="${blk ? 'pk-b' : 'pk-w'}" x="4" y="${f1(y + 0.5)}" width="${blk ? 7 : 11}" height="${f1(Math.max(1, pps - 1))}"/>`);
   }
   const showScale = tool === 'draw' || sel?.kind === 'note';
   for (let p = G.lo + 1; p < G.hi; p++) {
     const y = f1(Y(p));
-    if (mod(p - song.tonic, 12) === 0) o.push(`<line class="gl-tonic" x1="${G.x0}" x2="${xr}" y1="${y}" y2="${y}"/><text class="plabel" x="${G.x0 - 8}" y="${f1(Y(p) + 3.2)}">${pName(p)}</text>`);
+    if (mod(p - song.tonic, 12) === 0) { o.push(`<line class="gl-tonic" x1="${G.x0}" x2="${xr}" y1="${y}" y2="${y}"/>`); lab.push(`<text class="plabel" x="${G.x0 - 8}" y="${f1(Y(p) + 3.2)}">${pName(p)}</text>`); }
     else if (showScale && inScale(p)) o.push(`<line class="gl-scale" x1="${G.x0}" x2="${xr}" y1="${y}" y2="${y}"/>`);
   }
   // chord tones: while drawing, the song's; while editing a note, its chord's
@@ -913,16 +931,23 @@ function renderScore() {
   song.tracks.forEach((tr, ti) => {
     const y0 = 22 + ti * stripH, h = stripH - 2;
     const fl = followers(tr).filter(hasChords).map(p => p.name.toLowerCase()), flt = fl.join(' ').length <= 15 ? fl.join(' ') : plural(fl.length, 'channel'), edges = [];
-    o.push(`<text class="barno" x="${G.x0 - 8}" y="${y0 + 15}" text-anchor="end">${esc(tr === mainTrack() ? 'CHORDS' : tr.name.toUpperCase())}</text><text class="flw" x="${G.x0 - 8}" y="${y0 + 28}" text-anchor="end">${esc(flt)}</text>`);
+    lab.push(`<text class="barno" x="${G.x0 - 8}" y="${y0 + 15}" text-anchor="end">${esc(tr === mainTrack() ? 'CHORDS' : tr.name.toUpperCase())}</text><text class="flw" x="${G.x0 - 8}" y="${y0 + 28}" text-anchor="end">${esc(flt)}</text>`);
     tr.chords.forEach((c, i) => {
+      if (c.at > vb1 || c.at + c.len < vb0) return;
       const x = X(c.at), w = c.len * G.ppb, [fw, fam] = feel(c), on = sel?.kind === 'moment' && sel.cid === c.id;
       o.push(`<g class="chord${on ? ' on' : ''}" data-chord="${c.id}"><title>${esc(chordName(c))} · ${fw.toUpperCase()} · ${FAMW[fam]}</title><rect class="hitbox" x="${f1(x)}" y="${y0}" width="${f1(w)}" height="${h}"/>
         <line class="gl-bar" x1="${f1(x)}" x2="${f1(x)}" y1="${y0}" y2="${y0 + h}"/>
         <rect x="${f1(x + 1)}" y="${y0 + h - 3}" width="${f1(w - 2)}" height="2" style="fill:var(--${fam})" opacity="${on ? 1 : 0.7}"/>
         ${chordLabel(c, x, y0, w)}${fnFit(fw, c, w) ? `<text class="cfn" x="${f1(x + 6)}" y="${y0 + 29}">${fnFit(fw, c, w)}</text>` : ''}
         ${on ? `<rect class="frame" x="${f1(x + 0.5)}" y="${y0 + 0.5}" width="${f1(w - 1)}" height="${h - 1}"/>` : ''}</g>`);
-      if (i < tr.chords.length - 1) edges.push(`<rect class="edge" data-edge="${tr.id}:${i}" x="${f1(X(c.at + c.len) - 4)}" y="${y0}" width="8" height="${h}"><title>Drag to move the chord change</title></rect>`);
+      if (i < tr.chords.length - 1 && c.at + c.len >= vb0 && c.at + c.len <= vb1) edges.push(`<rect class="edge" data-edge="${tr.id}:${i}" x="${f1(X(c.at + c.len) - 4)}" y="${y0}" width="8" height="${h}"><title>Drag to move the chord change</title></rect>`);
     });
+    // an own strip greys out the bars where none of its channels play
+    if (tr !== mainTrack()) {
+      const fls = followers(tr).filter(hasChords);
+      for (let bar = 0; bar < song.bars; bar++) if (!fls.some(p => p.from < (bar + 1) * m - 1e-6 && partEnd(p) > bar * m + 1e-6))
+        o.push(`<rect class="strip-off" x="${f1(X(bar * m))}" y="${y0}" width="${f1(m * G.ppb)}" height="${h}"/>`);
+    }
     o.push(...edges);
     o.push(`<line class="gl-bar" x1="${G.x0}" x2="${xr}" y1="${y0 + h + 0.5}" y2="${y0 + h + 0.5}"/>`);
     o.push(`<g class="addc" data-add="${tr.id}"><rect x="${f1(X(T) + 6)}" y="${y0 + 3}" width="30" height="${h - 6}"/><text x="${f1(X(T) + 17)}" y="${y0 + 23}">+</text><title>Append a chord</title></g>`);
@@ -959,7 +984,7 @@ function renderScore() {
   // drums: the BEAT row (a pattern per bar), then one row per drum
   if (dp) {
     const selBars = sel?.kind === 'dbar' ? dbarList() : [], selBar = selBars.length ? selBars[0] : -1, selPid = selBars.length ? dbarPid() : null, bottom = G.drumTop + nK * rowH;
-    o.push(`<line class="gl-bar" x1="${G.x0}" x2="${xr}" y1="${G.beatTop - 4.5}" y2="${G.beatTop - 4.5}"/><text class="dlabel" x="${G.x0 - 8}" y="${G.beatTop + 10}">BEAT</text>`);
+    o.push(`<line class="gl-bar" x1="${G.x0}" x2="${xr}" y1="${G.beatTop - 4.5}" y2="${G.beatTop - 4.5}"/>`); lab.push(`<text class="dlabel" x="${G.x0 - 8}" y="${G.beatTop + 10}">BEAT</text>`);
     if (selBar >= 0) {
       o.push(`<rect class="band" opacity="0.08" x="${f1(X(selBar * m))}" y="${G.beatTop}" width="${f1(selBars.length * m * G.ppb)}" height="${bottom - G.beatTop}"/>`);
       for (const sb of selBars) for (let s = 1; s < 16; s++) { const x = f1(X(sb * m + s / 4)); o.push(`<line class="stepgrid" x1="${x}" x2="${x}" y1="${G.drumTop}" y2="${bottom}" ${s % 4 ? '' : 'opacity=".5"'}/>`); }
@@ -971,14 +996,15 @@ function renderScore() {
     }
     dp.kit.forEach((kd, i) => {
       const y = G.drumTop + i * rowH, on = sel?.kind === 'drum' && sel.i === i, muted = lineMuted(dp, i);
-      o.push(`<rect class="drow${on ? ' on' : ''}" data-drum="${i}" x="${G.x0}" y="${y}" width="${f1(X(T) - G.x0)}" height="${rowH - 1}"/><text class="dlabel${on ? ' on' : ''}" x="${G.x0 - 8}" y="${y + 10.5}">${esc(kd.name.toUpperCase())}</text><rect class="dlab" data-drumlabel="${i}" x="20" y="${y}" width="${G.x0 - 22}" height="${rowH - 1}"><title>${esc(kd.name)}: sound and level</title></rect>`);
+      o.push(`<rect class="drow${on ? ' on' : ''}" data-drum="${i}" x="${G.x0}" y="${y}" width="${f1(Math.min(X(T), W) - G.x0)}" height="${rowH - 1}"/>`); lab.push(`<text class="dlabel${on ? ' on' : ''}" x="${G.x0 - 8}" y="${y + 10.5}">${esc(kd.name.toUpperCase())}</text><rect class="dlab" data-drumlabel="${i}" x="20" y="${y}" width="${G.x0 - 22}" height="${rowH - 1}"><title>${esc(kd.name)}: sound and level</title></rect>`);
       const op = (muted ? 0.15 : focus && !on && selBar < 0 && sel.kind !== 'part' ? 0.35 : 1) * (0.45 + kd.level * 0.55);
       for (const b of drumHits(dp, i)) o.push(`<rect class="dhit" x="${f1(X(b) - 1)}" y="${y + 3}" width="2.5" height="${rowH - 7}" style="fill:var(--c-drums)" opacity="${op.toFixed(2)}"/>`);
     });
   }
   o.push(`<rect class="ghost" id="ghost" x="0" y="0" width="0" height="0"/>`);
   o.push(`<g id="ph"><line class="ph-line" x1="0" x2="0" y1="0" y2="${H}"/><path class="ph-head" d="M-5 0L5 0L0 6Z"/></g>`);
-  svg.innerHTML = o.join('');
+  svg.innerHTML = `${head0}<g clip-path="url(#tclip)">${o.join('')}</g>${lab.join('')}`;
+  renderZoom();
   updatePlayhead();
 }
 function updatePlayhead() {
@@ -988,6 +1014,31 @@ function updatePlayhead() {
   $('clock-bar').textContent = `bar ${pad2(bar)} · beat ${beat}`;
   $('clock-time').textContent = `${fmtTime(playhead * bsec())} / ${fmtTime(T * bsec())}`;
   $('clock-meter').style.width = `${(100 * playhead / T).toFixed(2)}%`;
+}
+// zoom and scroll: 6–120 px per beat around an anchor (pointer, else playhead, else the middle)
+function zoomTo(ppb, anchorBeat, anchorX) {
+  const fit = G.fitP, top = Math.max(120, fit);
+  ppb = clamp(ppb, 6, top);
+  if (ppb <= fit + 1e-6) { view.ppb = null; view.b0 = 0; } else { view.ppb = ppb; view.b0 = anchorBeat - (anchorX - G.x0) / ppb; }
+  renderScore();
+}
+function zoomBy(f, x) {
+  const ph = X(playhead), ax = x ?? (ph >= G.x0 && ph <= G.W - 44 ? ph : G.x0 + (G.W - G.x0 - 44) / 2);
+  zoomTo(G.ppb * f, beatAt(ax), ax);
+}
+function zoomFit() { view.ppb = null; view.b0 = 0; renderScore(); }
+function panBy(px) { if (view.ppb == null) return; view.b0 += px / G.ppb; renderScore(); }
+// make beats a–b visible (hooks call this before returning a point)
+function reveal(a, b = a) {
+  if (view.ppb == null || (a >= G.b0 - 1e-6 && b <= G.b0 + G.span + 1e-6)) return;
+  view.b0 = b - a < G.span * 0.8 ? (a + b) / 2 - G.span / 2 : a - G.span * 0.1;
+  renderScore();
+}
+function renderZoom() {
+  const fit = view.ppb == null;
+  $('z-fit').setAttribute('aria-pressed', fit); $('z-out').disabled = fit; $('z-in').disabled = G.ppb >= Math.max(120, G.fitP) - 1e-6;
+  $('z-fit').textContent = fit ? 'Fit' : `${Math.round(G.ppb)} px/beat`;
+  $('z-fit').title = fit ? 'The whole song is in view (⌘0)' : 'Fit the whole song (⌘0)';
 }
 function fmtTime(s) { const m = Math.floor(s / 60); return `${pad2(m)}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; }
 const barPos = b => { const bar = Math.floor(b / song.meter + 1e-9) + 1, beat = mod(b, song.meter) + 1; return beat === 1 ? `bar ${bar}` : `bar ${bar}, beat ${num(beat)}`; };
@@ -1816,7 +1867,7 @@ partsNav.addEventListener('pointerout', () => setHover(null));
 
 // ===================================================================== score pointer input
 function pt(e) { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-const inPlot = p => p.x >= G.x0 && p.x <= X(total()) && p.y >= G.plotTop - 6 && p.y <= G.plotBot + 6;
+const inPlot = p => p.x >= G.x0 && p.x <= Math.min(X(total()), G.W) && p.y >= G.plotTop - 6 && p.y <= G.plotBot + 6;
 let hoverLine = null;
 function setHover(key) {
   if (key === hoverLine) return;
@@ -1882,6 +1933,7 @@ function beginSeek(e, p) {
     const q = pt(ev);
     if (!ranging && Math.abs(q.x - p.x) < 5) return;
     ranging = true;
+    if (view.ppb != null && (q.x > G.W - 50 || q.x < G.x0 + 8)) panBy(q.x > G.W - 50 ? G.ppb : -G.ppb);
     const b = barOf(q); if (sel?.kind !== 'bars' || sel.a !== b0 || sel.b !== b) { sel = { kind: 'bars', a: b0, b }; renderAll(); }
   }, () => { if (!ranging) { playhead = clamp(Math.round(beatAt(p.x)), 0, total()); updatePlayhead(); restartAtPlayhead(); } });
 }
@@ -1988,6 +2040,9 @@ document.addEventListener('keydown', e => {
   const k = e.key, mod1 = e.metaKey || e.ctrlKey;
   if (k === ' ') { e.preventDefault(); ensureAudio(); playing ? pause() : play(); return; }
   if (mod1 && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? restore(redoStack, undoStack) : restore(undoStack, redoStack); return; }
+  if (mod1 && (k === '=' || k === '+')) { e.preventDefault(); zoomBy(1.5); return; }
+  if (mod1 && (k === '-' || k === '_')) { e.preventDefault(); zoomBy(1 / 1.5); return; }
+  if (mod1 && k === '0') { e.preventDefault(); zoomFit(); return; }
   if (mod1 && sel?.kind === 'bars' && ['c', 'v', 'd'].includes(k.toLowerCase())) { e.preventDefault(); BARS_ACT[{ c: 'copy', v: 'paste', d: 'repeat' }[k.toLowerCase()]](); if (k.toLowerCase() === 'c') renderPanel(); return; }
   if (mod1) return;
   if (k === 'd' || k === 'D' || k === 'p') { setTool('draw'); return; }
@@ -2037,7 +2092,7 @@ $('songchip').addEventListener('click', () => {
 });
 function openSong(i) {
   stopNow();
-  songIx = i; song = LIBRARY[i]; sel = null; playhead = 0; undoStack.length = 0; redoStack.length = 0; addOpen = false;
+  songIx = i; song = LIBRARY[i]; sel = null; playhead = 0; view.ppb = null; view.b0 = 0; undoStack.length = 0; redoStack.length = 0; addOpen = false;
   drawPartId = song.parts.find(p => p.role === 'melody')?.id ?? 'lead';
   SCALE = scaleSet(); compiled = compile(); renderAll();
 }
@@ -2068,6 +2123,21 @@ document.addEventListener('drop', async e => {
 $('about-btn').addEventListener('click', () => $('about').showModal());
 $('about-close').addEventListener('click', () => $('about').close());
 new ResizeObserver(() => renderScore()).observe(wrap);
+$('z-in').addEventListener('click', () => zoomBy(1.5));
+$('z-out').addEventListener('click', () => zoomBy(1 / 1.5));
+$('z-fit').addEventListener('click', zoomFit);
+svg.addEventListener('wheel', e => {
+  const p = pt(e);
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.004)), clamp(p.x, G.x0, G.W)); return; }
+  if (view.ppb == null) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (!d) return;
+  e.preventDefault(); panBy(d * (e.deltaMode === 1 ? 16 : 1));
+}, { passive: false });
+let gesture0 = null;   // Safari trackpad pinch
+svg.addEventListener('gesturestart', e => { e.preventDefault(); gesture0 = { ppb: G.ppb, x: clamp(pt(e).x, G.x0, G.W) }; gesture0.b = beatAt(gesture0.x); });
+svg.addEventListener('gesturechange', e => { e.preventDefault(); if (gesture0) zoomTo(gesture0.ppb * e.scale, gesture0.b, gesture0.x); });
+svg.addEventListener('gestureend', e => { e.preventDefault(); gesture0 = null; });
 
 // ===================================================================== sound (simple stand-ins)
 let ctx = null, master = null, verb = null, noiseBuf = null, playing = null, restartT = 0, auditionBus = null;
@@ -2207,7 +2277,9 @@ function tick() {
   if (!playing) return;
   const b = playing.fromB + (ctx.currentTime - playing.start) / bsec();
   if (b >= total()) { stopNow(); playhead = 0; updatePlayhead(); if (loop) play(); else renderTop(); return; }
-  playhead = Math.max(playing.fromB, b); updatePlayhead();
+  playhead = Math.max(playing.fromB, b);
+  if (view.ppb != null && (playhead < G.b0 || playhead > G.b0 + G.span * 0.97)) { view.b0 = playhead - G.span * 0.03; renderScore(); }
+  updatePlayhead();
   requestAnimationFrame(tick);
 }
 function restartSoon() { if (!playing) return; clearTimeout(restartT); restartT = setTimeout(() => { if (playing) { const b = playhead; stopNow(); playhead = b; play(); } }, 140); }
@@ -2290,25 +2362,30 @@ window.__editor = {
   importSong,
   selection: () => JSON.parse(JSON.stringify(sel)),
   // Points to click or drag to, in page (viewport) pixels. Bars, lines, notes, chords and steps count from 1.
-  at: (barBeatOrBeats, pitch) => clientPt(X(toBeat(barBeatOrBeats)), Y(toPitch(pitch))),
+  // Each hook scrolls its target into view first (when zoomed in).
+  at: (barBeatOrBeats, pitch) => { const b = toBeat(barBeatOrBeats); reveal(b); return clientPt(X(b), Y(toPitch(pitch))); },
   noteAt(channel, line, n) {
     const p = findPart(channel); if (!p) throw new Error('No channel ' + channel);
     const Ln = compiled.get(p.id + ':' + (line - 1)); const note = Ln?.notes[n - 1]; if (!note) throw new Error(`No note ${n} on ${p.name} L${line}`);
     const a = note.out ? note.t0 : note.ge, z = note.out ? note.t1 : note.end;
+    reveal(a, z);
     return clientPt(X(a) + Math.max(2, (X(z) - X(a)) / 2), Y(note.p));
   },
-  noteEnd() { const s = findSel(); if (!s || s.n.kind !== 'mel') throw new Error('Select a melody note first'); return clientPt(X(s.n.t1), Y(s.n.p)); },
-  chordAt(strip, n) { const tr = findTrack(strip); const c = tr?.chords[n - 1]; if (!c) throw new Error(`No chord ${n} on ${strip}`); const ti = song.tracks.indexOf(tr); return clientPt(X(c.at) + Math.min(20, c.len * G.ppb / 2), 22 + ti * G.stripH + 12); },
-  chordEdge(strip, n) { const tr = findTrack(strip); const c = tr?.chords[n - 1]; if (!c) throw new Error(`No chord ${n} on ${strip}`); const ti = song.tracks.indexOf(tr); return clientPt(X(c.at + c.len), 22 + ti * G.stripH + 18); },
-  addChord(strip) { const tr = findTrack(strip); const ti = song.tracks.indexOf(tr); return clientPt(X(total()) + 21, 22 + ti * G.stripH + 18); },
-  beatRow(bar) { if (!drumsPart()) throw new Error('No drums'); return clientPt(X((bar - 1) * song.meter) + 12, G.beatTop + 7); },
+  noteEnd() { const s = findSel(); if (!s || s.n.kind !== 'mel') throw new Error('Select a melody note first'); reveal(s.n.t1); return clientPt(X(s.n.t1), Y(s.n.p)); },
+  chordAt(strip, n) { const tr = findTrack(strip); const c = tr?.chords[n - 1]; if (!c) throw new Error(`No chord ${n} on ${strip}`); reveal(c.at, Math.min(c.at + c.len, c.at + 4)); const ti = song.tracks.indexOf(tr); return clientPt(X(c.at) + Math.min(20, c.len * G.ppb / 2), 22 + ti * G.stripH + 12); },
+  chordEdge(strip, n) { const tr = findTrack(strip); const c = tr?.chords[n - 1]; if (!c) throw new Error(`No chord ${n} on ${strip}`); reveal(c.at + c.len); const ti = song.tracks.indexOf(tr); return clientPt(X(c.at + c.len), 22 + ti * G.stripH + 18); },
+  addChord(strip) { const tr = findTrack(strip); reveal(total()); const ti = song.tracks.indexOf(tr); return clientPt(X(total()) + 21, 22 + ti * G.stripH + 18); },
+  beatRow(bar) { if (!drumsPart()) throw new Error('No drums'); reveal((bar - 1) * song.meter, bar * song.meter); return clientPt(X((bar - 1) * song.meter) + 12, G.beatTop + 7); },
   drumCell(row, bar, step) {
     const dp = drumsPart(); if (!dp) throw new Error('No drums');
     const i = dp.kit.findIndex(k => k.name.toLowerCase() === String(row).toLowerCase()); if (i < 0) throw new Error('No drum row ' + row);
+    reveal((bar - 1) * song.meter, bar * song.meter);
     return clientPt(X((bar - 1) * song.meter + (step - 1) / 4 + 0.125), G.drumTop + i * G.rowH + 7);
   },
-  ruler: barBeatOrBeats => clientPt(X(toBeat(barBeatOrBeats)), 10),
-  empty: (barBeatOrBeats, pitch) => clientPt(X(toBeat(barBeatOrBeats)), Y(toPitch(pitch))),
+  ruler: barBeatOrBeats => { const b = toBeat(barBeatOrBeats); reveal(b); return clientPt(X(b), 10); },
+  empty: (barBeatOrBeats, pitch) => { const b = toBeat(barBeatOrBeats); reveal(b); return clientPt(X(b), Y(toPitch(pitch))); },
+  // the time axis: { ppb, fit, from, to } in beats
+  view: () => ({ ppb: G.ppb, fit: view.ppb == null, from: G.b0, to: G.b0 + G.span }),
 };
 
 renderAll();
