@@ -15,7 +15,7 @@
 :root {
   --paper: #eef1f4; --ink: #151a21; --ink-2: #5e6876; --rule: #d2d8df; --accent: #c2410c; --panel: #e3e8ed;
   --score: #f6f8fa; --grid: #dde2e8; --beat: #eceff3; --scale: #e5e9ee; --key-w: #d9dee5; --key-b: #8a94a2;
-  --c-pad: #0f8f7c; --c-bass: #2f62d0; --c-lead: #cf4f1f; --c-drums: #7d4fc0; --c-extra: #9a7400; --c-extra2: #b0306a;
+  --c-pad: #0f8f7c; --c-bass: #2f62d0; --c-lead: #cf4f1f; --c-drums: #7d4fc0; --c-extra: #9a7400; --c-extra2: #b0306a; --c-extra3: #0a7fa8; --c-extra4: #5b8700; --c-extra5: #8a5a3c;
   --home: #1f8a70; --away: #b7791f; --pull: #c2415b;
   --is-dark: 0;
   --f-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -24,7 +24,7 @@
   :root:not([data-theme="light"]) {
     --paper: #0f1217; --ink: #e4e8ee; --ink-2: #8d97a5; --rule: #262c36; --accent: #ff8f5a; --panel: #161b22;
     --score: #0a0d11; --grid: #1c222b; --beat: #12161c; --scale: #151a21; --key-w: #2a313c; --key-b: #0d1014;
-    --c-pad: #4fd1b5; --c-bass: #6f9dff; --c-lead: #ff9a6b; --c-drums: #c39bff; --c-extra: #f2c94c; --c-extra2: #ff79b0;
+    --c-pad: #4fd1b5; --c-bass: #6f9dff; --c-lead: #ff9a6b; --c-drums: #c39bff; --c-extra: #f2c94c; --c-extra2: #ff79b0; --c-extra3: #5cc8f0; --c-extra4: #a8dc5a; --c-extra5: #d9a77c;
     --home: #4fd1a5; --away: #f0b35a; --pull: #ff7b93;
     --is-dark: 1; color-scheme: dark;
   }
@@ -32,7 +32,7 @@
 :root[data-theme="dark"] {
   --paper: #0f1217; --ink: #e4e8ee; --ink-2: #8d97a5; --rule: #262c36; --accent: #ff8f5a; --panel: #161b22;
   --score: #0a0d11; --grid: #1c222b; --beat: #12161c; --scale: #151a21; --key-w: #2a313c; --key-b: #0d1014;
-  --c-pad: #4fd1b5; --c-bass: #6f9dff; --c-lead: #ff9a6b; --c-drums: #c39bff; --c-extra: #f2c94c; --c-extra2: #ff79b0;
+  --c-pad: #4fd1b5; --c-bass: #6f9dff; --c-lead: #ff9a6b; --c-drums: #c39bff; --c-extra: #f2c94c; --c-extra2: #ff79b0; --c-extra3: #5cc8f0; --c-extra4: #a8dc5a; --c-extra5: #d9a77c;
   --home: #4fd1a5; --away: #f0b35a; --pull: #ff7b93;
   --is-dark: 1; color-scheme: dark;
 }
@@ -112,7 +112,7 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .ch.on { border-left-color: var(--accent); background: var(--panel); }
 .cname-b { display: flex; gap: 6px; align-items: center; text-align: left; background: none; border: 0; padding: 0; overflow: hidden; }
 .cname-b .no { font-size: 10px; color: var(--ink-2); }
-.cname-b b { font-weight: 500; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cname-b b { min-width: 0; font-weight: 500; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cname-b:hover b { color: var(--accent); }
 .cname-b small { grid-column: 2; color: var(--ink-2); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
 .sw { width: 10px; height: 2px; display: block; flex: none; }
@@ -352,7 +352,7 @@ dialog b { font-weight: 500; color: var(--accent); }
       <span id="draw-opts" class="grp" hidden>
         <label for="draw-part" class="sr">Draw on</label>
         <select id="draw-part" class="mini"></select>
-        <span class="lens" id="lens" role="group" aria-label="Note length"></span>
+        <span class="lbl" aria-hidden="true">Note</span><span class="lens" id="lens" role="group" aria-label="Note length, in beats"></span><span class="lbl" aria-hidden="true">beat</span>
       </span>
     </div>
     <div class="grp right">
@@ -1130,6 +1130,7 @@ function panelSong() {
     <div class="row"><span class="rl">Add</span><div class="seg"><button data-act="song.addPart" data-v="chords" title="A channel that holds the chords">+ Chords</button><button data-act="song.addPart" data-v="bass" title="A channel that plays the bass">+ Bass</button><button data-act="song.addPart" data-v="melody" title="A channel that plays melodies">+ Melody</button>${drumsPart() ? '' : '<button data-act="song.addPart" data-v="drums" title="A drum kit with a pattern in every bar">+ Drums</button>'}</div></div>`);
   return h;
 }
+const LINE_COLOURS = ['extra', 'extra2', 'extra3', 'extra4', 'extra5', 'lead', 'bass', 'pad'];   // after the role's own colour, new channels take the first unused
 const SOUNDS_FOR = { chords: ['Soft pad', 'Choir', 'Organ', 'Glass', 'Bell', 'Reed'], bass: ['Round bass', 'Reed', 'Organ', 'Soft pad'], melody: ['Glass', 'Bell', 'Reed', 'Organ', 'Choir', 'Soft pad'] };
 function panelPart(p) {
   const ds = `data-id="${p.id}"`, idx = song.parts.indexOf(p) + 1, tr = partTrack(p);
@@ -1205,7 +1206,7 @@ function panelNote() {
     h += sec('Glide in', seg('note.slideMode', [['none', 'Straight'], ['short', 'Short'], ['long', 'Long']], sm) + rng('note.slide', 'Time', 0, 0.8, 0.01, src.slide), 'from the note before');
     h += `<div class="acts">${n.copy ? (n.out ? '' : `<button class="btn warn" data-act="note.delete" title="This line rests; the melody keeps the note">Rest on L${L.li + 1} <kbd>⌫</kbd></button>`) : '<button class="btn warn" data-act="note.delete">Remove note <kbd>⌫</kbd></button>'}</div>`;
     h += sec(`Melody · ${esc(m.name)}`, `<div class="row"><label for="mel-name">Name</label><input class="inline-in" id="mel-name" data-change="mel.name" data-mel="${m.id}" value="${esc(m.name)}" spellcheck="false"></div>
-      <div class="row" style="align-items:start"><span class="rl" style="padding-top:8px">Plays on</span><div class="plays">${Array.from({ length: p.lines }, (_, i) => playsRow(m, i, `L${i + 1}`)).join('')}</div></div>
+      <div class="row" style="align-items:start"><span class="rl" style="padding-top:8px">Plays on</span><div class="plays">${Array.from({ length: p.lines }, (_, i) => playsRow(m, i, `L${i + 1}`)).join('')}${p.lines < 4 ? `<div class="pl"><button class="tog" data-act="mel.addLine" data-mel="${m.id}" title="Add a line to ${esc(p.name)} that plays this melody an octave up">+ Line</button><span class="note">an octave up</span></div>` : ''}</div></div>
       <div class="row"><span class="rl">Move all</span><div class="seg"><button data-act="mel.transpose" data-v="-1">−1 step</button><button data-act="mel.transpose" data-v="1">+1 step</button></div></div>
       <details><summary class="lbl">Notes as text</summary><textarea class="text" id="mel-text" data-change="mel.text" data-mel="${m.id}" rows="4" spellcheck="false" aria-label="Melody notes as text">${esc(melText(m))}</textarea>
       <p class="note">note + beats · <code>r 1</code> rests · <code>~0.2</code> glides 0.2 s in</p><div class="err" id="mel-err"></div></details>
@@ -1386,7 +1387,7 @@ function renderTop() {
   $('draw-opts').hidden = tool !== 'draw';
   const mp = song.parts.filter(p => p.role === 'melody');
   $('draw-part').innerHTML = mp.map(p => `<option value="${p.id}"${p.id === drawPart()?.id ? ' selected' : ''}>on ${esc(p.name)}</option>`).join('');
-  $('lens').innerHTML = [[0.25, '¼'], [0.5, '½'], [1, '1'], [2, '2'], [4, '4']].map(([v, l], i) => `<button data-len="${v}" aria-pressed="${drawLen === v}" title="${plural(v, 'beat')} (${i + 1})">${l}</button>`).join('');
+  $('lens').innerHTML = [[0.25, '¼', 'A quarter beat (a sixteenth note)'], [0.5, '½', 'Half a beat (an eighth note)'], [1, '1', 'One beat'], [2, '2', 'Two beats'], [4, '4', 'Four beats: a bar in 4/4']].map(([v, l, t], i) => `<button data-len="${v}" aria-pressed="${drawLen === v}" title="Draw notes ${t.charAt(0).toLowerCase() + t.slice(1)} long · key ${i + 1}" aria-label="${t}">${l}</button>`).join('');
   $('hear').setAttribute('aria-pressed', hearEdits); $('loop').setAttribute('aria-pressed', loop);
   $('songchip').innerHTML = `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1 3h10M1 9h10" stroke="currentColor" stroke-width="1.1"/><rect x="3" y="1.3" width="2.2" height="3.4" fill="currentColor"/><rect x="7" y="7.3" width="2.2" height="3.4" fill="currentColor"/></svg>Song`;
   $('songchip').title = `Song settings: ${pcName(song.tonic)} ${moodOf().mode.toLowerCase()} · ${song.bpm} bpm · ${plural(song.bars, 'bar')}`;
@@ -1687,7 +1688,7 @@ const ACT = {
   },
   'song.addPart'(d) {
     addOpen = false;
-    const n = song.parts.filter(p => p.role === d.v).length + 1, id = uid();
+    const id = uid();
     if (d.v === 'drums') {
       const kit = ['kick', 'snare', 'hats'].map(kitRow);
       change('Add drums', () => {
@@ -1697,10 +1698,13 @@ const ACT = {
       toast('Drums added: pattern A plays in every bar. Edit it here, start from another beat, or give a bar its own pattern.', 5200);
       return;
     }
-    const def = { chords: { name: n > 1 ? `Keys ${n}` : 'Keys', sound: 'Organ', lines: 3, center: 68, rhythm: 'pulse', hits: 4, glide: 0.2 },
-      bass: { name: `Bass ${n}`, sound: 'Reed', lines: 1, center: 40, move: 'jump', glide: 0.06 },
-      melody: { name: `Melody ${n}`, sound: 'Bell', lines: 1, center: 76 } }[d.v];
-    change('Add channel', () => { song.parts.push(basePart({ id, role: d.v, color: song.parts.some(p => p.color === 'extra') ? 'extra2' : 'extra', ...def })); sel = { kind: 'part', part: id }; if (d.v === 'melody') drawPartId = id; });
+    const uniq = base => { if (!song.parts.some(p => p.name === base)) return base; let k = 2; while (song.parts.some(p => p.name === `${base} ${k}`)) k++; return `${base} ${k}`; };
+    const def = { chords: { name: uniq('Keys'), sound: 'Organ', lines: 3, center: 68, rhythm: 'hold', glide: 0.2 },
+      bass: { name: uniq('Bass'), sound: 'Round bass', lines: 1, center: 40, move: 'jump', glide: 0.06 },
+      melody: { name: uniq('Melody'), sound: 'Bell', lines: 1, center: 76 } }[d.v];
+    const own = { chords: 'pad', bass: 'bass', melody: 'lead' }[d.v];
+    const color = [own, ...LINE_COLOURS].find(c => !song.parts.some(p => p.color === c)) ?? LINE_COLOURS[song.parts.length % LINE_COLOURS.length];
+    change('Add channel', () => { song.parts.push(basePart({ id, role: d.v, color, ...def })); sel = { kind: 'part', part: id }; if (d.v === 'melody') drawPartId = id; });
   },
   'part.mute'(d) { change('Mute', () => { const p = partById(d.id); p.mute = !p.mute; }); },
   'part.solo'(d) { change('Solo', () => { const p = partById(d.id); p.solo = !p.solo; }); },
@@ -1726,6 +1730,11 @@ const ACT = {
   'part.remove'(d) { change('Remove channel', () => { song.parts = song.parts.filter(p => p.id !== d.id); song.melodies = song.melodies.filter(m => m.part !== d.id); pruneTracks(); sel = null; }); },
   'line.mute'(d) { change('Mute line', () => { const p = partById(d.id); p.lineMute[d.i] = !p.lineMute[d.i]; }); },
   'line.solo'(d) { change('Solo line', () => { const p = partById(d.id); p.lineSolo[d.i] = !p.lineSolo[d.i]; }); },
+  'mel.addLine'(d) {
+    const m = song.melodies.find(x => x.id === d.mel), p = partById(m.part); if (p.lines >= 4) return;
+    change('Add a line', () => { p.lines += 1; m.plays.push({ line: p.lines - 1, shift: 'up' }); });
+    toast(`${p.name} L${p.lines} plays ${m.name} an octave up. Change how it plays in Plays on.`);
+  },
   'mel.play'(d) {
     const m = song.melodies.find(x => x.id === d.mel), i = +d.i, has = m.plays.find(x => x.line === i);
     if (has && m.plays.length === 1) { toast('A melody plays on at least one line'); return; }
@@ -2009,25 +2018,47 @@ function beginEmpty(e, p) {
   }
   sel = null; playhead = clamp(Math.round(beatAt(p.x)), 0, total()); renderAll(); restartAtPlayhead();
 }
+// Drawing: each grid cell takes the last pitch the pointer had inside it; pitches passed on the way leave
+// nothing behind. Neighbouring cells of one stroke with the same pitch are one note. The stroke is rebuilt
+// from the melodies as they were before it on every move, so the note under the pointer is a live preview.
 function beginDraw(e, p0) {
   const part = drawPart(); if (!part) { toast('Add a melody channel first: Song → Channels → + Melody'); return; }
   pushUndo('Draw notes');
-  const erase = e.altKey || e.button === 2, step = drawLen;
-  let cur = null, curM = null;
+  const erase = e.altKey || e.button === 2, step = drawLen, snap = JSON.stringify(song.melodies);
+  const cells = new Map(), ids = new Map();
+  let lastCell = null, lastNote = null;
+  const cellOf = p => clamp(Math.floor(beatAt(p.x) / step + 1e-9) * step, 0, total() - step);
+  const lay = () => {
+    song.melodies = JSON.parse(snap);
+    const runs = [];
+    for (const b of [...cells.keys()].sort((x, y) => x - y)) {
+      const q = cells.get(b), r = runs[runs.length - 1];
+      if (r && Math.abs(r.end - b) < 1e-6 && r.p === q) r.end = b + step; else runs.push({ at: b, end: b + step, p: q });
+    }
+    lastNote = null;
+    for (const r of runs) {
+      clearRange(part, r.at, r.end, null);
+      const m = melodyFor(part, r.at), n = N(r.at, r.p, r.end - r.at);
+      if (ids.has(r.at)) n.id = ids.get(r.at); else ids.set(r.at, n.id);
+      m.notes.push(n); m.notes.sort((x, y) => x.at - y.at);
+      if (lastCell >= r.at - 1e-6 && lastCell < r.end - 1e-6) lastNote = { m, n };
+    }
+  };
   const apply = (p, free) => {
-    const b = clamp(Math.floor(beatAt(p.x) / step) * step, 0, total() - step);
+    const b = cellOf(p);
     if (erase) { clearRange(part, b, b + step); return; }
     const q = clamp(free ? Math.round(pitchAt(p.y)) : snapScale(pitchAt(p.y)), G.lo + 1, G.hi - 1);
-    if (cur && q === cur.p && b >= cur.at) { const end = b + step; if (end > cur.at + cur.len + 1e-6) { clearRange(part, cur.at + cur.len, end, cur); cur.len = end - cur.at; } return; }
-    if (cur && b >= cur.at && b < cur.at + cur.len - 1e-6) { if (b <= cur.at + 1e-6) { cur.p = q; hearPitch(part, q); return; } cur.len = b - cur.at; }
-    clearRange(part, b, b + step, null);
-    curM = melodyFor(part, b); cur = N(b, q, step); curM.notes.push(cur); curM.notes.sort((x, y) => x.at - y.at);
-    hearPitch(part, q);
+    // a fast pointer can skip cells: they hold the pitch before the gap
+    if (lastCell != null && b > lastCell + step + 1e-6) for (let x = lastCell + step; x < b - 1e-6; x += step) if (!cells.has(x)) cells.set(x, cells.get(lastCell));
+    const changed = cells.get(b) !== q;
+    cells.set(b, q); lastCell = b;
+    lay();
+    if (changed) hearPitch(part, q);
   };
   apply(p0, e.shiftKey); refresh();
   capture(e, ev => { const p = pt(ev); apply(p, ev.shiftKey); refresh(); ghostAt(p); }, () => {
     song.melodies = song.melodies.filter(m => m.notes.length);
-    if (cur && curM && song.melodies.includes(curM)) sel = { kind: 'note', part: part.id, line: curM.plays[0].line, nid: cur.id };
+    if (lastNote && song.melodies.includes(lastNote.m)) sel = { kind: 'note', part: part.id, line: srcLine(lastNote.m), nid: lastNote.n.id };
     afterChange();
   });
 }
@@ -2107,6 +2138,7 @@ function importSong(text) {
   const s = o && o.format === 'algorhythms-line-editor' ? o.song : o;
   if (!s || !Array.isArray(s.tracks) || !s.tracks.length || !Array.isArray(s.parts) || !Array.isArray(s.melodies) || !(s.bars > 0) || !MOODS.some(m => m.id === s.mood)) return 'That file is not a line-editor song.';
   for (const m of text.matchAll(/"u(\d+)"/g)) uidN = Math.max(uidN, +m[1]);
+  { const keep = song; song = s; fitAll(); song = keep; }   // every strip covers the song exactly
   LIBRARY.push(s); openSong(LIBRARY.length - 1);
   toast(`Loaded "${s.title}"`);
   return true;
