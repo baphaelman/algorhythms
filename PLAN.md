@@ -1,484 +1,206 @@
-# AlgoRhythms: Project Plan
+# AlgoRhythms: the spec
 
-**Status:** the living spec, at revision 21 (2026-11-27; owner-approved, §18). Milestones and their state are in §15; the current state of work is in `docs/integrator-handoff.md` ("Now"). The project is named **AlgoRhythms**.
-**Last tidied:** 2026-11-26 (finished milestones cut to one line; the pre-tidy text is `git show 0c1eab9:PLAN.md`).
-**Audience:** the integrator and builder agents. Builders read the sections their task names.
+The app as it is now, for the integrator and the builders. Read the sections your task names. History is in git; revision 21 and everything before it is in `docs/archive/PLAN-rev21.md`. Owner rulings are in `docs/owner-decisions.md`; builders' deviations and the traps list are in `docs/build-log.md`. Section numbers are stable: code comments cite them.
 
 ---
 
 ## 1. What AlgoRhythms is
 
-AlgoRhythms is a free, open-source website that is both an **instrument** and a **composer** for pitch-line music. A set of voices glide continuously between pitches. They are drawn as lines, with time on the x-axis and pitch on the y-axis. The picture and the sound come from the same data, so the lines on screen are exactly the pitches you hear.
+A free, open-source website that is both an **instrument** and a **composer** for pitch-line music. A set of lines glide continuously between pitches, drawn with time across and pitch up. Picture and sound come from the same data, so the lines on screen are exactly the pitches you hear.
 
-You compose by placing **moments** on a timeline, for example:
-- "all voices to unison"
-- "split into five voices"
-- "move to D minor 9"
-- "shift everything up a fourth"
-- "walk freely for 8 seconds"
+You write a piece by placing **moments** on a timeline ("a chord, Am7", "wander for 8 s", "a melody on the top line", "fade the bass"). The compiler works out every line's path from them. You can also play the lines live from a computer keyboard or a MIDI controller, let the composer write a piece, and present a piece as a poster or a video.
 
-The engine works out every voice's path from those moments. You can also play it live from a computer keyboard or a MIDI controller.
+**Who it's for:** people who want to make this kind of music without a DAW or code, and its viewers. Desktop first; phones get the watch view.
 
-**Inspiration.** The YouTube video *"Listen to this algorithm · Nebula"* (channel: Bounce Gravity, published 2026-10-24) shows this technique. Commenters asked for the software, and the creator has not responded. AlgoRhythms is an independent implementation of the general technique; §13 sets out the attribution rules.
+**Inspiration:** the YouTube video *"Listen to this algorithm · Nebula"* (Bounce Gravity, 2026-10-24). AlgoRhythms is an independent implementation of the general technique (§13).
 
 ### Goals
-- **G1 Instrument quality.** Pleasant timbres, expressive glides, and no clicks, so that it's worth playing for its own sake.
-- **G2 Easy composition.** Moments can be placed, dragged and edited on a timeline, and notes, chords and timbre are chosen with simple controls.
-- **G3 Sound and visuals together** at all times on the website.
-- **G4 Audio out.** A WAV mix, per-voice stems, and MIDI to take into a DAW.
-- **G5 Maximum accessibility.** Free, no install, no account, open source under a permissive license.
+- **G1 Instrument quality:** pleasant sounds, expressive glides, no clicks.
+- **G2 Easy composition:** moments are placed, dragged and edited on a timeline; chords, melodies and sounds are picked, not typed.
+- **G3 Sound and picture together,** always.
+- **G4 Audio out:** WAV mix, stems and MIDI for a DAW.
+- **G5 Accessible:** free, no install, no account, MIT.
 
-### Non-goals for v1
-- DAW plugins (VST3/AU/CLAP). The owner has scrapped these.
-- A native or desktop app.
-- Video export. It moves to "Later" because it is low priority to the owner.
-- Accounts, a backend, cloud storage, or real-time collaboration.
-- Exporting standard music notation.
-- Editing on phones. Phones get playback and view controls only.
+### Non-goals
+DAW plugins; a native app; accounts, a backend or collaboration; notation export; editing on phones.
 
 ---
 
 ## 2. Decisions
 
-| # | Decision | Source | Rationale / notes |
-|---|---|---|---|
-| D1 | Website only. No plugin. | Owner | Everything ships in the browser. MIDI and stem export are the bridge into DAWs. |
-| D2 | **TypeScript everywhere. No Rust or WASM.** | Owner said to drop Rust if it didn't make sense; author recommends dropping it | Rust paid off only for a native plugin. In the browser, a TypeScript DSP in an AudioWorklet handles ≤32 voices comfortably (§8.9). One language and toolchain lowers the build and maintenance burden. A WASM DSP module could replace the TS one later behind the same interface if profiling demands it. |
-| D3 | Music before video. | Owner | It sets the order of milestones (§15). |
-| D4 | Audio export is high priority; video export is low. | Owner | |
-| D5 | Sound and visuals are always together on the site. | Owner | The score view (the lines) is the main UI surface, not an optional visualizer. |
-| D6 | The name is **AlgoRhythms**. | Owner | Plural, everywhere. The owner proceeds even if the name is taken elsewhere (§16). |
-| D7 | License: **MIT**. | Author, based on the owner's priority of being "most easily accessible" | Confirmed by the owner (§16). There are no copyleft constraints now that the plugin is gone. The owner does not expect outside contributors. |
-| D8 | Static site with no backend. | Author | Pieces are small JSON documents (§5), so local storage and share-by-URL are enough. |
-| D9 | The model's time unit is seconds. A BPM grid is optional and used only for snapping. | Owner | Confirmed (§16). |
-| D10 | React + Vite + Zustand for the UI. | Author, open | Settled in the 2026-11-19 reviews. |
+| # | Decision |
+|---|---|
+| D1 | Website only. MIDI and stems are the bridge into DAWs. |
+| D2 | **TypeScript everywhere. No Rust or WASM.** A WASM DSP could replace the TS one later behind the same interface, only if profiling demands it. |
+| D5 | Sound and picture are always together; the score view is the main surface. |
+| D6 | The name is **AlgoRhythms**: plural, everywhere. |
+| D7 | License MIT. |
+| D8 | Static site, no backend: pieces are small JSON; local storage, files and share links are enough. |
+| D9 | Time is in seconds. A tempo (`view.gridBpm`) is optional and drives snapping, bar lines and beat lengths. |
+| D10 | React + Vite + Zustand for the UI. |
+
+Product calls belong to the owner (`docs/owner-decisions.md`); technical calls to the integrator.
 
 ---
 
-## 3. Starting point: the prototype
+## 3. Direction
 
-**File:** `prototype/glissando-score.html`. It was published as a claude.ai artifact (a private link that only the owner can open). It is an HTML fragment because the host adds `<html>`/`<head>`; it still runs if opened locally.
-
-### What it does
-- It generates a roughly 150-second, 12-voice piece from a seed and a mode (Dorian, Aeolian, Lydian or Pentatonic). The piece has eight sections, which are hard-coded in `compose()`.
-- It plays the piece through Web Audio, with one oscillator per voice and a frequency and gain curve for each, using `AudioParam.setValueCurveAtTime`.
-- It draws the lines on a canvas with:
-  - a follow camera and a fixed playhead;
-  - Hz labels, with ×N for doubled voices;
-  - rings on voices that are moving;
-  - an octave grid, section markers and a HUD (on-screen text overlay).
-- It eases into a whole-score overview at the start and end.
-- Controls: play, pause and resume, a scrub bar, a time-window slider (4 s to the whole piece, also by pinch or keys), line colors (ink, per voice, or by pitch), new seed, and mode.
-
-### Code worth reusing (by function name)
-- `assign(p, q)`: an order-preserving dynamic program (DP) that matches *a* sorted voices to *k ≥ a* sorted targets with minimum total movement.
-- `retarget(t, targets, o)`: voice leading plus births. A new voice forks from its nearest parent **at the moment the parent starts moving**, so the branch stays attached to the line.
-- Smootherstep easing applied in pitch space (MIDI note numbers), not in Hz.
-- The Walk algorithm: each beat a random subset of voices steps one or two scale degrees, and a step is taken only if the voice stays strictly between its neighbours. The bass leaps 5–12 semitones.
-- The camera blend in `draw()`: log-interpolated pixels-per-second between the follow and overview cameras, and a user window that eases into the overview as it approaches the whole piece.
-- The scrubbing UX: silent while dragging, then resume on release if it was playing.
-- The fixed per-voice detune (`osc.detune`, about ±1.5–4 cents by voice index). In the prototype it makes converged voices beat. We keep it as per-voice colour; the unison lock (§8.4) now makes converged voices steady, and the beating is the opt-in `wobble` setting.
-
-Note that the prototype's random stagger and durations already let lines cross mid-glide; §7.2 defines what the real compiler guarantees.
-
-### Prototype limitations the real design must fix
-1. **One random stream.** Changing anything early reshuffles everything that follows.
-2. **Moves are queued.** A move waits until the voice's previous glide ends, so there is no interruption or retargeting mid-glide.
-3. **Curves are baked into 100 Hz arrays.** A hold costs as much as a glide, which is wasteful for editing and long pieces.
-4. **`setValueCurveAtTime` has no hot-swap.** Edits can't be heard while playing, and every seek rebuilds all the nodes.
-5. **The reverb impulse uses `Math.random()`**, so renders aren't reproducible.
-6. **The composition is hard-coded.** There is no data model to edit.
+- **Phase 1, One app** (built 2026-12-02, `docs/phase1/map.md`; it closes when the owner has made a piece, poster and video in it): one transport across Music, Poster and Video; a short menu and a Library; one naming; controls cut (target: a third fewer; final count pending). Cuts were UI only: the file format, engine and share links keep every field.
+- **Phase 2, writing a song is fast** (next; to be mapped with the owner, §15).
+- **Phase 3:** decide whether to announce it.
+- **Presentation is frozen** (poster, video, watch view, QR, exports) until phase 2 is done. The engine (compiler, sound, renderer, audio exports, live, composer) is the asset; the editor is the weak point.
+- **One focus at a time.** New ideas go to `docs/owner-decisions.md` "Ideas waiting", not into this plan. Each milestone also deletes something. Each phase ends with the owner making something in the app.
 
 ---
 
 ## 4. Architecture
 
 ```
-Piece (JSON; what the user edits: voices, moments, timbres, mix, view)
-   │
-   │  compile(piece) → pure, deterministic, a few ms
+Piece (JSON: lines, moments, sounds, mix, view, camera, poster, video)
+   │  compile(piece): pure, deterministic, incremental
    ▼
-CompiledScore (per-voice pitch segments, life spans, timbre timeline, diagnostics)
-   ├──► DSP graph (pure TS, no Web Audio inside)
-   │       ├─ hosted in an AudioWorkletProcessor ─► speakers (live playback)
-   │       └─ hosted in a Web Worker ────────────► WAV mix / stems (export)
-   ├──► Renderer (pure Canvas 2D function) ──────► score view, editor overlay
-   └──► Exporters ────────────────────────────────► MIDI (per-voice / MPE / notes-only), JSON
-
-Live input (computer keyboard, on-screen piano, Web MIDI)
-   └──► the same voice-leading functions ──► live segments posted to the worklet
-                                         └─► optionally recorded as moments
+CompiledScore (per-line pitch segments, lives, level/weight/pulse/timbre timelines, keys, harmony, diagnostics)
+   ├─► DSP graph (pure TS) ─┬─ AudioWorklet ─► speakers
+   │                        └─ Web Worker ──► WAV mix, stems, a video's audio
+   ├─► Renderer (pure Canvas 2D) ─► score view, poster (PNG/SVG), video frames
+   └─► MIDI writer ─► per-line tracks, MPE, notes only
+Live input (keyboard, piano ruler, Web MIDI) ─► the same voice-leading code ─► live segments to the worklet, optionally recorded as moments
 ```
 
-### Principles
-- **P1 One source of truth.** Audio, picture and MIDI all read the compiled segments. None of them computes pitch independently.
-- **P2 Deterministic.**
-  - The same Piece JSON gives an identical CompiledScore on any engine. This holds only because the compiler follows the numeric rules in §7.11; the spec does not guarantee identical `Math.sin`/`Math.pow` results across engines.
-  - The same CompiledScore, rendered from t = 0 at the same sample rate in fixed 128-frame blocks, gives byte-identical audio within one browser engine. It may differ by tiny amounts across engines. Voices are coupled once per block by the unison lock (§8.4); its inputs are block-start state with no time source, so this still holds.
-  - Live playback matches an export only when it runs from t = 0 at the same sample rate with no seek, loop or hot-swap. Those operations change the DSP state (phases, smoothers, FX buffers), so they are inaudibly different, not byte-identical.
-- **P3 Pure core.** `core/` and `dsp/` import nothing from the DOM or Web Audio, so they run and are tested in Node.
-- **P4 Small documents.** A piece stores moments, not curves; a typical piece is a few KB. That keeps undo snapshots, autosave and share-by-URL cheap.
+- **P1 One source of truth.** Audio, picture and MIDI all read the compiled segments; none computes pitch on its own.
+- **P2 Deterministic.** The same piece compiles identically on every engine (§7.11). The same score rendered from 0 at the same rate in 128-frame blocks gives identical audio. Live playback after a seek, loop or hot-swap differs inaudibly.
+- **P3 Pure core.** `core/` and `dsp/` never touch the DOM or Web Audio; they run and are tested in Node.
+- **P4 Small documents.** A piece stores moments, not curves: a few KB, so undo, autosave and share links are cheap.
 
 ---
 
 ## 5. Data model
 
+`src/core/types.ts` is the contract (shared between builders: extend it, don't reshape existing fields without a build-log note). Zod schemas in `core/schema.ts` validate it and generate `docs/file-format.md` (`pnpm docs:schema`). Every object schema is loose: **unknown fields survive** load and save. Files from a newer `version` open with a warning and are never autosaved over. Migrations (`core/migrations.ts`) run forward only.
+
 ```ts
-type Seconds = number;
-type Pitch = number;            // fractional MIDI note number; 69 = A4. Hz only at synthesis time.
-type VoiceId = string;          // stable id, e.g. "v1"; never used for ordering (see pool index below)
-type MomentId = string;         // stable random id, 6 base62 chars, assigned at creation.
-                                // Load-bearing: it seeds the moment's randomness (§7.7).
-
+type Seconds = number; type Pitch = number;   // fractional MIDI note; 69 = A4. Hz only at synthesis.
 interface Piece {
-  format: 'algorhythms';
-  version: 1;                   // migrations keyed on this
-  meta: { title: string; author?: string; created: string; modified: string };
-  seed: number;                 // piece seed; per-moment seeds derive from it (§7.7)
-  tuning: {
-    referenceHz: number;        // default 440 for pitch 69
-    system: { kind: '12tet' } | { kind: 'scala'; scl: string; kbm?: string };  // scala: Later
-  };
-  key: Key;                     // initial key, e.g. { tonic: 'A', scale: 'dorian' }; `key` moments change it (§6.2)
-  defaults: { glide: Glide };                            // moments may omit glide
-  voices: VoiceDef[];           // the voice pool (max 32); not all need to be active.
-                                // A voice's index in this array is its *pool index*, used for every tie-break.
-  start: { voice: VoiceId; pitch: Pitch }[];             // voices active at t = 0
-  moments: Moment[];            // array order breaks ties between moments with equal `at`
-  timbres: Record<string, Timbre>;                       // presets referenced by name
-  mix: MixSettings;             // master FX (§8.6)
-  end: { at?: Seconds; fade: Seconds };                  // at omitted: last activity + 4 s
-  view: ViewSettings;           // window, colors, HUD flags, grid BPM (snapping only)
+  format: 'algorhythms'; version: 2;
+  meta: { title; author?; created; modified };
+  seed: number;                     // per-moment seeds derive from it (§7.7)
+  tuning: { referenceHz; system: { kind: '12tet' } | { kind: 'scala'; … } };  // scala: Later
+  key: Key;                         // the piece's key: the fixed key at 0:00
+  defaults: { glide: Glide; fades? };   // fades: establish / rest out / rest in / shortest level ramp
+  voices: VoiceDef[];               // the line pool, max 32; array index = pool index (every tie-break)
+  moments: Moment[];                // array order breaks ties at equal `at`
+  timbres: Record<string, Timbre>;  // sounds, adding to or overriding the built-ins
+  mix: MixSettings; lineGains?: LineGain[];
+  end: { at?; fade };               // at absent: last activity + 4 s
+  view: ViewSettings;               // colours, follow, tempo, snap, loop, HUD…
+  camera?: PieceCamera; poster?: PosterDoc; posterSaved?: PosterDoc; video?: PieceVideo;
 }
-
-interface Key { tonic: PitchClass; scale: ScaleRef }
-
-interface VoiceDef {
-  id: VoiceId;
-  name?: string;
-  color?: string;               // used when view.colors = 'custom'
-  timbre: string;               // key into Piece.timbres
-  pan: number | 'auto';         // -1..1, or auto (by index or by pitch, see mix)
-  gain: number;                 // linear, default 1
-  range: [Pitch, Pitch];        // out-of-range targets fold by octave (§7.8)
-  mute?: boolean;
-  solo?: boolean;
-  part?: string;                // revision 9: a named group ("Melody", "Chords", "Bass"); lines in different parts never merge
-}
-
-interface Glide {
-  length: Seconds;              // glide duration per voice
-  jitter: number;               // 0..1, length varies by ±jitter·length (seeded)
-  stagger: Seconds;             // spread of start times across affected voices
-  arrive?: 'together' | 'spread'; // revision 6 (owner): default 'together' = every moving voice of the moment lands at the same time
-  land?: boolean;               // revision 9 (owner): true = `at` is when the voices arrive ("land on the beat"); the glide starts length + stagger earlier, clamped at 0; a land moment always arrives (owner, 2026-11-23; see §11 "Always lands")
-  order: 'random' | 'low-first' | 'high-first' | 'center-out' | 'outside-in';
-  ease: EaseRef;
-}
-type EaseRef = 'smootherstep' | 'smoothstep' | 'cosine' | 'linear' | 'expo'
-             | { kind: 'bezier'; x1: number; y1: number; x2: number; y2: number };
-
-type VoiceSelector =
-  | 'all'                                   // all active voices at the moment's time
-  | { voices: VoiceId[] }
-  | { rank: [number, number] }              // by pitch order at that time; 0 = lowest
-  | { part: string };                       // revision 9: the active voices of that part
-
-type NoteSet =
-  | { kind: 'pitches'; pitches: Pitch[] }   // explicit notes
-  | { kind: 'chord'; symbol: string }       // "Am9", "F#m7b5", "Csus2" (chord parser)
-  | { kind: 'degrees'; degrees: number[] }  // scale degrees in Piece.key, 0-based
-  | { kind: 'current' };                    // pitch classes sounding at that time
+interface VoiceDef { id; name?; color?; timbre; pan: number | 'auto'; gain; range: [Pitch, Pitch];
+                     mute?; solo?; part?; sends? }
+interface Glide { length; jitter; stagger; arrive?: 'together' | 'spread'; land?: boolean;
+                  order: 'random' | 'low-first' | 'high-first' | 'center-out' | 'outside-in';
+                  ease: EaseRef; roll? }
+type VoiceSelector = 'all' | { voices } | { rank } | { part } | { parts } | { exceptParts };
+type NoteSet = { kind: 'pitches' } | { kind: 'chord'; symbol } | { kind: 'degrees' } | { kind: 'current' };
 ```
 
-### Example piece (abridged)
-
-```json
-{
-  "format": "algorhythms", "version": 1,
-  "meta": { "title": "First Light", "created": "2026-11-19T00:00:00Z", "modified": "2026-11-19T00:00:00Z" },
-  "seed": 2611,
-  "tuning": { "referenceHz": 440, "system": { "kind": "12tet" } },
-  "key": { "tonic": "A", "scale": "dorian" },
-  "defaults": { "glide": { "length": 3, "jitter": 0.2, "stagger": 0.8, "order": "random", "ease": "smootherstep" } },
-  "voices": [ { "id": "v1", "timbre": "glass", "pan": "auto", "gain": 1, "range": [38, 86] } ],
-  "start": [ { "voice": "v1", "pitch": 57 } ],
-  "moments": [
-    { "id": "k3f9", "type": "split",  "at": 9,  "count": 3, "notes": { "kind": "chord", "symbol": "Am7" } },
-    { "id": "p0x2", "type": "split",  "at": 17, "count": 8, "notes": { "kind": "current" } },
-    { "id": "q7aa", "type": "chord",  "at": 26, "notes": { "kind": "degrees", "degrees": [3, 5, 7, 9] } },
-    { "id": "u1zz", "type": "unison", "at": 40, "pitch": 64, "glide": { "length": 4.5, "jitter": 0.1, "stagger": 0.9, "order": "outside-in", "ease": "smootherstep" } },
-    { "id": "r2kd", "type": "key",    "at": 50, "key": { "tonic": "D", "scale": "aeolian" } },
-    { "id": "w8mm", "type": "walk",   "at": 52, "until": 70, "grid": 0.5, "density": 0.45 }
-  ],
-  "timbres": { "glass": { "...": "§8.5" } },
-  "mix": { "...": "§8.6" },
-  "end": { "fade": 6 },
-  "view": { "window": 20, "colors": "pitch", "hud": true }
-}
-```
-
-The `voices` array above is abridged; a real piece lists the whole pool, for example `v1`–`v12`.
-
-**Schema and validation.** Zod schemas generate both the runtime validators and the published JSON Schema (`docs/file-format.md`).
-- **Unknown fields are preserved** on load and save, so newer files survive a round trip through older builds where possible. Zod strips unknown keys by default, so every object schema is declared passthrough (`.passthrough()` in Zod 3, `z.looseObject` in Zod 4). A round-trip test with injected unknown fields at every level enforces this.
-- **Files from a newer version** (`version` greater than the build supports) open with a warning that features may be missing. They are not autosaved over the original, and saving writes a copy. Migrations only run forward.
+A fresh piece is one chord moment at 0:00 with one note (there is no separate start state; version 1's `start` migrates to a frozen chord). In the code, a line is a *voice*, a sound a *timbre*, a melody a *tune*, wander a *walk*; the UI uses the new names only.
 
 ---
 
-## 6. Moments
+## 6. Concepts and moments
 
-### 6.1 Fields common to every moment
+**Lines** sound one pitch each and glide between pitches. Sounding lines never rest on the same pitch: lines landing together **merge** (the survivor carries their summed **weight**, drawn as thickness and heard as loudness), and new notes **split** from a neighbour. A line belongs to at most one **part** ("Chords", "Bass", "Melody"…); lines in different parts never merge. A part has its own sound, pan, gain, sends, range and line count, and normalises its loudness on its own.
 
-```ts
-interface MomentBase {
-  id: MomentId;
-  type: MomentType;
-  at: Seconds;
-  target?: VoiceSelector;       // default 'all'
-  glide?: Partial<Glide>;       // merged over Piece.defaults.glide
-  seed?: number;                // explicit override; otherwise derived (§7.7)
-  label?: string;
-  muted?: boolean;              // skipped by the compiler, still shown on the lane
-}
-```
+### 6.1 Every moment
+`id` (6 base62 characters; seeds its randomness), `type`, `at`, optional `target` (default all sounding lines), `glide` (over the piece default), `seed`, `label`, `muted`, and per-line `overrides` (pitch, arrival, weight) written by dragging a dot.
 
-### 6.2 Catalog for v1
+### 6.2 Moment types
+| Type | What it does |
+|---|---|
+| `chord` | Moves the targeted lines to a voicing of `notes` (symbol, Roman numeral, degrees, pitches, current); `count` sets how many lines sound after it (births and merges). From silence it brings its lines in on their notes. |
+| `unison`, `split`, `merge`, `shift`, `spread` | Older chord-row forms: one pitch; more lines; fewer lines; transpose by steps or semitones (`steps` plays a typed shift sequence); widen, narrow or mirror around a centre. They compile as always; new edits write `chord`, `shift` or `spread`. |
+| `progression` | A typed chord sequence (`IV 2, V 2, iii 2, vi 2`), each applied as a chord. Freeze turns it into chords. |
+| `walk` (**Wander**) | Region: lines step through the key or the chord tones (`over`), never crossing or touching; the bass leaps. Moving a step freezes it into `fixed` notes. |
+| `pulse` | Region: a repeating accent pattern on the lines' level: all together (**Pulse**) or one line per step (**Arpeggio**: up, down, up-down, random, custom order). Optional per-hit `syllables`. |
+| `tune` (**Melody**) | Notes and rests on one line of its target (`F#5 2, E5 1, r 1`); may cross other lines; follows the key by default (`writtenIn`). |
+| `note`, `pin` | Hand edits on one line (a note point; an exact pitch). Not in the palette: double-click a line or drag a dot. |
+| `key` | Changes key from `at`; everything key-relative reads the key in effect at its own time. |
+| `level` | Ramps the targeted lines' level over `over`. |
+| `timbre` (**Sound**) | Crossfades the targeted lines to another sound. |
 
-| Type | Specific fields | What it does |
-|---|---|---|
-| **chord** | `notes: NoteSet`, `voicing: 'even' \| 'close' \| 'nearest'`, `register?: [Pitch, Pitch]`, `assign: 'ordered' \| 'free'`, `count?: number` | Moves the targeted voices to a voicing of `notes` (§7.3) by voice leading (§7.2); doubling happens if there are fewer notes than voices. Without `count` the voice count is unchanged. With `count` (revision 6) the active count becomes `count` first: extra voices are born as in split (§7.4) and surplus voices die as in merge (`which: 'outer'`, `fade` = the glide length), all as part of this one moment. |
-| **unison** | `pitch: Pitch \| 'center' \| 'tonic'`, `octaves: boolean` | All targeted voices go to one pitch. With `octaves`, each goes to the nearest octave of that pitch class instead. |
-| **split** | `count: number`, `notes?: NoteSet` (default `current`), `voicing` | Raises the active count to `count` by activating dormant voices from the pool. Each newborn forks from its nearest parent (§7.4). |
-| **merge** | `count: number`, `which: 'top' \| 'bottom' \| 'inner' \| 'outer' \| 'random'`, `fade: Seconds` | Lowers the active count. Each dying voice glides into its nearest surviving neighbour's pitch, then fades out and becomes dormant; a later split can revive it. |
-| **shift** | `by: number`, `unit: 'semitones' \| 'scaleSteps'` | Transposes the targeted voices. Scale steps are counted in `Piece.key`; off-scale pitches snap to the scale first. |
-| **spread** | `factor: number`, `around: Pitch \| 'mean' \| 'median'`, `snap: 'scale' \| 'chromatic' \| 'none'` | Each pitch becomes c + factor·(p − c), then snaps. A factor above 1 widens the voicing; below 1 squeezes it. |
-| **progression** (region; revision 10, 2026-11-22) | `chords: { notes: string; len: Seconds }[]` (a chord symbol or Roman numeral, as in a chord's `notes`), plus chord's `voicing`, `register?`, `assign`, `count?` | A chord sequence typed once, like a tune: from `at`, chord k is applied at `at` + the lengths before it, exactly as a `chord` moment with these settings would be, using the moment's glide for each change. Numerals read the key in effect at each chord's own time. It ends after the last chord's length, and the voices hold. The inspector takes typed input such as `IV 2, V 2, iii 2, vi 2` (lengths in beats with a tempo, else seconds; a chord with no length repeats the previous length) and lists the chords with their lengths. The lane bar shows each chord's name over its span; its end handle sets the last chord's length. Palette key: O (labelled `prog`; P and R were taken). Freeze turns a progression into separate chord moments. **Owner notes (2026-11-22):** (1) every chord, including the first on a fresh (Empty) piece, sounds and looks like the others: same voicing and note count, no different first arrival; (2) spacing defaults to what separate chords added with Next would get: each change glides for the glide length, then holds for Next's hold (one bar with a tempo, else 2 s), so changes don't chain into one another; a chord added without a length gets that spacing (rounded up to whole beats with a tempo), and the default I vi IV V uses it too; (3) the panel shows the key's chord choices the same way the chord inspector's picker does, and picking one appends that chord to the end of the progression with the default spacing; each listed chord can be retimed, changed or removed in place, and the typed field stays as a secondary way in. |
-| **walk** (region) | `until: Seconds`, `grid: Seconds`, `density: 0..1`, `steps: number[]` (scale steps, default [-2,-1,1,2]), `stepGlide: Seconds`, `bass?: { leap: [number, number] }`, `fixed?: WalkNote[]` | Independent stepwise melodies until `until`. It keeps pitch order (no crossing or touching), and the bass leaps. This is the prototype's algorithm. A walk with hand-moved steps is frozen into `fixed` (below). **Revision 10 (2026-11-22):** `over?: 'key' \| 'chord'` (default `'key'`). With `'chord'`, steps count chord tones instead of scale steps (±1 = the next chord tone up or down), and the bass's leap lands on the nearest chord tone. The chord is the pitch classes of the latest `chord` or `progression` chord at or before the tick, whatever its target. Before any chord, the walk uses the key. The inspector shows a **Walk over: Key / Chord** switch. |
-| **note** (revision 6, owner 2026-11-20) | `from: Pitch`, `to: Pitch`, `back?: Seconds`, `order?: boolean` | A note point: the sounding note `from` becomes `to`. The target set is the current pitches with one `from` replaced by `to`; with `order: true` voices reach it by ordered voice leading (§7.2) so no lines cross; by default (`order` false, revision 6 owner) only the voice sounding `from` moves, and may cross its neighbours. The chord label follows (§7.9 harmony). With `back`, the note returns to `from` after `back` seconds (a passing note or deliberate break). If `from` isn't sounding at `at`: `warn`, no effect. Uses the moment's glide. |
-| **pin** | `voice: VoiceId`, `pitch: Pitch` | Moves one voice to an exact pitch. It is the hand-editing escape hatch and may cross other voices. |
-| **key** | `key: Key` | Changes the key from `at` onwards; no pitch effect. Everything that depends on the key (shift by scale steps, walk, `snap: 'scale'`, `degrees`, Roman numerals) reads the key in effect at its own time. The compiler emits a key timeline. Without it, "move to D minor 9" followed by a walk would walk in the initial key. |
-| **level** | `gain: number`, `over: Seconds` | Ramps the targeted voices' gain to `gain` over `over` seconds: swells, fades, "breath". Moved up from M6 because dynamics are central to G1. |
-| **pulse** (region; revision 9, owner 2026-11-20) | `until: Seconds`, `step: Seconds`, `pattern: number[]` (accent per step, 0..1; 0 = rest), `decay: Seconds`, `floor: 0..1`, `mode: 'together' \| 'up' \| 'down' \| 'updown' \| 'random'`, `strike?: boolean` (default true) | A repeating volume pattern. Every `step` seconds from `at` to `until` the next accent of `pattern` (cycling) hits: the hit voices jump to that accent and fall to `floor` × accent over `decay` (an exponential-like curve). `together`: every targeted voice hits each step (a gated or pulsing chord). `up`/`down`/`updown`/`random`: one voice per step, walking the targeted voices in pitch order (an arpeggio on held or gliding chords). **Revision 10:** `order` with `order: number[]` (positive integers, 1 = the lowest targeted voice; typed `1 3 2 4`): one voice per step, in that order, cycling; an index past the voice count wraps (modulo the count). With `strike`, each hit re-strikes the timbre's articulation, so plucked and struck timbres sound on every hit. The pulse multiplies the voice's level (level moments still shape it) and does not move pitch. Between `at` and `until` the targeted voices sit at `floor` except when hit. The inspector offers `step` as beat values (1/4, 1/8, 1/8 triplet, 1/16, dotted) when the piece has a tempo. Replaces the hundreds of level moments the compositions used. |
-| **tune** (revision 9, owner 2026-11-20) | `notes: { pitch: Pitch; len: Seconds }[]`, `glide` (per-note portamento; default length 0.1 s) | A melody on one line: from `at`, the targeted voice (the first in pitch order of the target, normally a part with one line) moves to each note in turn, holding it for `len`. Like `pin` it may cross other lines; under distinct notes it merges only with lines of its own part. Notes are dots on the score, draggable (vertically the pitch, snapping to the key; horizontally the note's start, which changes its neighbours' lengths); the inspector lists them (note name, length in beats when the piece has a tempo, ▲/▼) and accepts typed input such as `F#5 2, E5 1, D5 1` (lengths in beats, or seconds without a tempo). **Revision 10 (2026-11-22):** a note may be a **rest** (typed `r 1` or `rest 1`; no dot on the score; a gap on the lane bar): the line fades out click-free at the rest's start and stays silent, keeping its voice (it doesn't die, merge or free); the next note comes in on its own pitch, without a glide from the old one, and strikes. A tune ending on a rest leaves its line silent until a later chord, unison or tune brings the part back. `strike?: boolean` (default true): a note at the same pitch as the one before it re-strikes the articulation at its start, level unchanged, as a pulse hit does; `strike: false` holds repeats as one note (the old behaviour). `writtenIn?: PitchClass`: the tonic the notes were written in. When set, the tune sounds transposed by the smallest interval (−6…+5 semitones, a tritone going down, as key carry does) from `writtenIn` to the tonic of the key in effect at the tune's `at` (chromatic; key changes inside the tune don't move it). New tunes get it (inspector toggle **Follow key**, on by default); absent means absolute pitches. The editor shows and edits sounding pitches. |
+### 6.3 Sounds
+A **sound** (`Timbre`): harmonics (with phases), stretch (inharmonic partials), 2-operator FM, band-passed noise (or noise only), brightness tilt, articulation (strike), vibrato, accent, detune spread. Built-ins: sine, glass, organ, reed, choir, pluck, wobble, bell, epiano, flute, marimba, brass (`core/timbres.ts`). A piece may override or add sounds; preset files are `*.algorhythms-timbre.json`.
 
-**Frozen walks (revision 5; owner 2026-11-20: moving a step freezes the walk).** Walk steps are drawn from the seed. Moving one step freezes the whole walk into fixed notes:
-```ts
-interface WalkNote { tick: number; voice: VoiceId; pitch: Pitch }  // absolute target of that voice at that tick
-```
-- The first step move copies every step the walk currently takes (`walkSteps`, §7.9) into `fixed`, then changes the moved note. One undo entry.
-- With `fixed` present the walk draws nothing: on each tick, each listed voice glides (`stepGlide`) to its pitch; unlisted voices hold. `density`, `steps`, `bass` and the seed are ignored.
-- Moving a step changes that one note only (▲/▼ = one scale step in the key in effect); later notes stay where they are.
-- No-crossing and range rules still apply: a blocked note holds with a `warn` diagnostic. A note on a voice not active at that tick, or past `until`, is ignored with an `info` diagnostic. Changing `until` keeps the notes inside the region.
-- Earlier edits can no longer reshape a frozen walk; voices entering it just glide to the fixed notes.
-- **Unfreeze** deletes `fixed` (the hand moves are lost; undoable). On a frozen walk the generator controls (density, allowed steps, grid, bass leap, Re-roll) are disabled with a note "Unfreeze to change".
-- The compiler reports every taken step (`walkSteps`, §7.9), so the editor can draw and list them.
+### 6.4 Rows
+The editor shows moments as **blocks on rows**; a block lasts until the next block on its row (a texture or melody ends at its own end). Blocks are stored as the moments above; no separate format.
 
-### 6.3 Planned for later milestones
-- **timbre** (M6): `preset`, `fade`. Crossfades the targeted voices to another timbre; no pitch effect.
-- **Later:** **drift** (a texture, §6.4: slow microtonal wander off the scale), **camera** (view-only zoom and follow keyframes). Mirror and arpeggio are no longer separate moments: they are a chord block's "upside down" and the Arpeggio texture (§6.4).
+| Row | Blocks |
+|---|---|
+| Key | key bands; the first is the piece's key (editable, not movable or deletable) |
+| Chords | chord blocks (and the older chord-row forms), shared by all parts |
+| Texture | Hold, Wander, Arpeggio, Pulse; they play the chords under them and never set harmony |
+| Melody | melodies |
+| Level, Sound | level and sound changes |
 
-### 6.4 Rows and blocks (revision 14, owner 2026-11-22: option B; M10b)
-Demo the owner approved: https://claude.ai/artifact/4ZFDbZFHywWasBzXMjTCBv (source: `docs/design/moments-rethought.html`). Today's 15 moment types do seven jobs; four of them (chord, unison, split, merge) set the same thing, and a moment can be an instant, a region, a setting or one line. Revision 14 replaces them with one rule:
-
-**A moment is a block on one of the timeline's rows. It starts at its marker and lasts until the next block on its row** (a texture or melody block ends at its own end).
-
-| Row | Blocks | Replaces |
-|---|---|---|
-| **Key** | a key, as a band | `key` (the piece key is the first band) |
-| **Chords** | a chord block: its notes, **Notes: n**, how it arrives | `chord`, `progression`, `unison` (Notes: 1), `split` (more notes than the block before: new lines branch off their neighbours), `merge` (fewer: lines fold into their neighbours), `shift`, `spread`, mirror |
-| **Texture** | Hold, Wander, Arpeggio, Pulse; Drift later | `walk` (Wander), `pulse` (Pulse: all lines together; Arpeggio: one at a time, the pattern restarting each bar) |
-| **Melody** | a melody | `tune` |
-| **Level**, **Sound** | volume and timbre changes | `level`, `timbre` |
-
-- **Chord blocks.** Notes as today's chord (picker, numerals, degrees, pitches, frozen notes), or **relative** to the block before: "same shape, moved" (by steps or semitones), "wider/closer" (spacing factor) and "upside down" (mirror). **Arrive:** *Land* (default: a quick glide that arrives on the marker, today's `glide.land`), *Float* (the video's slow, staggered glide from the marker) or *Custom* (the Transition sliders). Target and per-note overrides as today.
-- **Textures play the chords under them.** A texture never sets the harmony; it reads the Chords row (Arpeggio and Pulse gate the lines; Wander steps over chord tones by default).
-- **Single notes are hand edits, not blocks:** note points and dot drags (§11.3) are dots on the lines, with no palette button (owner, 2026-11-22).
-- **Parts:** Texture, Melody, Level and Sound get one row per part (the Chords part can arpeggiate while the Bass holds); Key and Chords are shared, and a chord block targets parts as today.
-- **Palette:** Chord, Texture, Melody, Level, Sound, Key. Typing a progression ("IV 2, V 2") fills a run of chord blocks. Labels stay short; explanations go in tooltips (owner: "way less text and information").
-- **Blocks are stored as today's moments** (integrator call, 2026-11-22: no new file format). The rows are how the editor shows and edits them: each moment type belongs to one row, and a block's extent runs to the next block on its row. New edits write only `chord` (with `count` for Notes: n), `shift`/`spread` (relative chord blocks; mirror = spread with factor −1), `walk`, `pulse`, `tune`, `level`, `timbre` and `key` moments, plus additive fields where needed. Older types (`unison`, `split`, `merge`, `progression`, `note`, `pin`) still compile exactly as before and show as blocks on their row (note and pin as dots); editing one through its row's inspector may rewrite it as a `chord` moment. So the compiler, sound engine, exports and live mode do not change, and every example and composition sounds and looks the same.
-- **New → "Like the video"** template: one note, bloom to six, two chords, gather to one note, bloom again with Wander, all set to Float.
-- The first M10b builder writes the row model (type → row and part, block extents, inspector rewrites, palette defaults) into the build log before the UI work starts.
+With parts, Texture, Melody, Level and Sound get one row per part. A chord block's notes are absolute or **relative** to the block before (same shape moved, wider/closer, upside down). It **arrives** by *Land* (default: a quick glide that arrives on the marker, `glide.land`), *Float* (slow and staggered from the marker) or *Custom*. A land moment always arrives on its marker: its lead-in is compressed rather than overtaken.
 
 ---
 
 ## 7. Compiler
 
-`compile(piece: Piece): CompiledScore` is pure and synchronous, and runs on the main thread (§7.10).
+`compile(piece): CompiledScore` (`core/compiler/`) is pure and synchronous on the main thread. `compiler/incremental.ts` reuses the simulation up to the first changed moment, so late edits are cheap.
 
-### 7.1 Algorithm: an event simulation
-Moments overlap. A chord can land inside a walk region, and a moment can arrive before an earlier moment's staggered moves have started. If each moment computed all of its moves up front, a walk processed first would schedule steps from a state that a later chord changes, and those steps would then overwrite the chord. So the compiler runs a discrete-event simulation over a priority queue, and every decision reads the state at the time it is made.
+### 7.1 Event simulation
+A discrete-event simulation over a priority queue. Each line holds its current segment, its committed destination and its pending moves. Events in time order; at equal times: moments in array order, then move starts by pool index, then region ticks. A moment resolves its target at its time, cancels the targeted lines' pending moves and returns moves, births and deaths; a move start reads the line's actual pitch and velocity and applies interruption (§7.5). Births and deaths are never cancelled. Region moments (wander, pulse) act only on idle lines of their target; the later-started region drives a shared line.
 
-**Voice state.** Each voice holds:
-- its current segment;
-- its **committed destination**: the pitch it will reach once the moves already scheduled for it finish (its current pitch when idle);
-- its **pending moves**: moves scheduled but not yet started, usually because of stagger.
+### 7.2 Voice leading
+Targeted lines sorted by committed destination (ties by pool index). **Ordered** (default): order-preserving DP for k ≥ a, surjective DP for k < a. **Free**: Hungarian. Under ordered, no mid-glide crossing among the moving targeted lines: a sampled check (64 points) makes an overtaking line adopt the overtaken line's timing until none cross. Arrive together (default): every line of a moment ends at one time.
 
-**Events,** in time order. At equal times: moment events in `moments` array order, then move starts by pool index, then walk ticks in `moments` array order.
-- **moment** at `at`, one per unmuted moment.
-- **move-start** at a move's start time t₀.
-- **tick** at `at`, `at + grid`, … while `< until`, for each region moment (walk).
-
-**Steps:**
-1. Validate and normalise the piece, merging the glide defaults.
-2. Initialise voice state: the `start` voices are active and holding their pitches; all others are dormant. Push the moment and tick events.
-3. Pop events in order:
-   - **moment:**
-     - resolve `target` at this time;
-     - cancel the pending moves of the targeted voices;
-     - run the moment's function on the voices' committed destinations. It returns moves (`{voice, t0, duration, toPitch, ease}`), births and deaths;
-     - push one move-start event per move.
-   - **move-start:**
-     - read the voice's *actual* pitch and velocity at t₀;
-     - if it is mid-glide, apply the interruption rule (§7.5);
-     - write the segment and update the committed destination.
-   - **tick:** run one walk step (rules below).
-4. Close all voices at `end`, applying the end fade.
-5. Emit segments, life spans, key, timbre and level timelines, moment spans (for the editor's glide bars) and diagnostics.
-
-**Births and deaths are never cancelled.** A voice counts as active from the event time of the moment that births it, even if it becomes audible later. If a later moment cancels a newborn's pending move, the newborn holds its birth pitch until the later moment moves it.
-
-**Walks and other moments:**
-- At a tick, a voice steps only if it is in the walk's target, active and idle: no glide in progress and no pending move from another moment.
-- A voice that a point moment moves inside the region resumes walking from its new pitch at the first tick after that glide ends.
-- A voice born inside the region joins at the first tick after its birth glide ends, if the walk's target includes it (`'all'` does).
-- The "strictly between neighbours" check uses the neighbours' committed destinations.
-- When two walks target the same voice, the one that started later drives it and the other skips it.
-- If `stepGlide` is longer than `grid`, a voice simply skips the ticks it is still gliding through.
-
-### 7.2 Voice leading (assignment)
-Sort the active targeted voices by committed destination (§7.1), breaking ties by pool index. (Sorting by id string would put `"v10"` before `"v2"`.) Their pitches are `p[0..a)`. Sort the targets as `q[0..k)`.
-
-- **`ordered`** (default; lines never cross):
-  - **k = a:** identity map.
-  - **k > a:** injective, order-preserving map minimising Σ|p_i − q_f(i)|, by DP in O(a·k) (the prototype's `assign`). Unmatched targets are filled by births when the moment allows them (split), or dropped with a diagnostic.
-  - **k < a:** surjective, non-decreasing map (every target gets at least one voice) minimising the same cost, by DP in O(a·k). The prototype doesn't have this; it is new.
-- **`free`:** the Hungarian algorithm on |p − q|, which allows crossings. When k ≠ a, pad with duplicated targets (for k < a) or dummy columns (for k > a).
-
-**Crossing guarantee under `ordered`.** An order-preserving assignment keeps the start and end points in order, but that is not enough. Stagger and jitter give neighbouring voices different start times and durations, so a fast low voice can pass a slow high one mid-glide. The prototype already does this. The guarantee is therefore enforced, not assumed:
-- **Arrive together (revision 6, owner 2026-11-20).** With `glide.arrive: 'together'` (the default; files without the field load as `'together'`), every voice the moment moves ends at one time: the latest actual start among them + `length` (jitter lengthens or shortens that shared length once, seeded), so a one-voice moment ends at `at + length`. Stagger still spreads the starts, so early starters glide longer. `'spread'` keeps the earlier behaviour (each voice ends at its own start + its own jittered length). Interruption (§7.5) still cuts individual voices.
-- **Rule:** after stagger and jitter are drawn, the compiler checks each adjacent pair of moving targeted voices for a mid-glide crossing by sampling both curves (64 points). If they would cross, the overtaking voice adopts the overtaken voice's start time and duration. Repeat until no pair crosses. This converges, since in the worst case the whole group shares one timing.
-- **Why this works:** two voices with the same timing and the same ease, whose endpoints are in order, cannot cross. Their difference is (b₀ − a₀)(1 − e) + (b₁ − a₁)·e, which is ≥ 0. The interruption velocity term (§7.5) can break this, so the sampled check, not the algebra, is the authority. Where adopting timing doesn't remove a crossing caused by carried velocity, the overshoot clamp in §7.5 is tightened to the gap.
-- **Scope:** the guarantee covers the targeted voices only. A `rank` or `voices` selector may move a subset through a voice outside the target; the compiler reports that as an `info` diagnostic. `pin` and `free` are exempt.
-- **Musical cost:** merged timings make staggered fan-outs more uniform where voices are close together. The second review kept it.
-
-### 7.3 Voicing: from a NoteSet to k target pitches
-- **`pitches`:**
-  - if there are fewer notes than k, assign voices by the surjective DP (doubling);
-  - if there are more, choose k evenly spaced notes.
-- **`chord`, `degrees`, `current`:** resolve to pitch classes, then list every candidate pitch in the register (by default, the union of the targeted voices' ranges). Then pick k of them by the `voicing` mode:
-  - **`even`:** k indices evenly spaced over the candidates (the prototype's method).
-  - **`close`:** k consecutive candidates centred on the register's middle.
-  - **`nearest`:** each voice takes its nearest candidate, giving minimal motion; voices may double.
-- **Chord parser:** handles triads, 6/7/9/11/13 chords, sus2/sus4, add9, dim, aug, m7b5, slash bass (e.g. `C/E`), and Roman numerals relative to the key (`ii7`, `V9`). Invalid input becomes a diagnostic and the chord is not applied.
+### 7.3 Voicing
+Symbols, degrees and current resolve to pitch classes, then pick k pitches in the register: **even**, **close** or **nearest**. Extra lines take free octaves inside the register before merging. Chord parser: triads, 6/7/9/11/13, sus, add9, dim, aug, m7b5, slash bass, Roman numerals with secondary and borrowed chords. Bad input is a diagnostic.
 
 ### 7.4 Births and deaths
+A newborn forks from the nearer pitch-order neighbour at that neighbour's departure and fades in. A dying line glides into its nearest surviving neighbour, follows it, and fades; it can be revived later. Merges and splits crossfade over the last third of the glide (at least 0.1 s) at constant power; the drawn strands follow the same curve. Pool exhausted: truncated with a diagnostic.
 
-**Revision 7 (M4.5-17, accepted 2026-11-21):** a newborn forks from the nearer of its two pitch-order neighbours (or the nearest sounding voice if none is targeted), not the voice nearest its target. A dying voice merges into its nearest surviving order neighbour; its fade starts once that survivor has arrived, and it follows the survivor's later moves until the fade ends, so no line ends in mid-air. A voice that parents a not-yet-born voice is not idle for walks (§7.1).
-- **Birth:**
-  - A dormant voice becomes active and its life span opens.
-  - The parent is the active voice nearest to the birth target, measured at the moment's time.
-  - The newborn starts at the parent's pitch, at the parent's departure time (the start of the parent's move in this moment), or at the moment's time plus a seeded stagger if the parent doesn't move.
-  - Gain fades in over `max(0.5 s, glide length / 2)`.
-  - The newborn starts exactly on its parent's pitch. The unison lock (§8.4) joins the two in one group with a shared phase and group gain, so they neither cancel nor double.
-- **Death (merge):**
-  - The voice glides to its chosen absorber's target pitch.
-  - Its gain fades out over `fade`, starting when the glide ends.
-  - Its life span closes and it becomes dormant again.
-- **Pool exhausted:** the split is truncated and a diagnostic is raised.
-
-### 7.5 Interruption (new; replaces the prototype's queuing)
-A move can start at time tᵢ while the voice is mid-glide in a segment S (t0 < tᵢ < t1):
-1. Truncate S at tᵢ.
-2. Read the current pitch pᵢ = S(tᵢ) and the velocity vᵢ = S′(tᵢ), in semitones per second.
-3. Build the new segment over duration d, keeping the **ease the moment asked for** and adding a velocity term that dies away:
-
-   p(x) = p₀ + (p₁ − p₀)·e(x) + m₀·H(x),  with H(x) = x³ − 2x² + x and x ∈ [0, 1]
-
-   - p₀ = pᵢ and p₁ is the target.
-   - m₀ = vᵢ·d − (p₁ − p₀)·e′(0). The second term matters only for eases with a nonzero starting slope, such as `linear` or some béziers. For smootherstep, e′(0) = 0.
-   - H(0) = H(1) = 0, H′(0) = 1 and H′(1) = 0. So the endpoints are exact, the start slope is vᵢ (C¹ at the join), and the end behaves like the chosen ease.
-
-This form is still valid when p₁ = p₀, for example when a voice is interrupted and sent back to its own pitch. A "normalised ease" form, p₀ + (p₁ − p₀)·h(x), cannot represent that case, and it would also discard the user's ease.
-
-**Overshoot limit.** When vᵢ points away from the target, the curve overshoots. A little is musical. The compiler limits it to L = min(1 semitone, the gap to the nearest neighbour under `ordered`) beyond the range [min(p₀, p₁), max(p₀, p₁)]:
-- sample the curve at 64 points;
-- if the overshoot exceeds L, scale m₀ down by bisection until it fits.
-
-When the clamp applies, the join is C⁰ with a reduced jump in velocity. The segment is flagged `clamped`, and the C¹ property test skips flagged joins.
+### 7.5 Interruption
+A move starting mid-glide keeps the asked ease and carries the current velocity: p(x) = p₀ + (p₁ − p₀)·e(x) + m₀·(x³ − 2x² + x), C¹ at the join. Overshoot is clamped to min(1 semitone, the gap to the neighbour) by bisection on m₀; a clamped join is flagged `clamped` (C⁰ only).
 
 ### 7.6 Easing
-Easing is applied in pitch space: p(t) = p₀ + (p₁ − p₀)·e(x), with x = (t − t₀)/(t₁ − t₀).
-- `smootherstep`: e(x) = 6x⁵ − 15x⁴ + 10x³. This is the default.
-- `smoothstep`, `cosine` and `linear` are standard.
-- `expo` is ease-in-out exponential.
-- `bezier` uses CSS cubic-bezier semantics.
-
-Because pitch is logarithmic in Hz, every interval moves at the same perceived speed.
+In pitch space: smootherstep (default), smoothstep, cosine, linear, expo, CSS-style bezier.
 
 ### 7.7 Randomness
-- **Moment seed:** a moment's effective seed is `seed ?? hash32(piece.seed, moment.id)`.
-- **Counter-based draws, not a stream.** Every random value is computed directly from its key:
-
-  `rand(momentSeed, voiceId, step, purpose) = toUnit(mix32(momentSeed, hash32(voiceId), step, purposeCode))`
-
-  `mix32` is a fixed integer hash (for example the murmur3 finaliser), and `step` is the walk tick index or 0. A sequential PRNG would hand out draws in order, so an earlier edit that changes the voice count would shift every later draw in a walk. With keyed draws, voice v7's step at tick 12 changes only if v7's own state changes.
-- **Consequence:** moving or editing moment A never changes moment B's random draws. B's *result* can still change if it depends on the state A leaves behind. That is inherent to state-dependent moments; `pin` and Freeze (§11.3) exist for when it matters.
-- **Reroll** sets a new explicit `seed` on a moment.
-- **Duplicating a moment** gives it a new id but copies the original's effective seed into `seed`, so the copy behaves the same as the original until rerolled. An Alt-dragged walk is the same walk, which is what users expect.
+A moment's seed is `seed ?? hash32(piece.seed, moment.id)`. Draws are counter-based, keyed by (moment seed, line, step, purpose), so editing one moment never changes another's draws. Re-roll sets `seed`; duplicates copy the effective seed.
 
 ### 7.8 Ranges and quantisation
-- **Out-of-range targets** fold by octave into the voice's range, with a diagnostic if folding is impossible because the range is narrower than an octave.
-- **`snap: 'scale'`** snaps to the nearest scale tone of `Piece.key`; ties go downward.
-- **Walk and shift by scale steps** operate on scale-degree indices. Off-scale pitches snap before stepping.
+Out-of-range targets fold by octave into the line's range (diagnostic if impossible). Scale snapping ties go down. Scale-step moves work on degree indices.
 
 ### 7.9 Output and query API
-
 ```ts
 interface CompiledScore {
-  duration: Seconds;
-  voices: CompiledVoice[];
-  momentSpans: { id: MomentId; start: Seconds; end: Seconds }[];  // earliest move start .. latest move end
-  walkSteps: { momentId: MomentId; tick: number; voice: VoiceId; t: Seconds; from: Pitch; to: Pitch; fixed: boolean }[];
-                                // every step a walk took (from !== to), or every `fixed` note incl. holds; sorted by t (revision 5, §6.2)
-  diagnostics: Diagnostic[];    // { momentId?, level: 'info'|'warn'|'error', message }
-                                // revision 6: code 'no-effect' (info) when a moment changes nothing at its time: no pitch,
-                                // count, gain or key change (e.g. merge on voices already in unison); message says why
+  duration; voices: CompiledVoice[];   // one per pool voice, in pool order
+  momentSpans: { id; start; end; leadIn? }[];
+  walkSteps: WalkStepRecord[];
+  diagnostics: { momentId?; level: 'info' | 'warn' | 'error'; code; message }[];  // e.g. 'no-effect'
+  keys: { t; key }[]; harmony?: HarmonyChange[];  // the chord in effect (HUD, Next)
+  referenceHz; seed;
 }
-interface CompiledVoice {
-  id: VoiceId;
-  lives: { born: Seconds; died?: Seconds; fadeIn: Seconds; fadeOut?: Seconds }[];
-  segments: Segment[];          // sorted, contiguous within each life; a hold is p0 === p1
-  timbre: { t: Seconds; preset: string; fade: Seconds }[];
-  level: { t: Seconds; gain: number; over: Seconds }[];
-}
-// p(x) = p0 + (p1 − p0)·ease(x) + m0·(x³ − 2x² + x), x = (t − t0)/(t1 − t0)   (§7.5)
-interface Segment {
-  t0: Seconds; t1: Seconds; p0: Pitch; p1: Pitch;
-  ease: EaseRef;
-  m0?: number;                  // carried velocity term from an interruption; 0 if absent
-  clamped?: boolean;            // overshoot clamp reduced m0, so the join is C⁰ only
-  momentId?: MomentId;
-}
-// Plus a piece-level key timeline: { t: Seconds; key: Key }[]
-// and a harmony timeline: harmony?: { t, pitch classes, bass, label }[], one entry per applied
-// moment that changes the chord (a written chord symbol always starts one; walk, key and level don't)
-
-pitchAt(voice, t): Pitch | null           // binary search, O(log n); null when dormant
-motionAt(voice, t): number                // 0..1, sin(π·x) during a glide, 0 while holding
-sample(voice, t0, t1, maxStep): [t, p][]  // holds emit 2 points; glides are sampled adaptively
-chordAt(score, t): HarmonyChange | null   // the chord in effect at t (HUD), O(log n)
+interface CompiledVoice { id; index; lives; segments: Segment[]; timbre; level; trim?; weight?;
+                          stack?; pulse?; gain; pan; mute; solo; sends; part? }
+interface Segment { t0; t1; p0; p1; ease; m0?; clamped?; curve?; momentId? }  // evaluate with core/segment.ts
 ```
+Queries (`core/query.ts`): `pitchAt`, `motionAt`, `sample`, `chordAt`. `core/flat.ts` flattens the score into typed arrays for the worklet (§8.11); it is a shared contract like `types.ts`.
 
 ### 7.10 Performance target
-A 5-minute piece with 24 voices and 200 moments should compile in a median of ≤ 5 ms on the CI machine in Node. If it exceeds 10 ms in the browser, compilation moves to a worker; the API is already pure, so that is a mechanical change. The crossing checks and overshoot clamps (64-point samples per pair) are included in this budget and must be measured in M1.
+A 5-minute piece with 24 voices and 200 moments should compile in a median of ≤ 5 ms on the CI machine in Node. If it exceeds 10 ms in the browser, compilation moves to a worker; the API is already pure, so that is a mechanical change. The crossing checks and overshoot clamps are included in this budget. (Measured: about 8 ms for a full compile; the gate in `pnpm test:perf` is looser. Incremental compile keeps edits cheap.)
 
 ### 7.11 Numeric rules for cross-engine determinism
-The spec doesn't guarantee that `Math.sin`, `Math.cos`, `Math.pow`, `Math.exp` or `Math.log` give identical results across engines. If any compiler decision (a tie break, the "strictly between neighbours" check, a crossing check, an overshoot clamp, `snap` ties) branches on such a value, a share link could compile differently in Safari than in Chrome. Rules:
-- `core/` uses only `+ − × ÷`, `Math.sqrt`, `Math.floor`/`round`/`abs`/`min`/`max` and integer operations. These are exact under IEEE 754, so they agree on every engine.
-- Where a transcendental is needed (the `cosine` and `expo` eases, `bezier` solving), `core/math.ts` provides in-house polynomial and rational approximations built only from those operations.
-- An ESLint rule bans `Math.sin`, `cos`, `pow`, `exp` and `log` (and `**` on non-integer exponents) inside `core/`.
-- The DSP is exempt. It may use native `Math` for audio, because audio doesn't need cross-engine byte-identity (P2).
+The spec doesn't guarantee that `Math.sin`, `Math.cos`, `Math.pow`, `Math.exp` or `Math.log` give identical results across engines. If any compiler decision branched on such a value, a share link could compile differently in Safari than in Chrome. Rules:
+- `core/` uses only `+ − × ÷`, `Math.sqrt`, `Math.floor`/`round`/`abs`/`min`/`max` and integer operations, which are exact under IEEE 754.
+- Where a transcendental is needed (the `cosine` and `expo` eases, `bezier` solving), `core/math.ts` and `core/ease.ts` provide in-house approximations built only from those operations.
+- An ESLint rule bans `Math.sin`, `cos`, `pow`, `exp`, `log` and `Math.random` (and `**` on non-integer exponents) inside `core/`.
+- `dsp/` has the same ban, with `dsp/pmath.ts` as the replacement, so renders are bit-identical across platforms too.
+- No `Date` or wall-clock time in `core/` or `dsp/`.
 - A golden test compiles every example piece in Node, Chromium, Firefox and WebKit and requires identical output.
 
 ---
@@ -486,754 +208,230 @@ The spec doesn't guarantee that `Math.sin`, `Math.cos`, `Math.pow`, `Math.exp` o
 ## 8. Sound engine
 
 ### 8.1 Hosting
-The **DSP graph is pure TypeScript**: oscillators, envelopes, per-voice processing and master FX. Web Audio is used only to get samples to the speakers. It runs in two hosts:
-- **Live:** an `AudioWorkletProcessor` running the graph, connected to `ctx.destination`. There are no other Web Audio nodes.
-- **Export:** a Web Worker running the same graph faster than real time and writing PCM (§12).
-
-Both hosts run the same code in **fixed 128-frame blocks**: the export worker processes its ~1 s chunks as runs of 128-frame blocks, and per-block parameter updates happen on the same boundaries. Played from t = 0 at the same sample rate, the preview and the export are therefore identical. After a seek, loop or hot-swap they differ inaudibly (P2). The context's sample rate is the device's (often 48 kHz, sometimes 44.1 kHz), and an export at a different rate uses different wavetable mips.
+The DSP graph (`dsp/`) is pure TypeScript. It runs in an `AudioWorkletProcessor` (live; no other Web Audio nodes) and in a Web Worker (exports), both in fixed 128-frame blocks. Exports render at 48 kHz.
 
 ### 8.2 Messages
+Main → worklet: `load`, `tables` (wavetables built in a worker), `play`, `pause`, `seek`, `loop`, `swap` (hot-swap after an edit), `live`, `param`. Worklet → main: `anchor`, `pos`, `ended`, `meter`, `error`. Scores travel as transferable typed arrays. No SharedArrayBuffer (GitHub Pages can't set COOP/COEP).
 
-**Main thread → worklet:**
-- `load { score, mix }`, where `score` is the flattened compiled score (§8.11)
-- `tables { timbre, mips }`: wavetables built in a worker (§8.11)
-- `play { from: Seconds }`
-- `pause`
-- `seek { to: Seconds }`
-- `loop { start, end } | null`
-- `swap { score }` (hot-swap after an edit)
-- `live { segments }` (§9)
-- `param { path, value }`
+### 8.3 Clock
+The worklet is the only clock. It posts `anchor { contextTime, pieceTime }` on play, seek, loop wrap and swap; the main thread derives the playhead from the output timestamp. The player uses `latencyHint: 'playback'`; live mode uses `'interactive'` (a new context on entering).
 
-**Worklet → main thread:**
-- `anchor { contextTime, pieceTime }` on every play, seek, loop wrap and swap (§8.3)
-- `pos { frame, time }` about every 250 ms, for drift correction only
-- `ended`
-- `meter { peakL, peakR, rms }` about every 50 ms
-- `error`
+### 8.4 Per line
+- Pitch evaluated per sample from segments; a fixed seeded detune per line.
+- **Unison lock:** lines within a few cents lock phase and pitch per block, with a group gain so a unison sits at the level of an incoherent chord; glides into and out of a unison are warped through the slow-beating zone. Timbres with `wobble` opt out.
+- Band-limited wavetables (one mip per octave, crossfaded), optional FM with its own modulator phase, band-passed noise, an additive path (≤ 16 partials) for stretched sounds, all from one shared sine table.
+- Amplitude: gain × life × level × trim × pulse × weight (√w) × articulation × a gentle loudness tilt; vibrato only after arrival; equal-power pan.
+- **Normalisation:** per part by default (a part joining or leaving changes no other part); `mix.normalise: 'all'` keeps the old whole-mix rule. Applied per line, before the sends, so stems carry it.
 
-Compiled scores are small (segments, not samples). They are posted as typed arrays in the transfer list, so the audio thread receives a few buffers instead of a graph of objects to allocate. **SharedArrayBuffer is avoided**, because it needs cross-origin isolation headers (COOP/COEP) that GitHub Pages cannot set; message passing is enough.
+### 8.5 Sounds
+§6.3. Wavetables have at most 32 harmonics; formant sounds use low-crest harmonic phases unless `phase: 'fixed'`.
 
-### 8.3 Clock and sync
-The worklet runs on the context clock, so the playhead is derived from that clock rather than from a stream of position messages:
-- On every play, seek, loop wrap and swap, the worklet posts an `anchor { contextTime, pieceTime }`.
-- Each frame, the main thread computes `pieceTime = anchor.pieceTime + (heardContextTime − anchor.contextTime)`, wrapping at loop ends.
-- `heardContextTime` comes from `ctx.getOutputTimestamp().contextTime` where available. Otherwise it falls back to `ctx.currentTime − (outputLatency || baseLatency)`, as the prototype does.
-- `pos` messages only correct drift. The worklet stays the authority on position.
+### 8.6 Master FX
+Send-based so stems sum exactly: per-line (or per-part) reverb and delay sends → FDN reverb (8 lines) and ping-pong delay → returns; then glue compressor (`mix.glue`), stereo width (`mix.width`), tilt-EQ tone, and a 5 ms look-ahead limiter at −1 dBFS (the only nonlinear stage besides glue).
 
-**Latency hint.** The player creates its context with `latencyHint: 'playback'`. Larger buffers mean fewer dropouts, particularly on Safari and Firefox, and the extra latency is invisible because the playhead compensates for it. Live mode (§9) needs `'interactive'`. The hint is fixed when a context is created, so entering live mode creates a new context and reloads the worklet; this takes well under a second and happens only on that switch.
+### 8.7 Hot-swap, seek, loop
+Swaps apply at a block boundary (crossfade over 20 ms for jumps over half a semitone, slew otherwise). Seek and loop wrap use 5 ms fades; FX tails continue.
 
-### 8.4 Per-voice DSP, per sample
-- **Frequency:** `f = Hz(p(t)) · 2^(detuneCents/1200) · vibrato(t)`, where `Hz(p) = referenceHz · 2^((p − 69)/12)` under 12-TET.
-- **Detune.** Each voice has a fixed offset in cents, seeded by voice id, in the prototype's pattern: alternating sign, about 1.5–4 cents. A timbre's `detuneSpread` can widen it. Within a locked group the offsets are averaged into the group's pitch.
-- **Unison lock (owner decision 2026-11-20: converged voices are steady by default).** Voices on exactly the same frequency would otherwise freeze their phase difference wherever it happens to be, so a unison would sit anywhere from near silence to +6 dB, merges could cancel the survivor, and a seek would change the level.
-  - **Group pass, once per 128-frame block**, on each voice's block-start state. Two voices pair with weight w: full at ≤ 2 cents apart, none at ≥ 20 cents, zero if either timbre has `wobble` > 0. Voices moving apart quickly leave early.
-  - **Per voice,** a lock amount λ (smoothed) pulls its modulated pitch, phase and vibrato phase toward the group's amplitude-weighted mean. Arriving voices converge onto a held one, which keeps its pitch. Level drift and vibrato jitter fade by λ.
-  - **Group gain** h = √(Σw²A²)/|Σ w·A·e^{iφ}| from the measured phases (≤ +3 dB, smoothed): a coherent group sits at the level of an incoherent chord. It is applied per voice, so stems carry it.
-  - **Parting:** the accumulated phase correction unwinds as voices separate, so they leave with unrelated phases (only for partings without a warp, below).
-  - **Glide warp into and out of a unison (owner-approved 2026-11-20).** A glide that ends where another voice holds (within 20 cents for 0.2 s), or starts from one, is warped near that pitch: it sits on the unison early and moves 2–3× faster through the zone where it would beat slowly. The zone is the distance that beats at 12 Hz (about 100 cents at A2, 47 at A4), capped by the glide's span. That bends the written glide by up to ~60 cents (A2–A3) or ~35 cents (A4), landing 0.2–0.4 s early. Crossings, passing glides, distinct intervals and `wobble` timbres are never warped. Warping pairs capture phase from 60 cents and join the group gain h until they beat faster than 20 Hz. h uses block-end phase prediction with 2 ms smoothing, and the phase pull is full strength beyond a quarter cycle. Tunable via `WARP_HZ` / `WARP_MAX` (src/dsp/voice.ts).
-  - **Fresh voices** (seek, birth, unmute) snap to their group's phase at zero amplitude, so a seek re-locks with no level change.
-  - **Measured (M3):** a held unison of 2–32 voices sits at 0.95× one voice with envelope variation ≤ 0.002; merges stay within 0.80–1.19× one voice.
-  - **Wobble:** a timbre with `wobble` = c cents (§8.5) never locks and scales the detune to a mean of c cents, giving the old slow beating. The `wobble` preset uses it.
-- **Pitch evaluation:** per sample from segments. The segment cursor advances monotonically and is reset on seek. If profiling demands it, pitch can be evaluated at control rate (every 16 samples) and interpolated linearly in Hz.
-- **Sine table:** one shared 4096-point table with linear interpolation serves FM, vibrato, LFOs and the additive path (M6). The DSP never calls `Math.sin` per sample.
-- **Oscillator:**
-  - **Band-limited wavetable**, one mip table per octave, holding only harmonics below Nyquist. Lookup interpolates linearly, with a crossfade between adjacent mips by the fractional log₂ f, so long glides don't produce zipper noise. Because timbres have at most 32 harmonics, mips only start dropping partials above about 750 Hz at 48 kHz (32 · f > 24 kHz), so only the top few octaves need distinct tables.
-  - **Optional 2-operator phase modulation (M6):** the wavetable carrier is read at a modulated phase, y = table(φc + I·sin(2π·φm)).
-    - φm is a **separate phase accumulator** advancing by r·f/fs. Writing the modulator as sin(2π·r·φc) with a wrapped φc would make it jump on every carrier cycle whenever r isn't an integer, which clicks.
-    - The index I is scaled down as f rises to limit aliasing.
-  - **Optional breath noise (M6):** white noise through a band-pass tracking f, scaled by an envelope.
-- **Amplitude:** `gain_voice · life(t) · level(t) · (1 + accent·motion(t)) · articulation(t) · loudness(p)`.
-  - `articulation(t)`: an optional attack–decay envelope triggered when a glide ends at a new pitch. Turned up, it makes the lines sound plucked.
-  - `loudness(p)`: a gentle equal-loudness tilt; the prototype uses 2^(−(p−57)/48).
-- **Vibrato:** only after a voice arrives at a pitch; rate, depth in cents, and onset delay. Zero during glides.
-- **Pan:** equal-power, set per voice or `auto` (by index or by pitch, per mix setting).
-- **Starting phase:** a seeded random phase per voice, for determinism only. Unison phase-summing is handled by the lock above.
-- **Sum normalisation:** every voice is multiplied by the same gain, `g_n(t) = 1/√(Σ life weights)` (as in the prototype), smoothed over 50 ms. **Revision 10 (2026-11-22; owner approved the renders):** in a piece with parts, normalise per part: part p's lines are scaled by √(N_p/ΣN) / √max(1, Σ life × line weight of p), where N_p is the most lines of p sounding at once; voices with no part form one group. A part joining or leaving changes no other part; with every part at its peak the levels equal the old ones. Sparse sections are quieter than before (a band thinning out). `mix.normalise: 'all'` keeps the old rule; the default is `'part'`. Pieces without parts are unchanged. It is applied per voice, before the dry/send split (§8.6), so stems can carry it exactly (§12).
+### 8.8 Loudness
+The limiter is always on. Audio exports can normalise to −14 or −16 LUFS (BS.1770-4) with a true-peak ceiling (−1 dBTP for WAV; lower for a video's AAC or Opus).
 
-### 8.5 Timbre model
-
-```ts
-interface Timbre {
-  harmonics: number[];          // amplitudes 1..32, used to build wavetables
-  stretch: number;              // inharmonicity: partial n at n^(1+stretch); bells
-  fm?: { ratio: number; index: number; indexTrack: number };
-  noise?: { level: number; bandwidth: number };
-  brightness: { tilt: number; track: number };  // dB/oct tilt; how tilt follows pitch
-  detuneSpread: number;         // cents across voices
-  accent: number;               // motion accent amount
-  articulation: { amount: number; attack: Seconds; decay: Seconds };
-  vibrato: { rate: number; depthCents: number; delay: Seconds };
-  wobble?: number;              // cents, 0–100; > 0 opts out of the unison lock (§8.4) and beats
-}
-```
-
-Built-in presets:
-- **M2 (wavetable and articulation only):** sine, glass, organ, reed, choir-ish (formant-weighted harmonics), pluck (high articulation).
-- **M3:** wobble (soft glass-like, `wobble` 3: converged voices beat slowly).
-- **M6:** bell (a harmonic held tone plus struck inharmonic partials that ring away, `strikePartials` and `fm.held`; redesigned 2026-11-21 after the owner rejected the stretch + FM bell), plus epiano, flute, marimba and brass.
-
-**Inharmonic timbres (resolved).** `stretch ≠ 0` makes the partials inharmonic, so a single-cycle wavetable can't represent them. Such timbres use an **additive path** instead: up to 16 partials, each with its own phase accumulator, read from the shared sine table, with partials above Nyquist skipped individually. The cost is 24 voices × 16 partials × 48k ≈ 18M table lookups per second, which is affordable. It ships in M6 with `stretch`.
-
-### 8.6 Master FX, pure TS: send-based topology
-Every effect except the master tone and limiter is a send, so the signal flow can be split into stems that sum exactly (§12).
-
-```
-voice i ─► × g_n(t) ─┬─────────────────────────────► dry bus ──┐
-                     ├─ × reverbSend_i ─► reverb ─► return ─────┤
-                     └─ × delaySend_i  ─► delay  ─► return ─────┤
-                                                                ▼
-                                       master: sum ─► tone ─► limiter ─► out
-```
-
-- **Reverb:** a feedback delay network with 8 lines, a Householder matrix and damping. Settings: size, decay, damping, pre-delay, return level. It is deterministic and has no impulse responses.
-- **Delay:** stereo ping-pong, timed in seconds, on its own send.
-- **Tone:** a tilt EQ plus a low-pass filter. It is linear, so applying it to each stem separately gives the same sum.
-- **Limiter:** look-ahead peak limiter (5 ms) with a −1 dBFS ceiling. It is the only nonlinear stage; its gain curve is shared with the stems in §12.
-
-### 8.7 Hot-swap, seek and loop
-- **Hot-swap:** applied at a block boundary.
-  - If a voice's new pitch differs from its old pitch at the current time by more than 0.5 semitones, the old and new signals crossfade over 20 ms.
-  - Smaller differences are slewed.
-  - Life-span changes ramp the gain over 20 ms.
-- **Seek:** a 5 ms fade out, a jump, then a 5 ms fade in. FX state is kept by default, so the reverb tail continues. Oscillator phases after a seek differ from a render from t = 0. Because locked groups re-take a shared phase and the group gain holds their level (§8.4), this changes no audible level. Exact phase restore (storing cumulative cycles per segment at compile time) is Later.
-- **Loop:** wraps with the same 5 ms crossfade.
-
-### 8.8 Loudness and safety
-The limiter is always on. The meter is shown in the transport. Exports peak at ≤ −1 dBFS. **Revision 16:** LUFS normalisation with a true-peak ceiling, a master glue compressor and a stereo width control arrive in M11 (§12 "Ready for YouTube").
-
-### 8.9 Performance budget
-There is one number, a **real-time factor (RTF)**: RTF ≥ 10× for 24 voices plus FX at 48 kHz, measured in Node on the CI machine. That is about 10% of one core. It leaves 2× headroom for the live budget of ≤ 20% of a core on a 2020-era laptop and for browser overhead. M2 gates on this number.
-- **A rough cost:** a wavetable voice with mip crossfade, pitch evaluation, envelopes, vibrato and pan is about 50–100 operations per sample. 24 voices × 48k × 100 ≈ 115M operations per second, plus the FDN and limiter. That should fit in a JIT-compiled AudioWorklet, but it must be measured in M2.
-- **Fallbacks, in order:**
-  1. Control-rate pitch evaluation (§8.4).
-  2. Fewer mip partials.
-  3. A 16-voice cap with a warning.
-  4. A WASM DSP behind the same interface (D2).
+### 8.9 Performance
+Real-time factor ≥ 10× for 24 lines plus FX at 48 kHz, measured in Node on the bundled DSP (`pnpm test:perf`). Fallbacks if it slips: control-rate pitch, fewer partials, a line cap, WASM.
 
 ### 8.10 Determinism
-There is no `Math.random`, `Date` or wall-clock time in the DSP. Every random value (phases, noise) comes from seeded PRNGs keyed by voice id and piece seed. Both hosts process in fixed 128-frame blocks (§8.1).
+No `Math.random`, `Date` or wall-clock time in the DSP. Phases and noise come from PRNGs seeded by line and piece seed.
 
 ### 8.11 Worklet discipline (allocation-free)
 Garbage-collection pauses on the audio thread cause dropouts, especially on Safari. Rules for everything the worklet runs:
 - **No allocation in `process()`.** No object or array literals, closures, `for…of`, spread, destructuring of arrays, or string building. All buffers are preallocated at `load`.
-- **Flat scores.** The compiled score is flattened into typed arrays before posting: per voice, a `Float64Array` of segment records (t0, t1, p0, p1, easeCode, m0, ...), plus arrays for lives, levels and timbre changes. These are sent as transferables, so a `swap` hands over buffers instead of building objects on the audio thread.
-- **Wavetables are built off the audio thread.** A worker generates a timbre's mip tables, and `tables` transfers the Float32Arrays to the worklet. A timbre edit during playback then can't glitch the audio. The worklet keeps the old tables until the new ones arrive.
+- **Flat scores.** The compiled score is flattened into typed arrays before posting (`core/flat.ts`): per voice, a `Float64Array` of segment records, plus arrays for lives, levels, trims, weights, pulses and timbre changes. These are sent as transferables, so a `swap` hands over buffers instead of building objects on the audio thread.
+- **Wavetables are built off the audio thread.** A worker generates a timbre's mip tables, and `tables` transfers the Float32Arrays to the worklet. The worklet keeps the old tables until the new ones arrive.
 - **Message handlers** copy what they need into preallocated state and return. The worklet applies changes at the next block boundary.
 - **Verification:** a Node DSP test runs `process()` for 60 s of audio after a warm-up, under `--trace-gc`, and fails if any scavenge occurs during the run.
+- Known gap: expo and bezier glides allocate on the audio thread.
 
 ---
 
-## 9. Live instrument mode
+## 9. Live mode
 
-- **Inputs:**
-  - Computer keyboard, with the usual DAW "musical typing" layout: `A W S E D F T G Y H U J K`, and `Z`/`X` to change octave.
-    - **Musical typing is a mode.** Those letters collide with the editor's moment shortcuts (§11.3): S, W, T, U and K. The mode is toggled by a transport button or the `` ` `` key, shows a clear indicator, and is on by default only while the Live drawer is open.
-    - While it is on, letter keys play notes and the single-letter editor shortcuts are disabled. Space (play/pause), Escape and modified shortcuts (⌘/Ctrl-Z and so on) still work.
-  - The on-screen piano ruler.
-  - Web MIDI on Chromium and Firefox. Firefox asks the user to install a site-permission add-on the first time; the help explains this. Safari has no Web MIDI, so the keyboard is the fallback there.
-- **Behaviour:**
-  - The set of held notes H defines a live target.
-  - **No debounce delay.** The glide starts on the first key. If more keys arrive within 15 ms (a chord press), the voices are re-targeted through the interruption rule (§7.5), which is smooth because of the carried velocity. A debounce would add its 15 ms to every note and break the M7 latency target.
-  - When recording, notes that arrive within 15 ms of each other are merged into one moment, so a chord press records as one chord.
-  - |H| = 1 means unison (or octaves, depending on a setting). |H| > 1 means a chord, voiced either as "exact notes" (surjective doubling) or "across the range" (`even` voicing).
-  - Releasing all notes either holds, fades out, or returns to the tonic, per a setting.
-  - Glide length, stagger and order come from the live panel.
-  - Mod wheel (CC1) sets glide length, sustain (CC64) holds, and pitch bend shifts all voices by ±2 semitones continuously.
-- **Engine path:**
-  1. The main thread keeps a mirror of the live voice state by evaluating the live segments it has sent.
-  2. On each change it runs the same `core` voice-leading functions and posts `live { segments }` with the start time set to "now".
-  3. The worklet stamps the actual frame.
-- **Recording:**
-  - With Record armed, the transport runs over the timeline (silent where nothing is written) and each live change is written as a `chord` or `unison` moment at its time, with the glide settings in effect.
-  - Recorded moments are ordinary, editable moments.
-  - v1 does not layer live playing over playback of existing moments. "Record into silence" is the v1 scope (resolved in review).
-- **Latency:** worklet-side latency is ≤ one block (128 samples) plus message latency, on top of the device's output latency. Live mode uses an `'interactive'` context (§8.3). Glides tolerate latency well.
+- **Inputs:** musical typing (`A W S E D F T G Y H U J K` from C4, `Z`/`X` octave, by physical key), the piano ruler, and Web MIDI (Chromium, Firefox). Typing is a mode, toggled with `` ` `` or the Live drawer's Typing button; while on, letters never trigger editor shortcuts.
+- **Behaviour:** the held notes are the target. One key plays a unison; several play exactly those notes. No debounce: a chord pressed within 15 ms re-targets through interruption. Releases within 60 ms count as one. Release does Hold, Fade or Return to tonic. Fewer than 4 sounding lines are topped up from the pool. Glide, stagger, order and release are Live drawer settings, kept per viewer.
+- **Engine:** the main thread mirrors the live lines and runs the core voice-leading code; the worklet stamps the frame. Entering live mode stops playback; Play leaves live mode.
+- **Recording:** a take starts at the playhead and replaces the piece from there (one undo). Chords and unisons become ordinary moments; Fade writes a level, Return to tonic a unison.
+- **Latency:** ≤ 10 ms worklet-side on all three engines (CI gate).
 
 ---
 
-## 10. Visuals: the renderer
+## 10. Renderer
 
-### Interface
-`drawScore(ctx2d, compiled, camera, style, t, size, dpr)` is a pure function. It is reused by the player, the editor and, later, by export.
-
-### Drawing rules
-- **Holds** are drawn as single straight line segments. **Glides** are sampled about every 2 px at the current scale. This is a big saving over the prototype's 100 Hz arrays.
-- **Layers, back to front:**
-  1. Background and octave grid (A lines labelled with Hz).
-  2. Moment and section markers.
-  3. Lines: the whole piece is drawn. The past is at full opacity; the future is dimmed (ghost opacity 0.35 by default, configurable; it was 0 during playback before revision 5).
-  4. Heads: a dot per voice; a ring while moving, with opacity equal to `motionAt`; and Hz labels de-duplicated with ×N counts.
-  5. Playhead. In the editor layout the playhead is one DOM line over the ruler, score and lanes (§11.2), and `drawScore` skips it.
-  6. HUD, including the chord being played (`chordAt`; e.g. `ii7 · Dm7`, `Am7/E`), owner request 2026-11-20. In the editor layout the top bar shows it instead.
-  7. Editor overlay (§11): with a walk selected, its steps (`walkSteps`) as dots; the selected step highlighted.
-- **Silent lines vanish (revision 9, owner 2026-11-20):** each line is drawn with its opacity multiplied by its audible level (level, pulse and life fades, clamped 0..1, before the voice gain), so a voice at level 0 is not drawn and one fading in looks like it is spawning; heads and dots follow. In the editor, a silent line that belongs to the selected moment, or is under the pointer, shows as a faint dotted trace so it can still be selected. A pulsing line flickers with its hits. **Revision 10 (2026-11-22):** a pulsed line is drawn by its envelope instead: during a pulse region the line keeps at least a visible floor opacity (as if the pulse floor were ≥ 0.15), and each hit is marked with a short bright tick or swell at the hit, so a floor-0 arpeggio reads as a line with marks rather than dust. The audible level outside pulses is drawn as before.
-- **Colors:** by pitch (the default: a vertical gradient, low cool to high warm); ink; or custom per voice (`VoiceDef.color`, falling back to ink). An HSL fallback covers browsers without OKLCH. The per-voice hue mode was removed (owner, 2026-11-20); old files with `"voice"` load as `"pitch"`.
-
-### Camera (revision 5)
-- **One time axis.** The camera is `{ start, window }` in seconds plus the view width. The ruler, score canvas, lanes and playhead all map time to x through this one shared axis, read every frame, so they always line up.
-- **Zoom:** the window runs from 2 s to the whole piece on a log scale. It is set by a large slider with `−`/`+` buttons and **Fit** (whole piece), and by pinch, ⌘/Ctrl-scroll and `−`/`=`. Zoom keeps the playhead's x when it is visible, otherwise the view's centre. A trackpad pinch anywhere over the score or the lanes, including over a line, its labels or the readouts, zooms the editor and never the page (owner 2026-11-24).
-- **Follow** (a three-way toggle, stored in `view`):
-  - **Smooth** (default): the view scrolls so the playhead stays 35% across.
-  - **Page:** when the playhead passes 92% of the view, the view jumps so it sits at 8%.
-  - **Off:** the view never moves by itself.
-  - In every mode `start` is clamped to [0, duration − window], so near either end the playhead moves across a still view, and at Fit nothing scrolls. This replaces the prototype's overview blend.
-- Dragging the score or a lane background pans the view; a pan during playback turns Follow off. Clicking or dragging the ruler seeks. Vertical framing auto-fits the used range; manual vertical zoom is Later.
-- The player-only layout (phones, §11.5) uses the same camera and keeps its scrubber.
-
-### Budget
-≤ 4 ms per frame at 1080p with 24 voices. If the past lines become expensive, cache them to an offscreen canvas per camera scale.
+`drawScore` (`render/`) is a pure function of the compiled score, a camera, a style (the Look) and time. The editor, the player, the poster and the video all use it; the SVG poster draws through an in-house recording context.
+- Holds are single segments; glides are sampled about every 2 px.
+- Layers: background and octave guides; beat lines and moment marks; lines (past full, future dimmed in the editor); heads, rings and Hz labels; playhead; HUD (chord, key, lines sounding…); editor overlays (dots, selection).
+- Line opacity follows the audible level (silent lines vanish; in the editor a selected or hovered silent line shows as a dotted trace). Width is √weight; merges and splits taper as strands into a rope. Pulsed lines keep a floor and mark each hit.
+- Colours: by pitch (default), ink, or custom per line; light and dark themes.
+- **Editor camera:** `{ start, window }` on one shared time axis for ruler, score, rows and playhead. Zoom by pinch, ⌘/Ctrl-scroll and `−`/`=`; Fit shows the whole piece. Follow: Smooth (playhead at 35 %), Page, Off. The canvas runs past the piece's end.
+- **Video camera** (`PieceCamera`): Follow, Auto (opens tight, leans in where lines meet, pulls back at the end) or Keys; framed over the poster or one row.
+- Budget: ≤ 4 ms per frame at 1080p with 24 lines.
 
 ---
 
 ## 11. Website and editor
 
 ### 11.1 Structure
-- `/` opens the instrument straight away, with a featured example piece loaded but not playing (browser autoplay rules). The featured piece is **Kite Day** (owner, 2026-11-20). `/?example=<id>` opens another example (a link to a song; the e2e specs use `?example=tidewater-hymn`).
-- `/#p=…` opens a shared piece.
-- Menus give access to **Examples** (CC0. Three groups, owner 2026-11-24, replacing 2026-11-20's Originals + Compositions: **Songs** first, pieces meant as music, in `examples/songs/`; **Experiments**, pieces that use the tools for an audio-visual experience rather than a song (toward the *Nebula* video), in `examples/experiments/`, Crease and Night Sleeper pinned first; **Originals** last, the five first examples in `examples/`. Split as the gallery's kinds: Songs = Harbour Song, Kite Day, Little Round, Moonwater, Night Ferry, Porch Light, Sunday Lane, Tide Pools; Experiments = Crease, Interference, Night Sleeper, Switchyard), **My pieces** (stored in IndexedDB), **New** (empty, or from a template), **Generate**, **Import/Export**, and **Help** (shortcuts).
+- **First visit** (no saved state): Night Sleeper opens in the watch view, paused on its first frame. Otherwise Kite Day opens in the Music editor.
+- **The address bar is the share link:** an unedited bundled piece reads `#<id>` (e.g. `#kite-day`); anything else `#p=…`, kept current with `replaceState`. `?example=<id>` also opens a bundled piece. Watch links add a flag: `#w&p=…`, `#w&<id>`.
+- **Three screens, one transport:** Music (the editor), Poster and Video (Menu → Export). The player is the only clock: switching screens never pauses or moves the playhead. **Space** plays and pauses everywhere, dialogs included, except while typing in a text field.
+- **Menu** (actions only; fits 1280×720): New (Empty, Compose for me, Like the video), Library…, Open file…, Save as file…, Share link…, Export… (Poster, Video), Export audio…, Help (shortcuts, folded).
+- **Library:** Songs and Experiments as cards (a small picture of the lines, length, line count; a card opens the watch view), then **My pieces** (open, delete, Download all). The five original examples are not listed but open by link. Bundled pieces are CC0, in `examples/songs/`, `examples/experiments/` and `examples/`; five songs carry their gallery look (camera, video, poster).
+- Below 900 px wide the layout is player-only (score and scrubber); the watch view works on phones. Tablets get the editor with touch (§11.3b).
 
-### 11.2 Layout (desktop; revision 5)
-Mockup (owner-approved direction, made-up music): https://claude.ai/artifact/29KnYtonhJGSZKEj12Jogm
-
-```
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│ ▶  0:42.1 / 2:40   Cmaj7 · A dorian · 5/12 voices      Title     Voices  ⋯ Menu   │
-├───────────────────────────────────────────────────────────────┬───────────────────┤
-│ Zoom − ━━━━━●━━━━━ + 20 s  Fit      Follow [Smooth|Page|Off]  │ CHORD @ 0:26      │
-│ Time     │ 0:20   │ 0:25   │ 0:30   ▼   │ 0:35   │ 0:40      │ Cmaj7  III in A   │
-│ A4 440   │ lines: whole piece, future dimmed  ┃               │ C3 E3 G3 B3 E4    │
-│ A3 220   │                                    ┃               │ From the key …    │
-│ Moments  │ ◆Am7        ◆Cmaj7        walk     ┃  ◆55%         │ Root · Quality ·  │
-│ Transit. │ ▬▬4.0 s▬▬   ▬3.0 s▬   ▒▒▒walk▒▒▒   ┃               │ Bass · Voicing    │
-│ Level    │ ───────────────────────────────────┃──╲____        │ Transition sliders│
-│ Effects  │            (timbre moments, M6)    ┃               │ Voices · Re-roll  │
-│ Add at playhead: chord unison split merge shift spread walk pin key level        │
-└───────────────────────────────────────────────────────────────┴───────────────────┘
-  drawers: Voices · Sound (timbres, FX, M6) · Live (M7)
-```
-- **Top bar:** transport, time, the playing chord · key · active/pool voices, title, Voices, Menu.
-- **View bar:** the zoom slider with `−`/`+`, the window length, Fit, and the Follow toggle (§10). The bottom scrubber is gone; the **time ruler** above the score replaces it.
-- **Add and Next fill their row (owner 2026-11-23, twice):** the Add palette and the Next cards share the view bar's first row and together span the editor column's full width, from its left edge to the right-hand inspector panel, exactly as wide as the score and the lane (not to the screen's edge; other view-bar controls must not take width from that row), buttons and cards growing (larger text and padding) to fill it; they shrink back to the compact sizes only when the window is too narrow, and never wrap a Next card.
-- **Rows, all on the shared time axis (§10), with labels in a left gutter:**
-  - **Time:** the ruler; click or drag to seek.
-  - **Lines:** the score canvas.
-  - **Moments:** a label per moment (chord name, `level 55%`, key name, type otherwise), on two staggered rows so neighbours don't overlap. Click to select; drag to move.
-  - **Labels never cross a block's art (owner 2026-11-23):** a block's text must not visibly overlap the lines drawn in it (glide strip, level curve, tune notes, walk steps, pulse marks): the text sits in its own band of the block, clear of the art, or the art stops short of it.
-  - **Transitions:** each moment's glide as a bar over its `momentSpans` extent (stagger and jitter included), labelled with its length. Walks show as a striped region over `at`–`until`; level moments as `at`–`at + over`. Dragging a bar's end changes the glide length; Shift-drag changes the stagger.
-  - **Level:** the mean gain of the active voices over time, from the compiled `level` data.
-  - **Effects:** timbre changes. Hidden until the `timbre` moment exists (M6).
-- **Playhead:** one line through the ruler, score and every row.
-- **Add at playhead:** the palette, under the rows.
+### 11.2 Music editor layout
+- **Top bar:** Play, Loop, time / length, the chord · key · lines sounding / all lines, the title, Undo/Redo, Menu.
+- **Timeline** on one time axis, under one playhead: the ruler (seek; loop band on its top strip; the end handle), the score canvas, then the lane rows (§6.4) with labels in a left gutter, scrolling inside themselves past a draggable divider.
+- **View bar:** **Add** (the row palette: Chord `C`, Texture `T`, Melody `M`, Level `L`, Sound `S`, Key `K`) and **Next** (chord cards) fill its first row; then the window and Fit, Follow, Snap to beats (with a tempo), **Lines**, **Sound**, **Live** (drawer toggles) and View ▾ (line colours, theme, HUD, Hover sound).
+- **Inspector** on the right: the selected moment's settings, or Compose's panel while it runs.
+- **Drawers:** **Lines** (per part: name, line count, sound, pan and auto pan, gain, sends, louder line, range; per line: colour, gain, mute, solo, part), **Sound** (Sounds tab: edit, Reset, Duplicate, Rename, Delete, load/save presets; Master tab: reverb, delay, tone, glue, width, Fades switch; rarer settings under More), **Live** (§9).
 
 ### 11.3 Interactions
-- **Loop region (revision 6, owner 2026-11-20):** drag on the ruler's loop band (its top strip), or Shift-drag on the ruler, to select a span; playback then loops it (engine `loop`, §8.2, §8.7). The region is shaded across ruler, score and rows; its edges drag; a **Loop** toggle in the transport (shortcut `\`) turns it on/off without losing it; double-click the band clears it. Stored in `view.loop` (saved with the piece). Seeking outside the region plays on from there and wraps at its end only once the playhead is inside.
-- **Note points (revision 6, owner 2026-11-20):** in the editor, double-click a line on the score (or click it with `N` held) to add a `note` moment at that time with `from` = that line's pitch, then drag vertically to set `to` (snaps to the key; Shift = chromatic; ▲/▼ keys). Its dot is drawn on the line like walk steps; the inspector shows `from → to`, the chord before → after, and a "Return after" toggle with a slider (`back`). This is how a single note is changed, including a deliberate break from a chord.
-- **Every dot is draggable (revision 6, owner 2026-11-20):** each moment's arrival points (where a voice lands on its new pitch) show a dot on the selected moment, and on hover over a line near one. **Dragging a dot moves that dot** — vertically its pitch, horizontally its time — by editing the moment that owns it; it never spawns a new moment. Walk: moves that step (tick and pitch; freezes the walk). Chord: edits that chord note (freezes the chord); horizontal sets that voice's arrival. Note moment: `to`, and horizontal moves the arrival. Any other moment (split, merge, collapse, …): writes a per-voice override on the moment, `overrides?: { voice: number; pitch?: Pitch; end?: Seconds }[]` (`end` = that voice's arrival offset from `at`), which the compiler applies to that voice's move; the inspector lists overrides with a Clear button. One undo entry per drag; pitch snaps to the key (Shift = chromatic), time to the grid (Alt = free). Adding a new note is a separate gesture: double-click or N-click a line adds a `note` moment there, or inserts a step when the line belongs to a walk at that time (freezing it).
-- **Keep lines in order (revision 6, owner 2026-11-20):** hand edits (dot drags, note points, chord note edits) may cross lines. A visible "Keep lines in order" toggle in the editor's view bar, **off by default**, decides how new hand edits are written; each such moment stores it (`note.order?: boolean`, default false; a frozen chord edit with it off keeps each voice on its own note instead of re-sorting), and the inspector shows it per moment. Auto-composed moves (Generate, suggestions, chord `count`, split, merge, walks) always keep lines in order.
-- **Snap to beats (revision 9, owner 2026-11-20; amends "Snapping and bars" below):** when the piece has a tempo (`view.gridBpm`), a **Snap to beats** toggle shows in the view bar, on by default for such pieces: adding and dragging moments, dots and tune notes snap to beats (and to note-change points within 8 px, as below). Alt disables snapping. Pieces without a tempo behave as below.
-- **Snapping and bars (revision 7, owner 2026-11-21; supersedes the grid snapping in the bullets above):** the score and ruler show bar lines (from `bpm` and the meter, beats faint, bars stronger). Times snap by default to **note-change points**: any time where some line starts or ends a move (moment arrivals, walk step ticks, note points), when within 8 px of the pointer. The threshold is in pixels, so zooming in far enough lets a time sit freely between them. The bar grid is drawn but is **not** a default snap target, including when adding a moment. Moving a walk step snaps to the walk's other step times so its lines stay in sync. Alt disables snapping. Dragging a dot past the top or bottom of the view keeps tracking the pointer (clamped at the edge, never jumping), and the pitch is never re-folded by an octave.
-- **Grouped note changes (revision 7, owner 2026-11-21):** note changes made by hand at the same time are one moment, not several: a `note` moment holds a list `changes: { from, to }[]` (the single `from`/`to` form stays readable), shown as one marker labelled "Shift". A hand edit that lands (after snapping) on the time of an existing hand-made `note` moment joins it; dragging one of its dots sideways away from that time splits that change out into its own moment. Each note stays individually editable (its own dot, its own row in the inspector).
-- **Lane stacking (revision 7):** moments whose spans overlap are laid out in stacked sub-rows of the Moments lane, never drawn on top of each other; the lane grows to fit.
-- **Dense lanes (owner 2026-11-21; compact rows rejected: "I would prefer scrolling through the old one"):** rows keep their full height. The score keeps at least 55 % of the timeline height, and the lane area scrolls vertically inside itself past that, with a fade where rows are hidden. A draggable divider between score and lanes sets the split (remembered per viewer). To keep the Moments row readable, moments go to the row they belong to: `level` moments sit on the **Level** row (their marker on the envelope, their ramp drawn as the envelope rather than a Transitions bar), and `pin` moments get their own thin **Pins** row (marker and glide bar together). The Moments and Transitions rows hold the rest (chords, splits, merges, walks, notes, keys, and so on).
-- **Add vs Next (revision 7):** the palette ("Add") and the suggestions ("Next") are visibly separate groups with their own headings and styles. **Add** inserts at the playhead line. **Next** always suggests from the state at the end of the piece's last moment and appends there (extending the piece if needed).
-- **Score selection (revision 7, owner 2026-11-21; replaces click-to-play on the score):** in the editor, clicking a line's section selects (highlights) the moment that owns it. Clicking a dot selects it; Shift-click adds or removes dots. Click-dragging on the background draws a selection rectangle that selects the dots inside it (Shift extends). Dragging any selected dot moves all selected dots together (same pitch steps in the key, same time offset) as one undo entry; together with "Grouped note changes", dots that end up at the same time join one moment. Only a click on empty background (no line, no dot, no drag) places the playhead there. Play/pause stays on Space and the transport. Panning moves to the wheel/trackpad, middle-button drag, or Space-drag.
-- **Doubled voices (revision 7):** voices that sound the same pitch are drawn so the doubling is visible (a thicker line and a "×2" mark at the arrival), without changing the sound.
-- **Octaves before unisons (revision 7, owner 2026-11-21):** when a split (or a chord `count` birth, §7.4) has more voices than distinct notes, each extra voice takes an octave of a sounding note (the nearest octave inside its range, not already sounding) before any exact unison doubling; a unison is used only when no free octave is in range.
-- **Stacked voices move as one (revision 7, owner 2026-11-21):** voices that share a pitch (a unison or doubling) when a moment starts, and go to the same target, move as one line by default: same start, same length, same curve. Stagger and jitter are drawn once per group, not per voice. A glide toggle `glide.splitStacked?: boolean` (default false, shown in the inspector's Transition as "Spread stacked voices") restores per-voice stagger and jitter. Voices that share a pitch but go to different targets are not affected.
-- **"Notes", not "voices" (revision 7, owner 2026-11-21):** all user-facing text says *notes* where it says *voices* today (e.g. "Voices after" → "Notes after", Generate's voice count, targeting labels, the Voices drawer and its menu entry). Identifiers, the file format and docs for developers keep `voice`.
-- **Open-ended canvas (revision 7, owner 2026-11-21):** the view is not limited to the piece's length. Pan and zoom go freely past the end (the empty canvas after it is drawn with the bar grid), and Fit still frames the piece. Adding or dragging anything past the end extends the piece. The piece's end is a handle on the ruler that can be dragged to set `end.at`.
-- **The start is a moment (revision 7, owner 2026-11-21):** there is no separate starting state. `Piece.start` is replaced by moments: an *establishing* moment (one that sets notes rather than moving between them: `chord` with its notes, and `unison`) that begins when nothing is sounding brings its voices in directly at their target pitches, with no glide. A fresh piece is one `chord` moment at t = 0 with a single note, shown as a dot at the start of its line. Deleting it leaves silence, and it can be replaced by any establishing moment. Transitional moments (note changes and "Shift", split, merge, walk, collapse) have no effect from silence (`no-effect`, and the palette greys them out). Schema version 2: a version 1 file's `start` migrates to a frozen `chord` at t = 0 that keeps each voice on its own pitch, so existing pieces and goldens sound the same.
-- **Compose in New piece (revision 7, owner 2026-11-21):** **New** offers "Compose for me" next to Empty. It runs the Generate composer with its inputs (seed, length, mode, note count, density) in a side panel and *shows the piece being built*: moments are placed one by one in composition order, at a watchable pace, with the camera following and each one's lines drawing in. Its adjustment passes are shown as edits to moments already placed. Changing an input while it builds or after it finishes restarts the build from that input, live. Skip shows the finished result, Stop keeps what has been built so far, and the result is an ordinary editable piece. This depends on the composer emitting its steps in order, not only the final list.
-- **Parts (revision 9, owner 2026-11-20):** a voice may belong to a named part (`VoiceDef.part`: "Melody", "Chords", "Bass", "Sparkle"…). Distinct notes (below) applies within a part only: a line landing on a pitch held by a line of another part does not merge with it (a tune touching a chord tone must not die, as it did in two compositions under revision 8). The Voices drawer groups voices by part (create, rename, set timbre, gain, pan and range for a whole part). In the inspector a **Part** chooser (All, or one part) sits in the main section, not under Advanced, whenever the piece has parts; it writes `target: { part }`. **Revision 10 (2026-11-22):** targets may name several parts: `{ parts: string[] }` (the active voices of any of them) and `{ exceptParts: string[] }` (every active voice outside them; voices with no part are included). The Part chooser lets you tick several parts and has an **All but these** switch; one ticked part still writes `{ part }`. New pieces have no parts; Generate is unchanged.
-- **Land on the beat (revision 9, owner 2026-11-20):** a Transition toggle **Land at the marker** (`glide.land`): the moment's time is when its voices arrive, and the glide bar on the Transitions row ends at the marker instead of starting there. Default off; the compositions use it for every chord change. **Always lands (owner, 2026-11-23; supersedes R9-2's "a moment inside a land moment's lead-in interrupts it"):** an earlier moment never silently takes a land moment's lines: the land moment's voices arrive on its marker at its targets, with its lead-in compressed when there is no room (it never starts before the previous moment on those lines). Exact rule, including equal markers: build log "Land always arrives".
-- **Distinct notes (revision 8, owner 2026-11-21; supersedes "Stacked voices move as one", "Doubled voices" and the unison lock's role for resting unisons):** sounding lines never share a resting pitch. A moment's result is a set of distinct notes; when lines would land on the same pitch they **merge** into one (the dying line joins the survivor as in §7.4), and when more notes are needed they **split** from a neighbour. "Notes: n" (count) on chord and the other note-setting moments sets how many sound; asking for more notes than the set has fills with octaves (rev 7 "Octaves before unisons"). Lines may still cross mid-glide (hand edits, `order` off); only resting pitches are distinct. Walk steps skip pitches held by another line. A note point or dot dragged onto another line's resting pitch merges the two. **"Notes: n" counts lines (owner, 2026-11-21):** `count` and "Notes: n" set how many lines are heard after the moment; a line's weight carries only its loudness. Every join (a coincidence, an explicit merge, a `count` death gliding into a neighbour) gives the survivor the dying line's weight. Integrator calls (M4.5-29): hand-over and fork fades are 0.1 s; a join scales the weight it passes on by the two lines' levels (voice gains stay outside the compile, for incremental compile); MIDI velocity follows √weight.
-- **Octaves before merges (owner 2026-11-21):** a chord or degrees moment (with or without `count`, Nearest voicing included) that would rest two lines on one pitch moves the extra line to the nearest free octave of a chord tone within its range; it merges only when the range has no free pitch left. Explicit pitch lists and hand edits stay literal: their unisons merge as written.
-- **Shift-drag moves by octaves (owner 2026-11-21; replaces "Shift = chromatic" in Note points and Every dot is draggable):** dragging a dot or a note point vertically with Shift held moves it in whole octaves from where it started (all selected dots by the same octaves). While Shift is held the score shows faint guide lines at each octave of the start pitch within the line's range and a label at the dot ("+1 oct", "−2 oct"), and pressing or releasing Shift mid-drag switches live. Shift+▲/▼ steps a selected dot or note point by an octave. Integrator call: chromatic moves to Alt, which now means "free" on both axes (pitch chromatic, time off the grid). Shift-click on a dot still adds or removes it from the selection when the pointer does not move.
-- **One sound for all notes (owner 2026-11-21):** the Notes drawer header gets an "All notes" timbre menu. Picking a timbre sets it on every note in the pool as one undo entry; the menu shows "Mixed" when the notes differ, and per-note menus stay as they are.
-- **Drag preview and auditioning (owner 2026-11-21):** dragging a moment from the palette over the score or lane shows, live, what it would do if dropped there (ghost lines from the drop time, the same preview hover uses); leaving the score or pressing Escape cancels it. Hover previews (palette, suggestions, context menu) are silent. **Revised (owner, 2026-11-23, revision 17; M13):** hovering an Add or Next card sounds what it would do (M13 "Hover to hear"). Otherwise sound plays only for edits inside an open moment: picking a chord, quality, bass, voicing or degrees in the inspector plays the moment's resulting notes once (about 1.5 s); dragging a note or note point, or stepping it with ▲/▼, sounds that note at its snapped pitch as it moves and stops on release. Integrator calls: auditions play only while the transport is stopped (during playback the edit is heard through the hot-swap), use the note's own timbre and level, and selecting a moment plays what it moves to, its resulting notes once, not the transition (owner, later the same day).
-- **Key changes carry forward to fixed notes (owner 2026-11-21):** a `key` moment lasts until the next `key` moment, as before; key-relative moments in that span (degrees, Roman numerals, scale-step shifts, walks, `snap: 'scale'`, tonic targets) follow it automatically. Fixed notes in the span (pitch lists, named chords, frozen chords and walks, note points, pins and unisons on a numeric pitch, per-voice pitch overrides) do not; when a key moment is added or its tonic or scale is edited and its span holds any, the inspector asks inline, not modally: "N moments until m:ss use fixed notes. Move them to <key>?" with Move / Keep. Move remaps each fixed pitch by scale degree (same degree and octave in the new key, chromatic notes keep their offset, the tonic moves the shorter way, ties down as in §7.8, lines' ranges fold by octave with a diagnostic) and joins the key edit's undo entry. The check covers only that key moment's span. Next-move suggestions write their chords and targets key-relative wherever the existing schema can say it (degrees, tonic), so they follow key changes without asking.
-- **Space always plays and pauses (owner 2026-11-21):** a Space press toggles the transport whatever has focus: a button, chip, checkbox, select, slider, a lane or score element, the palette, the drawer or the inspector. Focused controls never take Space for themselves (no button click, no checkbox or chip toggle, no select opening). Integrator calls: the only exception is typing in a text field (text, search and number inputs, textarea, contenteditable), where Space types; Space held with a pointer drag still pans (rev 7) and does not toggle on release; controls that used Space (the degree picker's chips) use Enter instead.
-- **The piece's key is a fixed key moment at 0:00 (owner 2026-11-21):** the lane shows a `key` moment at 0:00 for the piece's key. It can be selected and edited in the inspector (tonic, scale, with the key carry-forward prompt), but not deleted, moved or copied. Integrator call: it stands for `piece.key`, with no schema change, and later `key` moments work as before.
-- **Palette previews show on the lane too (owner 2026-11-21):** hovering a palette item, or dragging it over the score or lane, previews the moment on the lane as well as on the score: its marker, label and transition bar drawn ghosted at the drop time (the playhead for hover), so you see what placing it would look like, not just a plus cursor.
-- **Compose for me, directed (owner 2026-11-23; M12; amends the two items above):** the user directs the composer *before* it starts, instead of tuning seed, length, mode, note count and density while it builds. A short setup step comes first (for example: mood or character, key and mode, length, tempo, how it should develop or what to build toward, which rows and textures to use, a starting chord progression or melody to build on), with sensible defaults and a "surprise me" choice for each. Then it composes, using the theory-aware rows (§6.4, §11.3), and shows the build as above. The exact questions and their defaults are specified with the owner when M12 starts.
-- **Compose builds in play order, then one sweep of edits (owner 2026-11-21; amends "Compose in New piece"):** "Compose for me" places moments left to right in the order they are played, never jumping back. The composer's register and time-fitting choices are already applied as each moment appears. Detail edits (pins, note changes and other per-note tweaks) come last, in a single left-to-right sweep. Changing an input restarts only while it is still building. Once it finishes or is stopped, inputs no longer recompose; a "Compose again" button does. The panel closes as soon as you edit the piece yourself, since the show is there to demonstrate how to compose by hand.
-- **Spread keeps its shape at range edges (owner 2026-11-21):** with a factor ≥ 0, spread widens or squeezes as asked, keeps pitch order and never crosses. A target outside a voice's range does not fold by octave (§7.8): that side of the spread is compressed so its outermost voice lands at the range edge, the others scaling with it, all on distinct notes.
-- **Shift amount slider (owner 2026-11-21):** the inspector's "By" number becomes a slider centred on 0 (left = down, right = up) in the moment's unit (scale steps or semitones), with marks at each octave (7 steps in a 7-note scale; 12 semitones) that it snaps to; the value shows beside it.
-  - **Weight:** a merged note keeps the loudness of the lines that merged: each line carries a weight (1 by default); a merge sums the weights, a split shares them out. The engine sounds a note with weight w at the power of w incoherent lines (√w amplitude, as the unison group gain did), so pieces keep their balance. Weight is editable per note in the inspector and drawn as line thickness.
-  - **Thickness transitions (owner 2026-11-21):** thickness for loudness is right for the editor, but where it changes (lines merging into one, a line splitting, a weight edit) it must change smoothly. There should be no steps, necks, beads or end caps at the seam: lines flow into the thicker line and out of it as one continuous tapered shape. Video export (Later, §12) gets thickness as an option. Merging lines bundle into the thick line like strands into a rope: over the final approach they lie side by side, their widths tiling the merged width (√W) where they meet, and the merged line starts at full width. A split mirrors this.
-  - **Merges and splits crossfade (owner 2026-11-21; replaces the 0.1 s hand-over at arrival):** across a merge's approach, each incoming line fades while the merged line gains, keeping total power constant; a split mirrors it. Sound and drawn width follow one function of time. Goldens and examples change. MIDI keeps the hand-over at arrival until per-voice CC11 lands (R9-3b).
-  - **Unison** stays its own moment (owner): it merges the targeted lines into one note, keeping their summed weight.
-  - **Wobble** (detuned beating between stacked lines) no longer exists, since there are never two lines on one pitch. A per-note chorus/detune amount is a candidate for M6.
-  - Schema: files whose moments or start produce stacked lines compile with merges; `wobble` is read and ignored with an `info` diagnostic. Goldens and examples change; the examples keep their loudness balance through weights.
-- **Context-aware moments (revision 6, owner 2026-11-20):**
-  - A moment with a `no-effect` diagnostic is drawn dimmed on the Moments row, with the reason as its tooltip and in the inspector.
-  - The palette reads the state at the playhead: a moment type that would have no effect there is greyed out with the reason (merge when all voices share one pitch or one voice is active, split at the pool size, unison when already a unison, and so on). Hovering an enabled one previews it silently on the score from the playhead (no sound, no undo entry; owner 2026-11-21: hover makes no sound; **revised in revision 17:** Add and Next cards sound on hover, see M13).
-  - Later (after these): **next-move suggestions**: after the selected moment, 3–4 suggested moves drawn from the Generate composer's grammar, each one click to add and hover to preview. **Replaced by the theory-aware Next below (revision 14).**
-- **Theory-aware Next (revision 14, owner 2026-11-22; M10a; ships in today's editor before §6.4):** Next suggests chords the way a musician would. Reference implementation: `rankNext`, `pickCards`, `bestBetween`, `pickerScores` and the tables in `docs/design/moments-rethought.html`.
-  - **Jobs.** Every chord the key offers has a job: **Home** (I; i), **Near home** (vi, iii; ♭III in minor), **Lift** (IV, ii; iv, ii°, ♭VI in minor), **Tension** (V, vii°; v, V, ♭VII in minor), **Surprise** (borrowed and applied chords: iv, ♭VI, ♭VII, V/V, V/vi, V/IV in major; IV, ♭II in minor). The scale's third picks the major or minor family. A modal key's own chords keep a function job (Dorian IV is Lift, Mixolydian ♭VII is Tension). Pentatonic and blues keys are judged against their parent scale. Whole-tone, chromatic and locrian keys keep the old composer grammar.
-  - **The progression so far** comes from the compiled harmony timeline (§7.9) before the Next time, each entry read in the key in effect at its time as the closest chord of the family (the bass as root first). Repeats collapse; an entry that matches nothing starts a new sequence.
-  - **Ranking** multiplies: a transition weight (common practice and pop: V→I, IV→V, ii→V, vi→IV, deceptive V→vi, plagal IV→I, borrowed and applied chords; unlisted moves fall back to job-to-job weights); loop completion (when the last k ≥ 2 chords match a known progression such as I–V–vi–IV, I–vi–IV–V, vi–IV–I–V, vi–ii–V–I, IV–V–iii–vi, Pachelbel, i–♭VII–♭VI–V, i–♭VI–♭III–♭VII, i–iv–♭VII–♭III, its next chord gets ×(1 + 0.9k)); phrase position (the new chord's place n in the sequence, counted mod 8: Tension ×1.6 at chord 4, ×1.5 at 7 and ×1.3 at 8; Home ×2 at 8 after Tension, ×1.4 at 1 and 5); shared tones with the current chord (×1.12 each); ×0.6 for an A–B–A return to a non-Home chord. The current chord is never offered. Values as in the demo; a builder may tune them with tests and logs any change.
-  - **Cards (owner: one per job).** Up to four: the best fit first, then the best of each other job in score order, always including a Surprise when the key has one. From silence: Home (the tonic triad) and One note (the tonic).
-  - **Little text (owner: "way less text and information").** A card reads `<Chord> · <Job>` (for example "G7 · Tension"; owner 2026-11-23: chord first, no colour dots; owner 2026-11-24: no numeral on the card, it moves to the tooltip, and the Next group narrows so Add gets the room), and the best fit is marked. A reason of at most six words ("Continues the pop loop", "Resolves home", "Deceptive turn") goes in the tooltip only.
-  - **The moment a card adds** is a `chord` moment whose notes are a Roman numeral symbol, so it follows later key changes (`V7`, `IVmaj7`, `♭VII`, `V7/V`): a seventh chord when four or more lines sound, otherwise a triad; voicing Even; Next's time and glides as before, with chord fill (new notes come in as a palette chord's do). **Spread (owner 2026-11-23):** the chord keeps roughly the spread of the lines sounding before it (lowest to highest) around their centre, moved up or down a few semitones at random; it widens only as far as the lines need to sound distinct chord tones. The Add → Chord default follows the same rule.
-  - **Next offers only chord cards** (integrator call): the split, walk, thin, collapse and level suggestions are dropped. Note counts and textures come back as chord-block and texture choices in §6.4.
-  - **Add → Chord** (click, shortcut, drag and hover preview) uses the best chord for the spot: the one that best links the harmony before the add time to the next harmony entry after it (transition in × transition out, neither neighbour itself). Today's tonic-or-IV default goes.
-  - **Chord picker marks (owner: "if not so intensely").** In the inspector's From-the-key chips, the best fit for that spot (between the chords before and after the selected moment) gets a small filled dot and the next two a faint dot, with the tooltip "Fits here". No text badges.
-- **Palette without note and pin (owner 2026-11-22):** the palette loses `note` and `pin`, and `I` stops adding a pin. A single note changes by double-clicking or N-clicking its line (note points) or dragging its dot. Files with pin moments still load, show and edit.
-- **Add a moment:** from a palette (click or drag), or by shortcut at the playhead: `C` chord, `U` unison, `S` split, `M` merge, `T` shift, `P` spread, `W` walk, `K` key, `L` level. These shortcuts are disabled while musical typing is on (§9). M10b reassigns them to the rows' palette. **Shortcuts add where the pointer is (owner 2026-11-23):** while the pointer is over the score, the ruler or the lane rows, a shortcut adds the moment at the time under the pointer, snapped as a palette drop there would be (Alt = free); elsewhere it adds at the playhead. Clicking a palette button still adds at the playhead.
-- **Edit on the lane:**
-  - Drag a marker to move the moment; it snaps to the grid when one is enabled, and Alt disables snapping.
-  - Drag a span end to change the glide length; Shift-drag changes the stagger.
-  - Alt-drag duplicates. The copy keeps the original's effective seed (§7.7).
-  - Delete or Backspace deletes.
-  - Arrow keys nudge by one grid step, or by 0.1 s with no grid.
-  - Select several with Shift-click or a marquee; copy and paste.
-- **Selection feedback:** selecting a moment highlights the segments it produced in the score view, using `Segment.momentId`. Hovering a line shows its voice, note name and Hz.
-- **Piano ruler:** with a chord or pin moment selected, clicking keys toggles notes in its NoteSet. In live mode, clicking plays.
-- **Inspector (revision 5: more choices, picked rather than typed):**
-  - **Notes (chord and split):** a header with the chord name, its Roman numeral in the key in effect, and the live notes the moment produces. Chords are picked:
-    - **From the key:** the key's diatonic chords, one click each;
-    - **Root** (12), **Quality** (major, minor, 7, maj7, m7, 6, sus2, sus4, dim, aug, add9, m9, m7♭5), **Bass** (Any, Root, 3rd, 5th; written as a slash chord, Root as e.g. `C/C`), **Voicing** (Even, Close, Nearest).
-    - The picker writes a `chord` NoteSet. Pieces with `degrees`, `pitches` or `current` keep their existing fields under "Other notes".
-  - **Transition:** sliders for Length, Stagger and Jitter; chips for Order and Curve (Smooth, Linear, Cosine, Expo, plus Custom for a bezier), with a curve preview.
-  - **Level:** sliders for Level and Ramp.
-  - **Walk:** sliders for region, grid, density (%) and step glide; the allowed steps as toggle chips (−3…+3); bass leap range; Re-roll; and a **Steps** list (time, voice, note) with ▲/▼. Selecting a step highlights its dot on the lines, and clicking a dot selects its row. The first ▲/▼ freezes the walk (§6.2); a "Frozen" badge and an **Unfreeze** button then show, and the generator controls are disabled.
-  - **Voices (owner 2026-11-20: the artist thinks in notes, not voice identities):** no Top n / Bottom n. Moments target all voices by default; the targeting selector (rank, Pick…) is hidden under an "Advanced" fold, shown open only for pieces that already use it.
-  - **Chord notes (revision 6):** a **Notes: n** count, the number of notes sounding in the chord (writes `count`), and a note list (one row per sounding note, low to high: note name, ▲/▼, plus draggable target dots on the score; no voice names). The first per-voice change freezes the chord (Freeze below: `pitches` NoteSet, `assign: 'ordered'`, `count` kept) as one undo entry; **Unfreeze** restores the original NoteSet.
-  - **Arrive together** toggle in Transition (default on).
-  - Every slider drag is one undo entry.
-- **Inspector, carried over from M4:**
-  - a degree picker (under "Other notes");
-  - a preview of the easing curve;
-  - a Reroll button;
-  - a **Freeze** button: it replaces the moment's result with absolute targets (a `pitches` NoteSet with `assign: 'ordered'`, plus an explicit seed), so later edits to earlier moments no longer change what this moment does;
-  - diagnostics for that moment shown inline.
-- **Voices drawer:** pool size (1–32) and active voices at start; per voice color, timbre, pan, gain, range, mute and solo.
-- **Sound drawer:** timbre presets and an editor (harmonic sliders, FM, noise, accent, articulation, vibrato), plus master FX.
-- **Generate:** asks for confirmation before replacing an open piece that has unsaved or unexported edits (owner, 2026-11-20). Seed, mode, length, voice count and density produce a piece made of **moments**. This is the prototype composer ported to emit moments, so the result is fully editable. Generate ships in M3, before the editor, as the first way to make a new piece to export. Length is 30–900 s, default 2:30, with an optional "natural length" (owner, 2026-11-20).
+- **Add** inserts a block at the playhead (or, by shortcut, under the pointer), with a hover or drag preview on score and lane. Add → Chord picks the chord that best links its neighbours. **Next** appends after the last moment: up to four chord cards, one per job (Home, Near home, Lift, Tension, Surprise), ranked by common-practice transitions, known loops, phrase position and shared tones; written as Roman numerals so they follow key changes. **Hover sound** (on by default): hovering an Add or Next card plays the move and its result while stopped.
+- **Lane:** drag a marker to move; drag a span end for glide length (Shift: stagger); Alt-drag duplicates; arrows nudge; Delete deletes; marquee and ⌘/Ctrl-click select several; copy, cut and paste at the playhead.
+- **Score:** clicking a line selects the moment that owns it; dots (arrivals, wander steps, melody notes) drag in pitch (snapping to the key; Shift = octaves; Alt = free) and time; double-click (or `N`-click) a line adds a note point. A click on empty score seeks without panning; Space-drag, the wheel and the middle button pan.
+- **Snapping:** to beats when the piece has a tempo (on by default), otherwise to note-change points within 8 px; Alt is free everywhere.
+- **Inspector:** chord picker (From the key with fit dots, Root, Quality, Bass, Voicing), Notes: n, relative chords, Arrive (Land / Float / Custom with length, stagger, jitter, order, curve), Roll (struck sounds), Freeze/Unfreeze, Re-roll, target lines and parts (All but these), diagnostics inline; texture, melody (typed notes, Follow key, Re-strike), level, sound and key fields. A key change offers to move later fixed notes to the new key. Selecting a moment or picking a chord auditions it while stopped.
+- **Compose** (New → Compose for me): a setup screen (mood, length, shape, speed, parts; More: key, scale, tempo, start from a melody or progression), each with Surprise, plus **Surprise me** for all of it; it then composes in play order, watchable ("Watch the composer") and playable as it grows. One undo.
 
-### 11.3a UI implementation: React and the canvas
-React re-renders must never sit on the per-frame or per-pointer-move path.
-- **Score view:** one canvas drawn by `drawScore` in a `requestAnimationFrame` loop that reads the store directly, outside React.
-- **Moment lane:** DOM/SVG, not canvas, so roving tabindex and screen-reader labels work (§11.5). A few hundred elements is fine. During a drag, pointer handlers write the marker's CSS transform directly and update a transient Zustand slice that React doesn't subscribe to. The piece is committed, which triggers a React render, an undo entry and a recompile, once per animation frame while dragging and once on release.
-- **Playhead, time readout and meter** update by direct DOM writes from the animation loop, not React state.
-- **Following the camera (revision 5):** ruler ticks and lane items are laid out in seconds × pixels-per-second inside a container whose CSS transform the animation loop sets from the camera's `start`, so scrolling is one transform write per frame. A zoom change re-lays them out, at most once per frame.
-- **React** renders panels, inspector, drawers and menus.
+### 11.3a React and the canvas
+React never sits on the per-frame or per-pointer-move path. The score is one canvas drawn in a `requestAnimationFrame` loop that reads the store directly. Lane items are DOM (roving tabindex, labels) laid out in seconds inside a container the loop transforms. Playhead, time and meter are direct DOM writes. React renders panels, drawers, dialogs and menus.
 
-### 11.3b Touch editing (tablets)
-Tablets such as iPads are wider than 900 px, so they get the editor. Touch rules:
-- Tap selects; drag moves; dragging a span end changes the glide length.
-- Long-press opens a context menu with duplicate, delete, snap on/off and stagger editing, replacing Alt and Shift.
-- Nothing depends on hover. Voice, note and Hz info appears on tap.
-- Pinch zooms the time window (as in the player); two-finger drag pans.
+### 11.3b Touch
+Tap selects; a drag past 10 px moves; tap a palette item to add at the playhead; double-tap a line adds a note point; pinch zooms and two fingers pan; a long press opens Duplicate, Copy, Delete, Paste and sticky Snap / Ends set stagger / Select more. Dots have 44 px targets. Covered by CI only.
 
 ### 11.4 State, undo and persistence
-- **State:** a Zustand store holding `{ piece, selection, view, transport, live }`. Each piece change triggers a recompile, coalesced per animation frame, followed by a `swap` to the worklet.
-- **Undo and redo:** a history of immutable piece snapshots with structural sharing, capped at 200 entries. A whole drag counts as one entry.
-- **Autosave:** to IndexedDB, debounced by 500 ms, with "My pieces" listing everything saved.
-- **Name it before moving on (owner 2026-11-21):** opening another piece (New, Generate, Compose for me, an example, one of My pieces, an import or a share link) never warns about replacing the open one, since it is autosaved. But if the open piece was edited and still has no name (the default title), a small popup first offers to name it: a title field (focused), **Save name** and **Skip**. Enter saves, Escape or Skip moves on unchanged; either way the next piece then opens. A piece that was never edited (a fresh New, an untouched example or generated piece) does not ask. Integrator call: Skip is remembered for that piece for the rest of the session, so it asks at most once per piece.
-- **Storage can be evicted.** Safari deletes script-writable storage, including IndexedDB, for a site the user hasn't interacted with in 7 days of Safari use. Other browsers may evict under storage pressure. With no backend, that would silently wipe "My pieces". Mitigations:
-  - call `navigator.storage.persist()` on the first save, and show whether it was granted;
-  - show a "not saved to a file" marker on pieces that only live in the browser, and a one-click "Download all" (a zip of `.algorhythms.json` files);
-  - on Safari, say plainly in "My pieces" that the browser may clear them after a week away;
-  - on Chromium, offer to link a piece to a file on disk via the File System Access API, so autosave also writes there.
-- **Files:** import and export as `.algorhythms.json`.
-- **Share links:** `#p=` + base64url(deflate-raw(JSON)), compressed with `CompressionStream`.
-  - **Defaults are stripped before encoding:** built-in timbres that are unchanged, a default `mix`, `view`, and any field equal to its default are omitted and restored on decode. Moment ids are 6 characters. Without stripping, a typical piece would be 3–5k characters; the target after stripping is ≤ 2,000 characters for the example pieces, checked in M5.
-  - Some chat apps truncate long links, so when the URL exceeds about 2,000 characters the UI warns and offers a file instead.
-  - The fragment never reaches a server.
-  - **The address bar is the share link (owner 2026-11-24):** whatever piece is open is in the URL, so copying the address shares it. An unedited bundled example reads `#<example-id>` (for example `…/algorhythms/#kite-day`, opening the current version of that piece); anything else (an edited example, a composed or generated piece, your own pieces) reads `#p=<payload>`, kept up to date as you edit. Integrator calls: the URL is updated with `replaceState` (debounced, off the edit path), so Back still leaves the app as before; reloading the page reopens the same piece without adding a copy to My pieces.
+- One Zustand store. Each piece change recompiles (coalesced per frame) and hot-swaps the worklet.
+- Undo: immutable snapshots with structural sharing, 200 entries; a drag is one entry. Loop and snap are view state, outside undo.
+- **Autosave** to IndexedDB (debounced 500 ms), listed in Library → My pieces. `navigator.storage.persist()` on the first save; Download all as a zip; Safari users are told pieces may be cleared after a week away.
+- **Naming:** opening another piece never warns (it is autosaved), but an edited untitled piece first offers a name (once per piece per session).
+- **Files:** `.algorhythms.json` (Open file, Save as file, or drop on the page).
+- **Share link…:** `#p=2.` + deflate-raw with a dictionary, defaults stripped and numbers rounded; old links still open. Opens to: Music or Video. Over 2,000 characters the dialog offers a file instead. Pictures and the poster save point stay out of links.
+- **Pictures that open:** poster PNG and SVG and MP4 exports carry the whole piece in their metadata; dropping one on the site (or Open file) opens it in the watch view. A poster can carry a QR code of the watch link.
 
-### 11.5 Mobile, accessibility and theming
-- **Priority (owner, 2026-11-20):** desktop is the focus. Phones get a usable layout, without phone-specific testing or polish beyond what exists.
-- **Mobile:** below about 900 px wide the layout is player-only (transport, score view, scrubber and view controls). Editing shows a "use a larger screen" note. Tablets get the editor with touch (§11.3b).
-- **iOS silent switch:** on iPhones, the ring/silent switch mutes Web Audio by default, so "phones: playback" would be silent for many users. Where supported, set `navigator.audioSession.type = 'playback'` before starting audio. Where it isn't, show a one-line hint ("turn off silent mode to hear sound") on iOS.
-- **Keyboard and screen readers:**
-  - Everything on the lane can also be done in the inspector with the keyboard.
-  - Lane items use a roving tabindex.
-  - An ARIA live region announces moment moves and edits.
-  - Focus is always visible.
-- **Motion and theme:** the UI respects `prefers-reduced-motion`. Light and dark themes come from tokens, carried over from the prototype.
+### 11.5 Accessibility and theming
+Everything on the lane is reachable by keyboard and in the inspector; roving tabindex; an ARIA live region announces edits; focus always visible. `prefers-reduced-motion` is respected. Light and dark themes from tokens. On iOS, `navigator.audioSession.type = 'playback'` where supported, otherwise a silent-switch hint.
 
 ---
 
-## 12. Export (music first)
+## 12. Presentation and export
 
-| Export | Milestone | Details |
-|---|---|---|
-| **WAV mix** | M2 | 44.1 or 48 kHz; 16-bit PCM (TPDF dither), 24-bit PCM, or **32-bit float** (what DAW users usually want). Rendered in a worker in about 1 s chunks, with progress and cancel. |
-| **Stems** | M3 | One stereo (panned) WAV per voice, one FX-return stem, and the mix, delivered as a streamed `.zip` (fflate, store mode). The stems plus the FX return sum to the mix exactly (below). |
-| **MIDI (per-voice tracks)** | M3 | Default. Type-1 Standard MIDI File, 960 PPQ at a tempo of 60 BPM (1 beat = 1 s), or the grid BPM if set. One monophonic track per voice, with a user-chosen pitch-bend range. Details below. |
-| **MIDI (MPE)** | M3 | Option, for one polyphonic MPE synth. Details below. |
-| **MIDI (notes only)** | M3 | Each arrival becomes a note; glides are dropped. Intended for notation and non-MPE synths. |
-| **Piece JSON** | M4 | `.algorhythms.json` |
-| **Poster PNG/SVG** | M9 | The same renderer with the whole-piece camera at 4K-class sizes; SVG through a recording 2D context. Details below (revision 12). |
-| **Video (MP4)** | M8 | WebCodecs `VideoEncoder` and `AudioEncoder` with a small in-house MP4 muxer, rendering frames offline for exact sync, in 16:9, 9:16 and 1:1. Details below (revision 11). |
+Frozen until phase 2 is done (§3).
 
-### MIDI details
+### Poster workspace
+Menu → Export → Poster: an artboard with Figma-style zoom and pan. The poster is `drawScore` with the whole-piece camera, finished (no playhead or heads). Stored in the piece (`poster`, only what differs from defaults):
+- size (width and height, quick picks 16:9 4K, square, A4) and margins; rows (1–8, or by sections, with row labels and times; per-row placements);
+- **Layers:** parts (move, resize, colour, hide, per row too) and label, line and mark groups (visibility, style; Alt-click styles one member); text boxes (Text tool), a QR code, placed gradients and pictures as background;
+- colour schemes (Light, Dark, built-ins, saved), line colours, glow, vignette, pitch guides, beat lines, pulse marks;
+- **Save / Revert / Reset:** Save makes a save point, Revert returns to it, Reset returns to the defaults.
+- Export PNG or SVG (in-house SVG, text as text), with the piece embedded.
 
-**Shared rules (both glide-carrying modes):**
-- **Notes:** note-on at birth, with the note number being the rounded starting pitch. Note-off at death.
-- **Bend before note-on:** the pitch bend for a note's starting offset (the fractional part of its pitch) is sent *before* its note-on, at the same tick. Before any re-strike, the bend is reset to match the new note.
-- **Glides:** pitch bend is written only during glides, at ≥ 200 events per second.
-- **Out-of-range glides:** if a glide would leave the bend range, the note is ended and re-struck on a new note number nearer the glide's current pitch.
-- **Options:** re-strike on each arrival (better for plucked DAW sounds); CC11 for life and level gain.
+### Video workspace
+Menu → Export → Video: the same poster played, with a live preview on the shared transport. Stored in the piece (`video`, `camera`): frame (over the poster, or one row), camera (Follow with window and playhead place, Auto, Keys), HUD readouts placed on the frame, what shows ahead of the playhead, section (whole, loop region or custom, via the timeline strip), opening (fade in, lead-in, title card) and ending (fade to black, end card with credit) set on timeline cards. Viewer settings: **Preset** YouTube / Shorts / Custom (aspect, size up to 4K, 30/60 fps, quality, loudness show under Custom). Thumbnail (JPEG) and Copy description (with chapters from section labels). Export MP4: WebCodecs H.264 + AAC (VP9 / Opus fallbacks) in an in-house muxer, frames rendered offline for exact sync, streamed to disk where the browser allows.
 
-**Per-voice tracks (default).** Each voice is one track. Each track uses its own channel, wrapping after 16, because DAWs split a Type-1 file into tracks on import whatever the channels are. Every track opens with RPN 0 setting its bend range. The user chooses ±2, ±12, ±24 or ±48 semitones (default ±24), because many synths don't support ±48. There is no voice limit. In the DAW, each track gets a monophonic synth with the matching bend range.
+### Watch view
+A watch link, a dropped picture or a Library card opens the piece's video filling the window, paused on its first frame with a large Play (Play starts sound and, on desktop, fullscreen). YouTube-like controls; Escape lands in the Video workspace; Edit video and Open the music; the end screen offers Replay, Open the music and More songs. Works on phones by touch.
 
-**MPE (option).** For playing every voice through one MPE synth:
-- **Layout:** an MPE lower zone, with channel 1 as the manager and channels 2–16 as members. Each voice gets one member channel and one track.
-- **Zone setup:** the file starts with the MPE Configuration Message (RPN 6 on channel 1, value 15 member channels). Many synths and DAWs don't recognise an MPE zone without it.
-- **Pitch-bend range:** ±48 semitones per member channel, the MPE default, also set explicitly with RPN 0 on each member channel.
-- **More than 15 voices:** the export is split into several `.mid` files, each a complete MPE zone, zipped together.
-
-### Stems: exact sums and memory
-**Exact sums.** Two stages act on the whole mix: the normalisation gain g_n(t) and the nonlinear limiter. Rendering each voice "dry" would not sum to the mix whenever the limiter engages, so stems are made like this:
-1. **Pass 1, full mix:** render the mix and record the limiter's per-sample gain-reduction curve g_L(t) as a Float32Array. That is about 58 MB for 5 minutes at 48 kHz.
-2. **One pass per voice:** voice i × g_n(t) (computed per voice anyway, §8.4) → master tone (linear, so it distributes over the sum) → delayed by the limiter's 5 ms look-ahead, exactly as the mix is → × g_L(t). Every other voice still runs its controls and phase silently, because the unison lock couples voices (§8.4); muted voices do the same. This makes a 24-voice stems export cost about 0.46× real time of CPU (later: skip voices that can never join voice i's group).
-3. **FX return stem:** the reverb and delay returns → tone → the same 5 ms delay → × g_L(t).
-
-The voice stems plus the FX return then sum to the mix up to floating-point error. The panning and the voice's sends are the same as in the mix.
-
-**Memory.** 24 stereo voices × 5 min × 48 kHz × 24-bit is about 2 GB, so stems must stream:
-- Render one voice per pass, so memory holds one stem at a time, plus the g_L curve.
-- Stream into the zip.
-- On Chromium, write straight to disk with the File System Access API (`showSaveFilePicker`).
-- Elsewhere, use a Blob built from parts. Offer mono stems and 16-bit as smaller options, and warn when the estimated size is above about 1 GB.
-- **Formats:** 24-bit PCM or 32-bit float.
-- **ZIP64:** 32 float stereo stems over 10 minutes pass 4 GB. Check in M3 whether fflate writes ZIP64. If it doesn't, write a small in-house store-mode ZIP64 writer (store mode needs no compression code, so it is a few hundred lines), or split the export into several zips under 4 GB each.
-
-### Export look (revision 13, owner 2026-11-22)
-Video and poster exports share one **Look** panel in the Export dialog that exposes every visual decision the renderer makes, each as an option. Remembered per viewer. The renderer gets a switch for each one that lacks it; with no Look given, the app's own drawing stays exactly as today.
-- **Export defaults (owner):** octave guide lines (the A lines and their Hz labels) **off**; beat and bar lines and ticks **off**; moment markers and section labels **on** (owner, 2026-11-22, revised); **nothing drawn ahead of the playhead** (future hidden). Each is an option (future: hidden / dimmed with an opacity / full).
-- **Other options (defaults as the app draws today):** louder voices brighter (opacity by audible level); merged and weighted lines thicker (thickness); pulse hit marks; heads (dots, moving rings, Hz labels, each separately); playhead line; line colours (as in the app by default, owner 2026-11-22; or by pitch, ink, custom); line width (thin, normal, bold); theme; transparent background (poster). Any visual rule the code has that is not in this list is added to it, not hard-coded.
-- **HUD, fully customisable:** a checklist of readouts, each on or off, shown in the order listed (left column, then right): the formula, notes sounding / pool, time / length, chord, key and follow mode, Hz range, and new readouts: **spread** (lowest to highest sounding line as an interval: semitones and name, e.g. "19 st · octave + 5th"), lowest and highest note names, the sounding notes by name, the gaps between neighbouring lines (semitones), the piece's name. The default selection is today's HUD. More readouts can be added to the list later.
-- Poster: the same Look, except the future and playhead options (a poster shows the finished piece).
-- **Owner, 2026-11-22 (later):** moments default to labels only (no marker lines); yes/no options are toggle switches (multi-way: see Controls below); beat lines: off (default) / bars and beats as the zoom allows / every beat (full height, never thinned).
-- **Controls (owner, 2026-11-22):** continuous values are sliders (ahead of the playhead 0–100 %: 0 hidden, 100 full; playhead at %); yes/no are toggles; small fixed sets are segmented buttons; no arbitrary dropdowns. The HUD expands in place, one toggle per readout, no popup.
-- **Preview and layout (owner, 2026-11-22):** the dialog shows a live preview of the video frame (with a time slider) or the poster, drawn by the export's own code and redrawn on every change; it stays on screen while the options scroll. The Look options follow Controls (above): sliders, switches and segmented buttons; the HUD expands in place.
-- **Playable preview (owner, 2026-11-23):** the video preview plays: a Play/Pause button beside its time slider, and **Space anywhere in the dialog** starts and stops it (only a text field still types a space; a focused switch or button no longer takes Space there). Integrator calls: it plays with sound through the app's player from the preview time, the frame and slider following the playhead; dragging the slider seeks; it stops at the end, when an export starts, and when the dialog closes (the editor's playhead returns to where it was when the dialog opened).
-
-### Exports you can shape (revision 15, owner 2026-11-23; M11)
-- **Section (the viewing window):** video and poster exports take a section of the piece, not only the whole. A **Section** control sits at the top of the Export dialog, shared by video and poster: Whole piece (default), Loop region (shown when the piece has one) or Custom. Custom is a two-handle range over a small overview of the piece (the score's lines in miniature, with section labels), snapped to bar lines when the piece has a BPM grid (Alt free), with editable start and end times. Integrator calls:
-  - **Poster:** draws only the section; its pitch range fits the lines sounding in the section (a "Piece's pitch range" switch keeps the whole piece's instead); Rows split the section; the title block shows the section's times after the length ("0:45–1:30 of 2:28").
-  - **Video:** starts at the section's start and lasts exactly its length; Follow and Whole work within the section (Whole shows the section's full width); the audio is the offline render of that span, with 30 ms fades at both cuts so nothing clicks (sounds already ringing at the start are included, as the player would play them from there); the preview's time slider covers only the section.
-  - WAV, stems and MIDI stay whole-piece in M11.
-- **HUD placement:** the HUD is a set of readouts the user places on the frame. In the preview, each readout is a box that can be dragged anywhere (snapping to the frame's margins, its centre lines and the other readouts' edges; Alt free), moved with the arrow keys when focused (Shift = larger steps), removed with its ×, and added back from the readout list (where each is a toggle, as now). A position is stored relative to the nearest corner or edge (anchor + offset as a fraction of the frame), so one layout carries across 16:9, 9:16, 1:1 and poster sizes; text never leaves the frame. **Reset layout** restores today's two columns. The export draws exactly what the preview shows. Video and poster share the layout.
-- **Colours (owner 2026-11-23: "no way to change the background in a video export? or customize the colors of anything?"):** every colour the export draws is the user's choice, for video, poster and thumbnail alike, in the Look panel's **Colours** group.
-  - **Background:** the theme's (default), any solid colour, or a two-colour gradient (vertical, horizontal or radial); posters keep Transparent as a fourth choice.
-  - **Lines:** as in the app (default), by pitch with the user's own low and high colours (and an optional middle one), one colour per part, or one colour for all; per-line overrides from the Voices drawer's colours still apply.
-  - **Everything else gets its own swatch:** heads and rings, the playhead, HUD text, moment labels and markers, section labels, octave and pitch guide lines, beat and bar lines, the title card and end-card text; glow follows the line colours unless given its own.
-  - **Schemes:** a row of built-in colour schemes (for example Paper, Night, Neon, Pastel, Mono) sets all of them at once; the user can save the current colours as a named scheme (per viewer) and reapply or delete it. Changing a swatch after picking a scheme shows Custom.
-  - **Controls:** each swatch opens the browser's colour picker with a hex field beside it; a one-line warning shows when the HUD text or labels have less than 3:1 contrast with the background.
-  - Integrator calls: colours are stored in the Look (remembered per viewer, as now); with every swatch on its default the export draws exactly as before.
-- **UI and interactions:** the owner's further notes on the Export dialog go here as they come; M11 includes a pass over the dialog's interactions (keyboard and focus order, preview sync, layout from 1280 to 1920 px, light and dark).
-
-### Ready for YouTube (revision 16, owner 2026-11-23; M11)
-The owner will post pieces on YouTube. A review of the gallery's best videos (Crease, Night Sleeper) found that they rely on things the app can't export. It also found that the exports would play quietly and compress badly on YouTube. These items close that gap. All defaults leave today's exports unchanged, except where the YouTube preset sets them. Integrator calls throughout; the owner may veto.
-
-**Audio**
-- **Loudness.** A **Loudness** control (segmented: Off / −14 LUFS / −16 LUFS) applies to the WAV mix and the video's audio.
-  - **Off** is today's behaviour: peaks ≤ −1 dBFS.
-  - **Otherwise:** render, measure the integrated loudness (ITU-R BS.1770-4: K-weighting, 400 ms blocks, absolute and relative gating), apply one gain, then run the limiter with a true-peak ceiling of −1 dBTP (4× oversampled peak detection). A video's audio is limited lower, to −1.5 dBTP for AAC and −2 for Opus, so it still decodes at or below −1 dBTP after lossy coding (integrator, 2026-11-23: Crease's AAC decoded at −0.90 from a −1 ceiling).
-  - **Display:** the dialog shows the piece's measured loudness and the gain it will apply. Measured on demand in a worker and cached per piece version.
-  - **Warning:** shown when reaching the target would need more than 6 dB of limiting.
-  - Stems and MIDI are unchanged in M11.
-  - **Why:** YouTube plays at about −14 LUFS and only turns loud videos down. Crease measured −21.9, so it would play about 8 dB quieter than the video before it.
-- **Glue.** A gentle master compressor before the limiter: `mix.glue`, 0..1, default 0 (off).
-  - At 1 it is about a 2:1 ratio with a slow attack and release, for 2–4 dB of gain reduction on peaks.
-  - It is feed-forward and acts on the sum, so it is a time-varying gain: stems record the glue and limiter gain together as the one curve g_L(t), and keep summing exactly (§12 "Stems").
-  - It is in the Sound drawer's master FX. It also gives headroom where many lines strike one note (the Crease crossing measured 4–5 dB above the rest).
-- **Width.** Master stereo width (mid/side): `mix.width`, 0..2, default 1.
-  - It is linear, so stems carry it exactly.
-  - It is in the master FX. Crease and Night Sleeper measured a left/right correlation of 0.83–0.87, which is fairly narrow.
-- With glue 0 and width 1, every render golden stays unchanged.
-
-**Video**
-- **Sizes:** 1440p and 2160p (4K) join 1080p and 720p, at every aspect (16:9 2560×1440 and 3840×2160; 9:16 and 1:1 to match).
-  - They are offered when `isConfigSupported` accepts them (H.264 level 5.1+, or VP9).
-  - **Why 4K:** YouTube gives 1440p and 4K uploads a better codec and bitrate even for 1080p viewers. Thin lines on dark backgrounds suffer most at 1080p.
-- **Quality** (segmented: Standard / High / Max) sets the target bitrate from size and fps.
-  - High follows YouTube's recommended upload rates (1080p30 about 8 Mb/s, 1080p60 12, 1440p60 24, 4K30 45, 4K60 68).
-  - Max is 1.5× High.
-  - The target is a cap. Browser encoders spend well under it on these mostly flat frames (Night Sleeper 4K60: 4–8 Mb/s of 68) and extra bits barely raise quality (chroma subsampling limits thin coloured lines), so quality is gated on decoded PSNR instead (m8 gap 2 closed this way; integrator call 2026-11-23). Key frames every 0.5 s.
-- **Audio codec:** AAC-LC whenever `isConfigSupported` allows it. If only Opus is available, the dialog says so in one line.
-- **Look additions** (video and poster; the Controls rules apply):
-  - **Glow:** a 0–100 % slider: soft light around the lines, drawn from the lines only. It needs a fallback where canvas `filter` is unsupported.
-  - **Vignette:** 0–100 %.
-  - **Minimum line opacity:** 0–100 %, default 0. Sounding lines are drawn at least this bright, so gated or pulsed parts stay bold between hits (Calling Changes, revision 17).
-  - **Guide lines at pitches:** note names typed or picked, each drawn as a faint horizontal line with an optional label. Crease needed a silent voice to draw its crease.
-  - No film grain: compression smears it.
-  - All default to off.
-- **Opening:**
-  - **Fade in from black:** 0–3 s, default 0.
-  - **Lead-in:** 0–3 s of the opening frame, silent, before the first sound; default 0.
-  - **Title card:** a toggle. The title (default: the piece's name) and an optional subtitle fade in over the picture in the theme's serif, hold for about 4 s and fade out. It is not a separate black card.
-- **Ending:**
-  - **Fade to black:** 0–3 s.
-  - **End card:** Off / 5 / 10 / 20 s, default Off. After the music, the frame crossfades over 2 s to the **whole-piece view** (the poster's camera, drawn finished), with an optional credit line (default "Made with AlgoRhythms"). It holds for the chosen time, which leaves room for YouTube's end-screen elements.
-  - **Why:** the whole-piece view was the strongest image in both gallery videos, and it appeared only in their last seconds.
-- **Thumbnail:** a button next to the preview exports a 1280×720 JPEG (under 2 MB, YouTube's limit). The image is the preview frame at its current time, or the whole-piece view, with the title large. 9:16 and 1:1 exports get the same at their aspect.
-- **Description:** a "Copy description" button copies text for the YouTube description box:
-  - the title;
-  - the key, tempo and length;
-  - **chapters** from the section labels (`0:00 Label` lines), written only when YouTube would accept them: the first at 0:00, at least three, each at least 10 s long;
-  - "Made with AlgoRhythms" and the site URL;
-  - optionally the share link.
-- **Presets:** a segmented **Preset** at the top of the video options: YouTube / Shorts / Custom.
-  - **YouTube:** 16:9 at 2160p (1440p where 4K isn't supported), 60 fps, High quality, AAC where possible, −14 LUFS, title card on, end card 10 s.
-  - **Shorts:** 9:16 1080×1920, 60 fps, High quality, −14 LUFS, no end card. It warns when the section is over 3 minutes.
-  - Changing any option it set shows Custom.
-- **Progress** shows an estimated time left: 4K60 renders are long.
-
-### Poster export (revision 12, owner chose it next 2026-11-22)
-- **One renderer.** The poster is `drawScore` with the whole-piece camera (§10, the video's Whole), drawn as if the piece had finished: every line at full opacity (no future ghost), no playhead, no heads or Hz labels, no editor overlays. Section labels as the player shows them. Thickness on (option off), like video.
-- **PNG:** drawn on an OffscreenCanvas at the chosen size, encoded with `convertToBlob`. **SVG:** the same `drawScore` call on a small in-house recording context (`Ctx2D`-compatible: paths, strokes, fills, text, alpha, line styles, transforms, linear gradients) that writes SVG elements; text stays text (system mono font stack). No dependency.
-- **Options (integrator defaults, owner may veto):**
-  - size 16:9 3840×2160 (default), 1:1 2160×2160, portrait A-series 2480×3508 (A4 at 300 dpi; time stays horizontal);
-  - theme (current, light, dark), and a transparent background option for PNG and SVG;
-  - a title block (default on): the piece's name, its length and key, and a small "AlgoRhythms" credit, in the HUD's type; off draws only the score;
-  - thickness on.
-- **Rows and dimensions (owner, 2026-11-23):** two sliders.
-  - **Rows** (1 = today, up to 8): the piece is split in time into horizontal sections stacked top to bottom, like systems in sheet music. Integrator calls: equal lengths, each break snapped to the nearest bar line when the piece has a BPM grid; every row shares one pitch range and one time scale (the last row may end short, left-aligned); lines cut at a break continue at the start of the next row; a small gap between rows; each row after the first starts with a small time label (e.g. "1:05") in the HUD's type; the title block stays at the top. Section labels belong to the row they fall in.
-  - **Width and Height** sliders (px), replacing the fixed size choice; the old sizes (16:9 4K, square, A4) stay as segmented quick picks that set both sliders. Range about 1,000–8,000 px each, capped so width × height stays within every browser's canvas limit (Safari ≈ 16.7 M px); the dialog says when a cap applies. Each slider keeps a fixed range, and moving one never moves the other: at the cap the dragged slider stops (owner, 2026-11-23: the thumbs moving each other while their numbers stayed put read as broken). Rows and dimensions show in the live preview and are remembered per viewer; PNG and SVG both follow them.
-- **Speed and size:** a 3-minute piece renders in under 2 s at 4K on a desktop; the SVG stays under about 10 MB for bundled compositions (simplify sampled glides to the 2 px rule at the poster's scale).
-
-### Video export (revision 11, owner chose it next 2026-11-22)
-- **Pipeline (offline, never real time):** audio = the WAV export's offline render of the mix (§12 WAV, same samples); frame k = `drawScore` at t = k / fps on an `OffscreenCanvas` (a worker where the browser allows it), wrapped in a `VideoFrame` with timestamp k / fps. Both go through WebCodecs encoders into an in-house MP4 muxer (`moov` at the front or fragmented; no dependency, like the WAV and SMF writers). Progress and cancel as the other exports; closing the dialog cancels.
-- **Codecs:** H.264 (`avc1`, High) + AAC-LC 48 kHz stereo, 192 kb/s, chosen by `isConfigSupported`. Fallbacks in the same MP4: VP9 (`vp09`) for video, Opus for audio. A browser without `VideoEncoder` (or with no supported config) shows why and offers nothing; one without `AudioEncoder` support for both codecs likewise.
-- **Options (integrator defaults, owner may veto):**
-  - aspect 16:9 (1920×1080, default), 9:16 (1080×1920), 1:1 (1080×1080); 720p-class sizes as a smaller option;
-  - 30 fps (default) or 60 fps; bitrate from size and fps (about 8 Mb/s at 1080p30);
-  - camera **Follow** (default: Smooth follow with the editor's current zoom window, playhead at 35 %, clamped at the ends as §10) or **Whole piece** (Fit; the playhead moves across a still view). Time stays horizontal in every aspect; 9:16 gets more pitch height;
-  - **Window (owner, 2026-11-23):** with Follow, a slider sets how many seconds the frame shows (log scale, 2 s to the whole piece); it starts at the editor's current zoom, is remembered per viewer, and the preview shows it. The editor's zoom is a tick mark under the slider that the slider snaps to when dragged close (owner, 2026-11-23; replaces an "Editor's zoom" button);
-  - theme (current, light or dark), HUD on, thickness on (off draws equal-width lines), future ghost as the player.
-  - No editor overlays (selection, markers' editing affordances); section labels drawn as the player shows them.
-- **Memory:** stream the MP4 to disk with `showSaveFilePicker` on Chromium (the muxer writes chunks in order; `moov` patched at the end, or fragmented MP4); elsewhere a Blob from parts, with a warning above about 1 GB estimated.
-- **Tail:** the video runs to the piece's end plus the audio's ring-out (the WAV export's length), last frame held.
+### Audio, stems and MIDI (Export audio…)
+- **WAV mix:** 48 kHz, 16-bit (TPDF dither), 24-bit or 32-bit float; loudness Off / −14 / −16 LUFS; rendered in a worker with progress and cancel.
+- **Stems:** one stereo (or mono) WAV per line plus an FX-return stem and the mix, in a streamed in-house store-mode ZIP64. Stems plus the FX return sum to the mix exactly: pass 1 records the glue and limiter gain curve, then each line is rendered through the same tone, look-ahead and gain. Streamed to disk on Chromium; a size warning elsewhere.
+- **MIDI** (in-house SMF writer, 960 PPQ at 60 BPM or the piece's tempo): **Per-line tracks** (default; bend range ±2/12/24/48, bend set before each note-on, glides as pitch bend at ≥ 200 events/s, re-strike when a glide leaves the range), **MPE** (lower zone, ±48; split into several files past 15 lines) or **Notes only**. Options: re-strike on arrival; CC11 for pulse, fades and level.
+- Audio and MIDI exports are whole-piece.
 
 ---
 
-## 13. Attribution, naming and licensing
-
-- **Credit:** the README credits the inspiring video with a link and states that AlgoRhythms is an independent implementation with no affiliation.
-- **What not to use:** the video's title, the channel's name or branding, its section names, its piece, or look-alike thumbnails, in product naming or marketing. The general technique (pitch-versus-time lines that drive oscillators) can't be owned, but the site keeps its own visual identity.
-- **Name check:** "AlgoRhythms" and close variants are likely already used by other projects. Before launch, check GitHub, npm, the domain and obvious trademark conflicts in music software. This is an owner task (§16).
-- **Code license:** MIT. Dependencies must be MIT, BSD, ISC, Apache-2.0 or similar; no GPL dependencies.
-- **Example pieces:** CC0.
-- **FAQ statement:** "Music you make with AlgoRhythms is yours. The license covers the code, not your output."
+## 13. Attribution and licensing
+- The README credits the inspiring video and states there is no affiliation. Never use its title, the channel's name or branding, its section names or its piece.
+- Code: MIT. Dependencies: MIT, BSD, ISC or Apache-2.0 only. Bundled pieces: CC0.
+- "Music you make with AlgoRhythms is yours. The license covers the code, not your output."
 
 ---
 
 ## 14. Technology, repository and testing
 
 ### Stack
-- TypeScript (strict), Vite, React, Zustand, Zod.
-- fflate for deflate and zip.
-- Small in-house WAV and SMF writers, about 150 lines each, to avoid unnecessary dependencies.
-- Tooling: pnpm, Node 22 LTS, ESLint + Prettier.
-- CI on GitHub Actions; deploys to GitHub Pages from `main`. WebKit end-to-end tests run on a macOS runner, because Playwright's WebKit on Linux is not Safari and may lack working audio output.
-- **AudioWorklet build:** bundling a TypeScript worklet module with Vite is fiddly. The module has to be emitted as its own file and loaded by URL (`audioWorklet.addModule(new URL('./worklet.ts', import.meta.url))` or a `?worker&url`-style import), and it behaves differently in dev and production. M0 proves the pipeline: a TS worklet that plays a sine in both `vite dev` and the deployed build.
+- TypeScript (strict), Vite, React, Zustand, Zod; fflate (deflate); qrcode-generator (posters' QR codes, loaded on demand). In-house WAV, SMF, ZIP64, SVG and MP4 writers.
+- Tooling: pnpm, Node 22, ESLint + Prettier, Vitest + fast-check, Playwright (jsqr in tests only).
+- CI on GitHub Actions (all three engines, e2e sharded; WebKit on macOS); GitHub Pages deploys from `main` when every job is green.
+- The AudioWorklet is emitted as its own module and loaded by URL.
 
 ### Browser support
-- **Desktop:** the latest two versions of Chrome, Edge, Firefox and Safari.
-- **Phones:** Safari on iOS and Chrome on Android, for playback only.
-- **Tablets:** iPad Safari and Chrome on Android tablets, with touch editing (§11.3b).
-- **Web MIDI:** Chromium and Firefox only (Firefox via its site-permission add-on prompt).
+Latest two versions of Chrome, Edge, Firefox and Safari on desktop. Phones: the watch view (iOS Safari, Android Chrome). Tablets: the editor with touch. Web MIDI: Chromium and Firefox.
 
 ### Repository layout
-
 ```
-algorhythms/
-  PLAN.md  README.md  LICENSE  CONTRIBUTING.md (short)
-  prototype/glissando-score.html
-  src/
-    core/     types, zod schema + migrations, tuning, scales, chord parser, rng,
-              math (portable approximations, §7.11), voice-leading, moments/*,
-              compiler (event queue), query API, flatten (typed-array score)
-                                                                   (no DOM, no Web Audio)
-    dsp/      wavetables, oscillators, envelopes, voice, fx/*, graph (pure TS)
-    audio/    worklet processor, main-thread bridge, export worker, wav + zip writers
-    render/   drawScore, camera, palettes, hud
-    midi/     smf writer, mpe + notes-only export, live input (Web MIDI, keyboard)
-    app/      React UI: components, store, persistence, share links
-  examples/   *.algorhythms.json
-  tests/      unit, property, golden, dsp, e2e
-  docs/       concepts.md, moments.md, file-format.md (generated schema)
+src/core/     types, schema, migrations, theory (scales, chords, harmony, Next), rng, math,
+              moments/*, compiler/*, query, flat, composer (generate, compose-directed)   no DOM, no Web Audio
+src/dsp/      wavetables, voice, graph, fx/*, loudness, pmath                               pure TS
+src/audio/    worklet, engine bridge, export/stems/table workers, WAV and ZIP writers, live engine
+src/render/   drawScore, camera (follow, auto, keys), look, HUD, poster layout, SVG, video frames
+src/midi/     SMF writer and export
+src/video/    MP4 muxer
+src/app/      React UI (ui/, editor/, persist/), store, share links, export workspaces
+examples/     songs/, experiments/, the five originals (*.algorhythms.json)
+scripts/      schema docs, compositions and their looks, renders
+tests/        unit, property, golden, dsp, e2e
+docs/         file-format.md (generated), owner-decisions.md, build-log.md, acceptance docs, archive/
 ```
 
-**Import boundaries,** enforced with ESLint `no-restricted-imports`:
+**Import boundaries,** enforced with ESLint (`eslint.boundaries.js`):
 - `core` imports nothing internal;
-- `dsp` imports only types from `core`;
+- `dsp` imports only types from `core`, plus values from the pure leaves `core/ease` and `core/segment`;
 - `render` and `midi` import `core`;
+- `video` imports `core`;
 - `audio` imports `core` and `dsp`;
 - `app` may import anything.
 
 ### Testing
-- **Property tests** (Vitest + fast-check) on `core`:
-  - determinism;
-  - C⁰ continuity everywhere, and C¹ at interruptions except joins flagged `clamped` (§7.5);
-  - **no crossings within the targeted set under `ordered`**, checked by sampling every pair of moving voices (§7.2); crossings of untargeted voices must come with an `info` diagnostic;
-  - overshoot never exceeds its limit L (§7.5);
-  - ranges respected;
-  - pool limits respected;
-  - **seed isolation:** moving moment A doesn't change moment B's draws when B's input state is unchanged, including when A changes the voice count elsewhere in the piece (§7.7);
-  - **overlap semantics:** a point moment inside a walk region is never overwritten by walk steps scheduled before it (§7.1);
-  - unknown fields survive load and save at every level (§5).
-- **Golden tests:** each example piece's compiled output is snapshotted, and must be identical in Node, Chromium, Firefox and WebKit (§7.11).
-- **Lint:** `core/` may not call non-portable `Math` functions (§7.11); import boundaries as above.
-- **DSP tests** in Node:
-  - no NaN or Inf;
-  - peak ≤ −1 dBFS after the limiter;
-  - a click detector (maximum sample-to-sample delta compared with the local signal level) on seek, swap, loop and FM fixtures;
-  - unison and merge fixtures: the level of N converged voices stays within a set band of the incoherent sum (√N), never near silence (§8.4);
-  - real-time factor (§8.9);
-  - no garbage collection in the render loop (§8.11);
-  - byte-identical repeat renders, and identical output whatever the export chunk size (§8.1);
-  - stems plus the FX return sum to the mix (§12).
-- **End-to-end tests** (Playwright on Chromium, WebKit and Firefox; WebKit on macOS): load, play, seek, window and colors, generate, export a WAV and MIDI, add/move/undo a moment, round-trip a share link.
+- **Every feature ships with its tests.** `pnpm test` (Vitest, without timing gates), `pnpm test:perf` (rtf, no-GC, compile and camera timing), `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm e2e` (Playwright: Chromium, Firefox, WebKit; dev and prod builds).
+- **Property tests** on `core`: determinism; continuity (C¹ at interruptions except `clamped` joins); no crossings within the targeted set under ordered; overshoot within its limit; ranges and pool limits; seed isolation; a point moment inside a region is never overwritten by earlier-scheduled steps; unknown fields survive load and save.
+- **Golden tests:** every example's compiled output, identical in Node, Chromium, Firefox and WebKit; render goldens for audio; SVG goldens for frames.
+- **DSP tests:** no NaN/Inf; peaks within the ceiling; a click detector on seek, swap, loop and FM; unison and merge levels; RTF; no GC; byte-identical repeats whatever the chunk size; stems sum to the mix.
+- **Share links:** round trips for every field; fixed old links still open and re-encode identically.
+- E2E covers every screen and the acceptance lines of each milestone.
 
 ---
 
 ## 15. Milestones
 
-Sizes are relative: S < M < L < XL. Every milestone ends with a deployable site. Finished milestones are one line each; their full plan text is in `git show 0c1eab9:PLAN.md`.
+Every milestone ends with a deployable site and deletes something.
 
-**Ordering rationale (revision 2).** D4 makes audio export a high priority. MIDI export needs only `core` (M1), stems need only the engine (M2), and Generate already exists in the prototype. So Generate and all audio exports ship in M3, before the editor. The first public release is then useful on its own: generate a piece, hear and see it, and take it into a DAW. The former XL editor milestone is split in two (M4, M5).
+| Milestone | Done | Acceptance |
+|---|---|---|
+| M0 Scaffold and shared contracts | 2026-11-20 | — |
+| M1 Core compiler | 2026-11-20 | owner's listening test |
+| M2 Sound engine + WAV | 2026-11-21 | owner's listening check |
+| M3 Player, Generate, audio exports | 2026-11-20 | — |
+| M4 Editor core | 2026-11-20 | `docs/archive/build-log-to-m12.md` "M4 acceptance checks" |
+| M4.5 Editor view redesign | 2026-11-21 | `docs/m4.5-acceptance.md` |
+| R9 Parts, pulse, melody, land | 2026-11-21 | — |
+| M5 Editor completion (share links, selection, touch) | 2026-11-21 | `docs/m5-acceptance.md` |
+| M6 Timbre depth | 2026-11-22 | `docs/m6-acceptance.md` |
+| M7 Live instrument | 2026-11-22 | `docs/m7-acceptance.md` |
+| M8 Video export | 2026-11-22 | `docs/m8-acceptance.md` |
+| M9 Poster export | 2026-11-23 | `docs/m9-acceptance.md` |
+| M10 Editor overhaul (rows, theory-aware Next) | 2026-11-23 | `docs/m10-acceptance.md` |
+| M11 Exports you can shape, ready for YouTube | 2026-11-23 | `docs/m11-acceptance.md` |
+| M11.5 Camera path | 2026-11-23 | `docs/m11.5-acceptance.md` |
+| M12 Directed Compose | 2026-11-25 | `docs/m12-acceptance.md` |
+| M13 Composer's toolkit (hover to hear, folds, Next loops, shift sequences, wander past neighbours, roll, syllables, harmonic phases, noise-only, louder line, fades) | 2026-12-01 | K5 dropped; K4 A/B listen pending |
+| M14 Poster workspace | 2026-11-25 | `docs/m14-acceptance.md` |
+| M15 Play the poster (Video workspace) | 2026-11-26 | `docs/m15-acceptance.md` |
+| M17 Pieces that travel (video in the piece, watch view, pictures and QR that open) | 2026-11-27 | `docs/m17-acceptance.md` |
+| Phase 1 One app (replaced M16) | built 2026-12-02 | `docs/phase1/map.md` "Done when"; the owner makes a piece, poster and video |
 
-**M0. Scaffold (S):** done 2026-11-20. CI green on all three engines; site live.
+**Phase 2, writing a song is fast (next; to be mapped and approved by the owner).** The editor becomes quick to write in: line-level selection (a click selects the moment and the line within it; Delete on a chord note removes that note), step entry (adding something moves the playhead ahead by its length), sane chord defaults (bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands about 4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody and import MIDI, multi-moment editing, sliders with numbers for times, horizontal pan as far as vertical at every zoom, and autoscroll while dragging. Sources: `docs/owner-decisions.md` "Owner notes for phases 1 and 2" and "Direction", and the 90210 editor notes. Bar: 90210's verse made in the editor without code.
 
-**M1. Core compiler (L):** done 2026-11-20. The owner's listening test passed. The strict §7.10 5 ms target is missed (~8 ms full compile); incremental compile keeps edits cheap.
-
-**M2. Sound engine and WAV export (L):** done 2026-11-21. The owner's listening check passed.
-
-**M3. Player, Generate and audio export: first public release (L):** feature-complete 2026-11-20 (player, Generate, WAV/stems/MIDI export, HUD chord).
-
-**M4. Editor core (L):** done 2026-11-20. Acceptance: `docs/archive/build-log-to-m12.md`, "M4 acceptance checks".
-
-**M4.5. Editor view redesign (M):** done 2026-11-21. Acceptance: `docs/m4.5-acceptance.md`.
-
-**M5. Editor completion (M):** feature-complete 2026-11-21. Acceptance: `docs/m5-acceptance.md`.
-
-**M6. Timbre depth (M):** feature-complete 2026-11-22. Acceptance: `docs/m6-acceptance.md`.
-
-**M7. Live instrument (M):** done 2026-11-22. Acceptance: `docs/m7-acceptance.md`.
-
-**M8. Video export (M):** feature-complete 2026-11-22. Acceptance: `docs/m8-acceptance.md`.
-
-**M9. Poster export (S):** feature-complete 2026-11-23. Acceptance: `docs/m9-acceptance.md`.
-
-**M10. Editor overhaul (L):** done 2026-11-23 (rows and blocks, §6.4). Acceptance: `docs/m10-acceptance.md`.
-
-**M11. Exports you can shape + Ready for YouTube:** done 2026-11-23. Acceptance: `docs/m11-acceptance.md`.
-
-**M11.5. Camera path:** done 2026-11-23. Acceptance: `docs/m11.5-acceptance.md`.
-
-**M12. Compose for me, directed:** done 2026-11-25. Acceptance: `docs/m12-acceptance.md`.
-
-**M13. Composer's toolkit (after M12; owner 2026-11-23)**
-These are the composers' unaddressed findings from Sleeper Car, Night Sleeper, Crease, Murmuration and Calling Changes (gallery notes, "Findings"). Integrator calls, except "Hover to hear". The owner may veto any.
-- **Bug, fix now (ahead of M13):** a walk with `over: 'chord'` reads the last chord moment of *any* part, and its held note isn't re-snapped when the chord changes. A one-line bass chord collapses every walk onto one pitch class, and a G was held into D against F♯. It should read the harmony of the chords that sound (the Chords row), and re-snap a held step at each chord change.
-- **Hover to hear (owner; reverts "hover previews are silent", 2026-11-21).**
-  - **What plays:** hovering an Add or Next card (or focusing it by keyboard) after a 250 ms dwell plays what it would do from the playhead. That is the moment's transition from the notes sounding there, at its real glide length (capped at 2 s, keeping its shape), and then the result held for about 1.5 s.
-    - For a chord, you hear the move into the chord, then the chord.
-    - Moments that set no pitches play the sounding notes as they would sound after them: a level, a timbre, or a texture for 2 s.
-  - **Card label:** each card also names its result, such as the chord it lands on ("→ D minor add 9"), so "wider" with snap-to-key or a fold never surprises.
-  - **Stopping:** leaving the card stops the sound with a 50 ms fade. Moving to another card plays that one. It plays only while the transport is stopped, as auditions do.
-  - **Setting:** "Hover sound" in the view bar's settings, on by default and remembered.
-- **Upside down and wider/closer:**
-  - **Cross at one point:** a switch (stagger 0, jitter 0, one length), so every line passes the axis at the same instant.
-  - **Where a fold lands:** the inspector names the key and chord a fold lands in. It offers the axis that keeps the key (the tonic in dorian; the 2nd degree in major) and the one that lifts it a whole step (a semitone above that).
-  - **Negative widths other than −1:** they burst the chord through one point. The inspector shows the landing chord and when the crossing falls.
-  - **Preview:** the snapped chord's name shows before you commit.
-- **Next:**
-  - offer the closed loop "down a third, down a third, fold, up a third" where the voicing allows it;
-  - fitted melodies avoid the note a semitone above a held chord tone (lydian rubs).
-- **Shift sequence:** a chord block can plane through a typed sequence of shifts with lengths ("−2 −1 −1 +1 +1 +1 +1"), written once like a tune. A doo-wop round took 52 separate shift moments.
-- **Walks:**
-  - **Glide to next tick:** a step glides the whole tick, so walks draw curves.
-  - **Walks blocked by neighbours:** walks may step past a neighbour by a minimum spacing. Today a step must fall strictly between its neighbours, so close lines stand still.
-- **Sound:**
-  - **Roll:** a glide option for struck timbres that re-strikes every n s while moving.
-  - **Per-hit syllables:** a pulse pattern may pick the timbre or vowel per hit ("dm-ba-dm-ba").
-  - **Harmonic phases:** wavetable harmonics are Schroeder-phased (or a timbre `phase` option), lowering the crest factor of formant voices by about 3 dB a line. Goldens are re-recorded, with an A/B listen.
-  - **Noise-only timbre:** the tone off, with the noise's own centre frequency, for percussion.
-  - **One line louder:** a per-line gain offset ("top line +n dB") that part-level moments don't overwrite.
-  - **Fades by default:** an establishing chord from silence fades in (default 0.5 s); tune rests and comebacks fade (about 0.2 s out, 50 ms in) instead of cutting in 20 ms; and `level` with `over: 0` gets a minimum 30 ms ramp. Each is an option.
-- *Accept when:* each item has a test that fails before it, and the gallery pieces that worked around these (Crease, Night Sleeper, Murmuration, Calling Changes) can drop their workarounds and still render within 0.5 dB per section.
-
-**Direction (owner, 2026-12-01):** presentation work (poster, video, watch view, exports) is frozen. Next: phase 0 wrap-up (finish M13 K4; K5 dropped), phase 1 **One app** (replaces M16: one transport across Music, Poster and Video; the site opens on a featured song with its gallery look; one naming; cut the settings that don't earn their place), phase 2 **writing a song is fast** (the editor), then phase 3, announce or not. Details: `docs/owner-decisions.md` → "Direction". Phase 1 approved 2026-12-01 (no vetoes): `docs/phase1/map.md`. This plan gets rewritten as a short current spec during phase 1.
-
-**Order (owner, 2026-11-27):** M17 Pieces that travel, with M13 alongside (different code); then M16, mapped against the owner's reorganization of the Music, Poster and Video screens. (Before: M14, M15, M16, then M13; owner, 2026-11-24.)
-
-**M14. Poster workspace:** done 2026-11-25. Acceptance: `docs/m14-acceptance.md`; the owner's follow-up notes are in `docs/owner-decisions.md`.
-
-**M15. Play the poster:** done 2026-11-26. Acceptance: `docs/m15-acceptance.md`.
-
-**M16. Piece panel with a preview (after M15; owner, 2026-11-24)**
-In Music mode, when no moment is selected, the right panel shows the piece: a live video preview at the playhead, drawn as the export would draw it, so you can change the music and see how it looks. Below it are the piece's actions: New, My pieces, Open, Save, Share, Generate, Export (the menu keeps them too). Details to be mapped with the owner before it starts, against their reorganization of the Music, Poster and Video screens (owner, 2026-11-27).
-
-**M17. Pieces that travel (owner, 2026-11-27)**
-The owner's idea: send a piece as a picture. Drop the picture on the site, or scan its QR code, and it plays: the music, and the video as its maker edited it. Watching is the Video workspace filling the window, not a fourth mode (owner).
-- **The video in the piece (owner: yes).** What a video shows moves from the viewer's remembered export options into the piece, stored only where it differs from the defaults: aspect, camera mode, Follow window and playhead place, HUD readouts and their places, ahead of the playhead, the playhead switch, the section, the opening (fade in, lead-in, title card with its title and subtitle) and the ending (fade out, end card, credit). File settings stay the viewer's: size, frame rate, quality, loudness, thumbnail and description. Each piece keeps its own video; the choices used last become the defaults for new pieces. Edits are on the piece's undo stack; save, reload and share links carry them.
-  - Integrator calls: a piece with a video record plays exactly that. An absent field means the fixed default, never the viewer's remembered option, and the same holds for every other input of a frame (the Look, colours, HUD layout), so a watcher in a fresh browser sees the maker's frames. A piece without a record (old pieces, or never opened in Video) plays with the viewer's remembered options, as today; its first edit in Video writes the record from what is shown.
-- **Watch view.** A watch link, a dropped picture or a scanned QR code opens the piece in the Video workspace filling the window, paused on its first frame (the title card, if any) with a large Play. Play starts the sound and, on desktop, real fullscreen (browsers allow neither without a click). YouTube-like controls on hover: play/pause, seek bar, time, fullscreen. Escape always lands in the Video workspace (also when leaving browser fullscreen), where Export MP4 is. A corner offers Edit video and Open the music; the end screen offers Replay and Open the music.
-  - **Phones (owner: yes):** the watch view, and only it, works properly on a phone: it fills the window and has touch controls (iPhone Safari has no element fullscreen). The editors stay desktop.
-  - **Share** gets "Opens to: Music | Video" (default: where you are). Integrator calls: a watch link is the share link plus a watch flag; the address bar keeps §11.4's rule.
-- **Pictures that open.** Poster PNGs and SVGs, and MP4s, carry the whole piece in their metadata, background picture included (PNG: an ancillary chunk; SVG: `<metadata>`; MP4: a user-data box). Drop one anywhere on the site, or pick it in Menu → Open, and it opens in the watch view; a file without a piece says so. New posters get a default text box, "Drop this picture on baphaelman.github.io/algorhythms to play it", deletable like any text box. Files sent as files (AirDrop, email, Drive) keep the metadata; most social apps strip or re-encode it, which is what the QR code is for.
-- **QR code.** A poster object placed, sized and coloured like a text box (with its quiet zone), holding the watch link. Offered only when the link fits a code that scans easily (about 1,500 characters at poster sizes); otherwise it shows the link's length. Off by default, added from the poster toolbar (integrator call). Dependency (owner: yes): a small MIT-licensed QR encoder, loaded only when a poster has a code; a decoder only in the tests.
-- **Builders (integrator):**
-  - **W1** the video in the piece (core types, schema, canonical rules, share packing; the app's export options and Video workspace) and the watch-link format.
-  - **W3** pictures that open (poster and MP4 export, Open and drop, the default hint text), in parallel with W1; it opens into the Video workspace until W2 lands.
-  - **W2** the watch view and Share's Opens to, after W1.
-  - **W4** the QR code, after W1, in parallel with W2.
-  - **W5** acceptance.
-- *Accept when:* a video edited in one browser plays frame for frame the same in a fresh browser profile with different remembered options, opened from a watch link, from a dropped PNG, SVG and MP4, and from a decoded QR code. Escape lands in the Video workspace, and Open the music in the editor. A dropped file without a piece is refused with a message. Old pieces, files and links open and play as before. The watch view plays by touch in a phone-sized WebKit viewport. The specs pass on all three engines.
-
-**Later, in no order:**
-- the Drift texture;
-- Scala tunings;
-- MIDI CC learn;
-- PWA and offline use;
-- an npm package for `core` with a code-first API;
-- localisation.
+**Later, in no order:** the Drift texture; Scala tunings; MIDI CC learn; PWA and offline use; an npm package for `core`; localisation.
 
 ---
 
-## 16. Open decisions for the owner
-
-**All answered by the owner on 2026-11-19. Implementation is approved and has started.**
-
-1. **License:** MIT, confirmed (D7).
-2. **Time model:** seconds, with an optional BPM snap grid, as proposed (D9).
-3. **Testing DAWs:** the owner can get FL Studio but has none yet. In M3, MIDI is first verified automatically: the exported files are parsed back and the pitch paths are checked against the compiled score. The DAW check happens when FL Studio is available. A second DAW (for example REAPER's free evaluation) is optional.
-4. **Hosting:** GitHub Pages under a github.io address for now.
-5. **Name:** proceed even if the name is taken elsewhere. The project is renamed **AlgoRhythms** (plural) everywhere, including file names, the `.algorhythms.json` extension and the `format` field.
-6. **Voice pool:** 32 is enough.
-7. **Milestone order:** confirmed. The owner wants Claude to manage the implementation through subagents and report at milestones.
-
----
-
-## 18. Changelog
-
-One line per revision; the full entries are in `git show 0c1eab9:PLAN.md`.
-
-- **Revision 21** (2026-11-27): pieces that travel (M17): the video in the piece, a watch view, pictures and QR codes that open the piece; M17 and M13 before M16.
-- **Revision 20** (2026-11-24): poster workspace first; video workspace; piece panel.
-- **Revision 19** (2026-11-24): export workspace (M14, proposed).
-- **Revision 18** (2026-11-24): the owner's M12 listening notes.
-- **Revision 17** (2026-11-23): composer's toolkit (M13), hover to hear.
-- **Revision 16** (2026-11-23): ready for YouTube (owner; M11), camera path (M11.5).
-- **Revision 15** (2026-11-23): exports you can shape (owner; M11), directed Compose (M12).
-- **Revision 14** (2026-11-22): editor overhaul (owner chose option B).
-- **Revision 13** (2026-11-22): export look (owner).
-- **Revision 12** (2026-11-22): poster export next (owner).
-- **Revision 11** (2026-11-22): video export next (owner).
-- **Revision 10** (2026-11-22): composing suggestions (owner: "I like your suggestions", docs/composing.md §3).
-- **Revision 9** (2026-11-20): owner notes after the compositions.
-- **Revision 6** (2026-11-20): owner notes on the M4.5 demo.
-- **Revision 5** (2026-11-20): editor view redesign (owner direction; approved 2026-11-20).
-- **Revision 4** (2026-11-20): owner rulings after the first M3 release.
-- **Revision 3** (2026-11-20): unison lock.
-- **Revision 2** (2026-11-19): first review incorporated.
+## 16. Settled questions
+- License MIT; time in seconds with an optional tempo; hosting on GitHub Pages; the name AlgoRhythms even if taken elsewhere; a pool of 32 lines is enough (owner, 2026-11-19).
+- MIDI is verified by parsing exports back against the compiled score; a DAW check waits for the owner's DAW.
