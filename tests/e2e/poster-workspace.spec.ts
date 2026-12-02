@@ -307,8 +307,8 @@ test('Look and HUD choices reach the poster; remembered after reload; Reset', as
   await setSwitch(page, 'hud-chord', true);
   await tap(page, 'hud-default');
   await expect(page.getByTestId('hud-chord')).not.toBeChecked();
-  // Reset left the poster's other choices alone.
-  await expect(d.getByLabel('1:1', { exact: true })).toBeChecked();
+  // Reset is the whole poster's (O4: Reset to defaults merged into it): the size too.
+  await expect(d.getByLabel('16:9', { exact: true })).toBeChecked();
 });
 
 test('saves PNG and SVG to a file picked in the save dialog (Chromium)', async ({

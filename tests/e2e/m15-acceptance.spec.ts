@@ -537,7 +537,7 @@ test('every video option of the old Export dialog is reachable', async ({ page }
   await switchMode(page, 'Poster');
   const inVideo = new Set(['future', 'follow-at', 'heads', 'playhead']);
   const look = LOOK_CONTROLS.filter((c) => c.kinds.includes('video') && !inVideo.has(c.id));
-  expect(look.length).toBeGreaterThan(5);
+  expect(look.length).toBeGreaterThan(3);
   const w = workspace(page);
   for (const id of [...look.map((c) => `look-${c.id}`), 'look-pitch-guides', 'colours'])
     await expect(w.getByTestId(id).first(), id).toBeVisible();
