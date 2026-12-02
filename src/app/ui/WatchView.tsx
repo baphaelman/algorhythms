@@ -27,7 +27,9 @@ import {
   leaveWatch,
   scrubPreview,
   togglePreview,
-  useExportUi,
+  useVideoClock,
+  videoNow,
+  videoPlaying,
   type Runtime,
 } from './export-state';
 import {
@@ -44,7 +46,7 @@ const finePointer = (): boolean => !matchMedia('(pointer: coarse)').matches;
 
 /** Play / Pause in the watch view (Space too); the first Play goes fullscreen with a mouse. */
 export function watchPlayPause(): void {
-  const playing = useExportUi.getState().previewPlaying;
+  const playing = videoPlaying();
   if (!playing && !useWatchUi.getState().played) {
     useWatchUi.setState({ played: true });
     if (finePointer()) enterFullscreen();
@@ -89,8 +91,8 @@ export function WatchView({
 }) {
   const title = usePlayer((s) => s.piece.meta.title);
   const compiled = usePlayer((s) => s.compiled);
-  const t = useExportUi((s) => s.previewT);
-  const playing = useExportUi((s) => s.previewPlaying);
+  const t = useVideoClock((s) => s.t);
+  const playing = useVideoClock((s) => s.playing);
   const played = useWatchUi((s) => s.played);
   const clock = useMemo(
     () => clockNow(form),
@@ -112,8 +114,8 @@ export function WatchView({
 
   // Until Play, the first frame: the lead-in's start is known once the engine room loads.
   useEffect(() => {
-    if (useWatchUi.getState().played) return;
-    useExportUi.setState({ previewT: watchFirstFrame(clock) });
+    if (useWatchUi.getState().played || videoPlaying()) return;
+    scrubPreview(watchFirstFrame(clock));
   }, [clock.from]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Controls hide a moment after the pointer stops while playing; paused, they stay.
@@ -157,7 +159,7 @@ export function WatchView({
       if (k.action === 'leave') editVideo();
       else if (k.action === 'fullscreen') toggleFullscreen();
       else {
-        scrubPreview(useExportUi.getState().previewT + (k.by ?? 0));
+        scrubPreview(videoNow() + (k.by ?? 0));
         poke();
       }
     };

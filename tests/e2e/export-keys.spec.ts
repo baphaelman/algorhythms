@@ -555,7 +555,8 @@ test('every control by keyboard redraws the preview and keeps focus in the works
     'preview time',
     async () => {
       await at('timeline-playhead');
-      await key('ArrowLeft');
+      // One transport: the video opens at the player's time (0 here), so step forward.
+      await key('ArrowRight');
     },
     'timeline-playhead',
   );

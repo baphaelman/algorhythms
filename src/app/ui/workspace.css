@@ -31,6 +31,17 @@
   gap: 8px;
 }
 
+/* Poster's playtime bar, beside the mode switch; phones keep their bar as it was (no room). */
+.ws-bar .ws-scrub {
+  width: clamp(120px, 18vw, 260px);
+}
+
+@media (max-width: 699px) {
+  .ws-bar .ws-scrub {
+    display: none;
+  }
+}
+
 .ws-bar .export-mode label {
   min-width: 64px;
   text-align: center;
