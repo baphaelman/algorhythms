@@ -136,7 +136,7 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .bg { fill: var(--score); }
 .ruler { fill: var(--panel); cursor: col-resize; }
 .barno { font: 10px var(--f-mono); fill: var(--ink-2); letter-spacing: .06em; pointer-events: none; }
-.tick { stroke: var(--ink-2); stroke-width: 1; opacity: .5; }
+.tick { stroke: var(--ink-2); stroke-width: 1; opacity: .5; pointer-events: none; }
 .gl-bar { stroke: var(--grid); stroke-width: 1; }
 .gl-beat { stroke: var(--beat); stroke-width: 1; }
 .gl-scale { stroke: var(--scale); stroke-width: 1; }
@@ -153,6 +153,7 @@ select.mini { font: 11px var(--f-mono); text-transform: uppercase; padding: 6px;
 .chord .frame { fill: none; stroke: var(--accent); stroke-width: 1; }
 .chord text { pointer-events: none; }
 .cname { font: 500 13px var(--f-mono); fill: var(--ink); }
+.cname.sm { font-size: 10px; }
 .chord.on .cname { fill: var(--accent); }
 .cfn { font: 9.5px var(--f-mono); fill: var(--ink-2); letter-spacing: .08em; }
 .edge { fill: transparent; cursor: ew-resize; }
@@ -259,6 +260,8 @@ textarea.text { line-height: 1.55; resize: vertical; }
 .stepper button { width: 28px; height: 28px; border: 1px solid var(--rule); background: none; font: 13px var(--f-mono); }
 .stepper button:hover { color: var(--accent); }
 .stepper span { font-size: 12px; padding: 0 10px; border-block: 1px solid var(--rule); height: 26px; display: flex; align-items: center; }
+.stepper .exact { width: 52px; height: 28px; border-block: 1px solid var(--rule); text-align: center; padding: 0 4px; }
+.stepper .exact + span { padding-left: 0; }
 .lines-list { display: grid; gap: 5px; }
 .lines-list .lr { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 6px; align-items: baseline; }
 .lines-list .lr > span { color: var(--ink-2); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
@@ -403,11 +406,19 @@ dialog b { font-weight: 500; color: var(--accent); }
 <script>
 'use strict';
 // ===================================================================== music basics
-const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+// Spelling from the key: the letter is the tonic's letter plus the scale degree of the interval.
+const LETTERS = 'CDEFGAB', NAT = [0, 2, 4, 5, 7, 9, 11], DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+const TONIC_MAJ = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], TONIC_MIN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
+const minorType = (s = song) => ['soft', 'sad', 'dark'].includes(s.mood);
+const tonicNames = (s = song) => minorType(s) ? TONIC_MIN : TONIC_MAJ;
 const mod = (a, n) => ((a % n) + n) % n;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const pcName = pc => SHARP[mod(pc, 12)];
-const pName = p => pcName(p) + (Math.floor(p / 12) - 1);
+function spell(pc, s = song) {
+  const tl = LETTERS.indexOf(tonicNames(s)[s.tonic][0]), L = (tl + DEG[mod(pc - s.tonic, 12)]) % 7, acc = mod(pc - NAT[L] + 6, 12) - 6;
+  return { name: LETTERS[L] + (acc > 0 ? '♯'.repeat(acc) : '♭'.repeat(-acc)), acc };
+}
+const pcName = pc => spell(mod(pc, 12)).name;
+const pName = p => { const { name, acc } = spell(mod(p, 12)); return name + (Math.floor((p - acc) / 12) - 1); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = v => (Math.round(v * 100) / 100).toString();
 const pad2 = n => String(n).padStart(2, '0');
@@ -438,10 +449,13 @@ function roman(c) {
   if (c.q === 'm7b5') r += 'ø';
   return r;
 }
+// Colour by what the chord does in the key's mode. In-scale roots use the table; a borrowed root
+// (outside the mode's scale) is AWAY, or PULL when it's V, vii°, diminished or augmented.
 function feel(c) {
   const i = mod(c.root - song.tonic, 12), m = isMinorQ(c.q);
   if (c.q.startsWith('sus') || c.q === '7sus4') return ['Floating', 'away'];
   if (['dim', 'dim7', 'm7b5', 'aug'].includes(c.q)) return ['Tense', 'pull'];
+  if (!moodOf().steps.includes(i)) return [({ 1: 'Shadow', 3: 'Warm', 6: 'Tense', 8: 'Wide', 10: 'Lift', 11: 'Edge', 2: 'Bright step', 4: 'Bright', 9: 'Glow', 5: 'Open' })[i] ?? 'Borrowed', i === 7 ? 'pull' : 'away'];
   return ({ 0: ['Home', 'home'], 1: ['Shadow', 'away'], 2: [m ? 'Gentle step' : 'Bright step', 'away'], 3: ['Warm', 'home'],
     4: [m ? 'Wistful' : 'Bright', 'home'], 5: [m ? 'Longing' : 'Open', 'away'], 6: ['Tense', 'pull'],
     7: [m ? 'Unsettled' : 'Pull home', 'pull'], 8: ['Wide', 'home'], 9: [m ? 'Tender' : 'Glow', 'home'],
@@ -466,9 +480,9 @@ function parseChord(txt) {
   return { root: pc(m[1], m[2]), q, bass: m[4] ? pc(m[4], m[5]) : null };
 }
 function parsePitch(txt) {
-  const m = /^([A-Ga-g])([#♯b♭]?)(-?\d)$/.exec(txt.trim());
+  const m = /^([A-Ga-g])([#♯]{1,2}|[b♭]{1,2})?(-?\d)$/.exec(txt.trim());
   if (!m) return null;
-  const pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + ('#♯'.includes(m[2]) && m[2] ? 1 : 'b♭'.includes(m[2]) && m[2] ? -1 : 0);
+  const a = m[2] || '', pc = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (/[#♯]/.test(a) ? a.length : -a.length);
   return (+m[3] + 1) * 12 + pc;
 }
 
@@ -697,7 +711,7 @@ let compiled = compile();
 const pulseHits = (part, n) => { const out = [], step = song.meter / part.hits; for (let b = Math.ceil(n.t0 / step - 1e-9) * step; b < n.t1 - 1e-6; b += step) out.push(b); return out; };
 
 // ===================================================================== selection and undo
-let sel = null;           // {kind:'note'|'line'|'part'|'moment'|'drum'|'dbar', ...}
+let sel = null;           // {kind:'note'|'line'|'part'|'moment'|'drum'|'dbar'|'bars', ...}
 let tool = 'select';
 let drawLen = 0.5;
 let drawPartId = 'lead';
@@ -734,7 +748,8 @@ function selValid() {
   if (sel.kind === 'part') return !!partById(sel.part);
   if (sel.kind === 'moment') return !!chordById(sel.cid);
   if (sel.kind === 'drum') return !!dp && sel.i < dp.kit.length;
-  if (sel.kind === 'dbar') return !!dp && sel.bar < song.bars;
+  if (sel.kind === 'bars') return Math.max(sel.a, sel.b) < song.bars;
+  if (sel.kind === 'dbar') return !!dp && sel.bar < song.bars && (sel.to ?? 0) < song.bars;
   return true;
 }
 function findSel() {
@@ -744,6 +759,10 @@ function findSel() {
   return k < 0 ? null : { L, k, n: L.notes[k] };
 }
 const noteSel = (L, n) => ({ kind: 'note', part: L.part.id, line: L.li, cid: n.cid, nid: n.nid });
+// Drum bars selection: {kind:'dbar', bar, to?}: bar is the anchor; to the other end of a dragged range.
+const dbarList = (q = sel) => { const a = Math.min(q.bar, q.to ?? q.bar), b = Math.max(q.bar, q.to ?? q.bar); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
+function dbarPid() { const dp = drumsPart(), ids = [...new Set(dbarList().map(b => dp.bars[b] ?? null))]; return ids.length === 1 ? ids[0] : undefined; }
+const barsLabel = list => list.length === 1 ? `Bar ${list[0] + 1}` : `Bars ${list[0] + 1}–${list[list.length - 1] + 1}`;
 function momentFallback(b, tr) { const c = chordAt(b, tr); sel = c ? { kind: 'moment', cid: c.id } : null; }
 
 // ===================================================================== DOM refs
@@ -811,6 +830,13 @@ function lineMuted(part, li) {
   if (!anySolo) return false;
   return !(part.solo || part.lineSolo[li]);
 }
+// Strip label: the full name at 13 px, else at 10 px, else root + short quality, else the root alone.
+const QABBR = { sus4: 's4', sus2: 's2', maj7: 'M7', add9: '+9', madd9: 'm+9', '7sus4': '7s4', m7b5: 'ø', dim: '°', dim7: '°7', aug: '+' };
+function chordLabel(c, x, y0, w) {
+  const fits = (t, px) => t.length * px * 0.62 <= w - 10, nm = chordName(c), ab = pcName(c.root) + (QABBR[c.q] ?? c.q);
+  const [t, sm] = fits(nm, 13) ? [nm, false] : fits(nm, 10) ? [nm, true] : fits(ab, 10) ? [ab, true] : [pcName(c.root), true];
+  return `<text class="cname${sm ? ' sm' : ''}" x="${f1(x + (sm ? 4 : 6))}" y="${y0 + 16}">${esc(t)}</text>`;
+}
 function fnFit(fw, c, w) { const cap = (w - 12) / 6.6, full = `${fw.toUpperCase()} · ${roman(c)}`, short = fw.toUpperCase(); return full.length <= cap ? full : short.length <= cap ? short : ''; }
 function renderScore() {
   const W = Math.max(700, wrap.clientWidth), H = Math.max(460, wrap.clientHeight);
@@ -877,6 +903,12 @@ function renderScore() {
     o.push(`<rect class="band" opacity="${sel.kind === 'moment' ? 0.07 : 0.035}" x="${x0}" y="${G.plotTop}" width="${f1(mc.len * G.ppb)}" height="${f1(G.plotBot - G.plotTop)}"/>`);
     o.push(`<line class="band-edge" x1="${x0}" x2="${x0}" y1="${G.plotTop}" y2="${G.plotBot}" opacity=".5"/><line class="band-edge" x1="${x1}" x2="${x1}" y1="${G.plotTop}" y2="${G.plotBot}" opacity=".5"/>`);
   }
+  // a bar range: a band across the whole score
+  const bsel = barsSel();
+  if (bsel) {
+    const bx0 = X(bsel[0] * m), bx1 = X((bsel[1] + 1) * m);
+    o.push(`<rect class="band" opacity="0.1" x="${f1(bx0)}" y="0" width="${f1(bx1 - bx0)}" height="${H}"/><line class="band-edge" x1="${f1(bx0)}" x2="${f1(bx0)}" y1="0" y2="${H}"/><line class="band-edge" x1="${f1(bx1)}" x2="${f1(bx1)}" y1="0" y2="${H}"/>`);
+  }
   // chord strips: the song's, then any channel's own
   song.tracks.forEach((tr, ti) => {
     const y0 = 22 + ti * stripH, h = stripH - 2;
@@ -887,7 +919,7 @@ function renderScore() {
       o.push(`<g class="chord${on ? ' on' : ''}" data-chord="${c.id}"><title>${esc(chordName(c))} · ${fw.toUpperCase()} · ${FAMW[fam]}</title><rect class="hitbox" x="${f1(x)}" y="${y0}" width="${f1(w)}" height="${h}"/>
         <line class="gl-bar" x1="${f1(x)}" x2="${f1(x)}" y1="${y0}" y2="${y0 + h}"/>
         <rect x="${f1(x + 1)}" y="${y0 + h - 3}" width="${f1(w - 2)}" height="2" style="fill:var(--${fam})" opacity="${on ? 1 : 0.7}"/>
-        <text class="cname" x="${f1(x + 6)}" y="${y0 + 16}">${esc(chordName(c).length * 8 <= w - 10 ? chordName(c) : pcName(c.root))}</text>${fnFit(fw, c, w) ? `<text class="cfn" x="${f1(x + 6)}" y="${y0 + 29}">${fnFit(fw, c, w)}</text>` : ''}
+        ${chordLabel(c, x, y0, w)}${fnFit(fw, c, w) ? `<text class="cfn" x="${f1(x + 6)}" y="${y0 + 29}">${fnFit(fw, c, w)}</text>` : ''}
         ${on ? `<rect class="frame" x="${f1(x + 0.5)}" y="${y0 + 0.5}" width="${f1(w - 1)}" height="${h - 1}"/>` : ''}</g>`);
       if (i < tr.chords.length - 1) edges.push(`<rect class="edge" data-edge="${tr.id}:${i}" x="${f1(X(c.at + c.len) - 4)}" y="${y0}" width="8" height="${h}"><title>Drag to move the chord change</title></rect>`);
     });
@@ -926,15 +958,15 @@ function renderScore() {
     if (partTrack(L.part) === mtr && !n.out && n.t0 >= mc.at - 1e-6 && n.t0 < mc.at + 1e-6) o.push(`<rect class="reticle" x="${f1(X(n.ge) - 3.5)}" y="${f1(Y(n.p) - 3.5)}" width="7" height="7" transform="rotate(45 ${f1(X(n.ge))} ${f1(Y(n.p))})" style="stroke:var(--c-${L.part.color})"/>`);
   // drums: the BEAT row (a pattern per bar), then one row per drum
   if (dp) {
-    const selBar = sel?.kind === 'dbar' ? sel.bar : -1, selPid = selBar >= 0 ? dp.bars[selBar] : null, bottom = G.drumTop + nK * rowH;
+    const selBars = sel?.kind === 'dbar' ? dbarList() : [], selBar = selBars.length ? selBars[0] : -1, selPid = selBars.length ? dbarPid() : null, bottom = G.drumTop + nK * rowH;
     o.push(`<line class="gl-bar" x1="${G.x0}" x2="${xr}" y1="${G.beatTop - 4.5}" y2="${G.beatTop - 4.5}"/><text class="dlabel" x="${G.x0 - 8}" y="${G.beatTop + 10}">BEAT</text>`);
     if (selBar >= 0) {
-      o.push(`<rect class="band" opacity="0.08" x="${f1(X(selBar * m))}" y="${G.beatTop}" width="${f1(m * G.ppb)}" height="${bottom - G.beatTop}"/>`);
-      for (let s = 1; s < 16; s++) { const x = f1(X(selBar * m + s / 4)); o.push(`<line class="stepgrid" x1="${x}" x2="${x}" y1="${G.drumTop}" y2="${bottom}" ${s % 4 ? '' : 'opacity=".5"'}/>`); }
+      o.push(`<rect class="band" opacity="0.08" x="${f1(X(selBar * m))}" y="${G.beatTop}" width="${f1(selBars.length * m * G.ppb)}" height="${bottom - G.beatTop}"/>`);
+      for (const sb of selBars) for (let s = 1; s < 16; s++) { const x = f1(X(sb * m + s / 4)); o.push(`<line class="stepgrid" x1="${x}" x2="${x}" y1="${G.drumTop}" y2="${bottom}" ${s % 4 ? '' : 'opacity=".5"'}/>`); }
     }
     for (let bar = 0; bar < song.bars; bar++) {
       const pid = dp.bars[bar], P = pid ? dp.patterns[pid] : null, x = X(bar * m), w = m * G.ppb;
-      const cls = ['beat', pid ? '' : 'none', bar === selBar ? 'on' : '', pid && pid === selPid && bar !== selBar ? 'same' : ''].join(' ');
+      const inSel = selBars.includes(bar), cls = ['beat', pid ? '' : 'none', inSel ? 'on' : '', pid && pid === selPid && !inSel ? 'same' : ''].join(' ');
       o.push(`<g class="${cls}" data-beat="${bar}"><rect class="bbox" x="${f1(x + 1)}" y="${G.beatTop}" width="${f1(w - 2)}" height="14"/><text class="bname" x="${f1(x + 5)}" y="${G.beatTop + 10.5}">${pid ? esc(w > 64 ? `${pid} · ${P.name.toUpperCase()}` : pid) : '—'}</text></g>`);
     }
     dp.kit.forEach((kd, i) => {
@@ -1023,7 +1055,8 @@ function renderPanel() {
   else if (sel.kind === 'note') h = panelNote();
   else if (sel.kind === 'moment') h = panelMoment(chordById(sel.cid));
   else if (sel.kind === 'drum') h = panelDrumRow(sel.i);
-  else if (sel.kind === 'dbar') h = panelBeat(sel.bar);
+  else if (sel.kind === 'dbar') h = panelBeat();
+  else if (sel.kind === 'bars') h = panelBars();
   panel.innerHTML = h;
   panel.scrollTop = same ? scroll : 0;
   renderPanel.lastKey = JSON.stringify(sel);
@@ -1034,9 +1067,10 @@ function panelSong() {
   let h = crumbs([['Song', 'sel.song']]);
   h += head('Song', titleIn('song.title', song.title), [['Key', `${pcName(song.tonic)} ${md.mode.toLowerCase()}`], ['Tempo', `${song.bpm} bpm · ${song.meter}/4`], ['Length', `${plural(song.bars, 'bar')} · ${fmtTime(total() * bsec())}`], ['Channels', song.parts.map(p => esc(p.name)).join(', ')]]);
   h += sec('Mood', `<div class="modes">${MOODS.map(m => `<button class="mrow" data-act="song.mood" data-v="${m.id}" aria-pressed="${m.id === song.mood}"><i class="led"></i><b>${m.name}</b><span>${m.mode.toLowerCase()}</span></button>`).join('')}</div>`, 'refits every chord and note');
-  h += sec('Key note', `<div class="keys">${SHARP.map((n, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="song.tonic" data-v="${i}" aria-pressed="${i === song.tonic}">${n}</button>`).join('')}</div>`, 'moves everything');
+  h += sec('Key note', `<div class="keys">${tonicNames().map((n, i) => `<button class="${[1, 3, 6, 8, 10].includes(i) ? 'bk' : ''}" data-act="song.tonic" data-v="${i}" aria-pressed="${i === song.tonic}">${n}</button>`).join('')}</div>`, 'moves everything');
   h += sec('Tempo', rng('song.bpm', 'Tempo', 40, 160, 1, song.bpm));
-  h += sec('Length', stepper('song.bars', '', `${plural(song.bars, 'bar')} · ${fmtTime(total() * bsec())}`, ['One bar shorter', 'One bar longer']));
+  h += sec('Length', `<div class="stepper"><button data-act="song.bars" data-v="-1" aria-label="One bar shorter" title="Remove the last bar">−</button><input class="exact" id="song-bars" data-exact="song.bars" value="${song.bars}" aria-label="Length in bars: type a number" title="Type a number of bars" spellcheck="false"><span>${song.bars === 1 ? 'bar' : 'bars'} · ${fmtTime(total() * bsec())}</span><button data-act="song.bars" data-v="1" aria-label="One bar longer" title="Add a bar: each strip repeats its last chord">+</button></div>
+    <p class="note">Only this, a strip's + and the bar commands (drag across the ruler) change the length.</p>`, 'bars');
   h += sec('Chords', `<div class="seg">${LOOPS.map(([nm, dg], i) => `<button data-act="song.loop" data-v="${i}" title="${dg.map(d => chordName(triadFix(triadAt(d)))).join(' ')}">${nm}</button>`).join('')}</div>
     ${song.tracks.map(tr => `<div class="row" style="align-items:start"><span class="rl" style="padding-top:6px">${tr === mainTrack() ? 'Song' : esc(tr.name)}</span><div class="nchips">${tr.chords.map(c => `<button class="nchip" data-act="sel.moment" data-cid="${c.id}" title="${barPos(c.at)} · ${plural(c.len, 'beat')} · ${FAMW[feel(c)[1]]}"><i class="sq f-${feel(c)[1]}"></i> ${chordName(c)}</button>`).join('')}</div></div>`).join('')}
     ${LEGEND}<p class="note">Click a chord to change it, then ← → to walk along the strip.</p>`, 'loops set the song strip');
@@ -1168,7 +1202,7 @@ function anyGrid(c) {
   const fit = new Set();
   for (let d = 0; d < 7; d++) { const t = triadAt(d); fit.add(t.root + ':' + t.q); fit.add(t.root + ':' + t.q7); }
   const bk = r => [1, 3, 6, 8, 10].includes(r) ? 'bk' : '';
-  let h = '<div class="anygrid"><span></span>' + SHARP.map(n => `<span class="h">${n}</span>`).join('');
+  let h = '<div class="anygrid"><span></span>' + Array.from({ length: 12 }, (_, r) => `<span class="h">${pcName(r)}</span>`).join('');
   for (const [q, l] of [['', 'Major'], ['m', 'Minor'], ['7', '7th'], ['dim', 'Dim']]) {
     h += `<span class="rl">${l}</span>`;
     for (let r = 0; r < 12; r++) {
@@ -1216,18 +1250,22 @@ function seqRows(dp, P, act, extra = '') {
   return `<div class="seqrow"><span></span><div class="seqhead">${[1, 2, 3, 4].map(b => `<span>${b}</span>`).join('')}</div></div>`
     + dp.kit.map((kd, r) => `<div class="seqrow"><button class="rl" data-act="sel.drum" data-i="${r}" title="${esc(kd.name)}: sound and level">${esc(kd.name)}</button><div class="seq" role="group" aria-label="${esc(kd.name)}, 16 steps">${P.rows[r].map((on, s) => `<button data-act="${act}" data-r="${r}" data-v="${s}" ${extra} aria-pressed="${on}" aria-label="${esc(kd.name)} step ${s + 1}"></button>`).join('')}</div></div>`).join('');
 }
-function panelBeat(bar) {
-  const dp = drumsPart(), pid = dp.bars[bar], P = pid ? dp.patterns[pid] : null, users = pid ? barsUsing(dp, pid) : [];
-  let h = crumbs([['Song', 'sel.song'], [esc(dp.name), 'sel.part', `data-id="${dp.id}"`], [`Bar ${bar + 1}`, 'noop']]);
-  h += head('Beat', `Bar ${bar + 1}`, [['Pattern', P ? `${pid} · ${esc(P.name)}` : 'none: silent'], ['Shared', users.length > 1 ? `with ${fmtBars(users.filter(x => x !== bar))}` : P ? 'this bar only' : '—'], ['Rows', dp.kit.map(k => esc(k.name)).join(', ')]], `DRUMS/BAR ${pad2(bar + 1)}`);
+function panelBeat() {
+  const dp = drumsPart(), list = dbarList(), pid = dbarPid(), P = pid ? dp.patterns[pid] : null, users = pid ? barsUsing(dp, pid) : [];
+  const others = users.filter(x => !list.includes(x)), one = list.length === 1, lab = barsLabel(list);
+  let h = crumbs([['Song', 'sel.song'], [esc(dp.name), 'sel.part', `data-id="${dp.id}"`], [lab, 'noop']]);
+  const ids = [...new Set(list.map(b => dp.bars[b]))];
+  h += head('Beat', lab, [['Pattern', pid === undefined ? `mixed: ${ids.map(x => x ?? '—').join(', ')}` : P ? `${pid} · ${esc(P.name)}` : 'none: silent'], ['Shared', others.length ? `with ${fmtBars(others)}` : P ? (one ? 'this bar only' : 'these bars only') : '—'], ['Rows', dp.kit.map(k => esc(k.name)).join(', ')]],
+    `DRUMS/${one ? 'BAR ' + pad2(list[0] + 1) : `BARS ${pad2(list[0] + 1)}–${pad2(list[list.length - 1] + 1)}`}`);
   const opts = [['', 'None'], ...Object.keys(dp.patterns).map(k => [k, `${k} · ${esc(dp.patterns[k].name)}`]), ['new', '+ New']];
-  h += sec('Plays', seg('beat.assign', opts, pid ?? ''), 'pick this bar’s pattern');
+  h += sec('Plays', seg('beat.assign', opts, pid === undefined ? '-' : pid ?? ''), one ? 'pick this bar’s pattern' : `sets all ${list.length} bars`);
   if (P) {
-    h += sec(`Pattern ${pid} · ${esc(P.name)}`, seqRows(dp, P, 'beat.step')
-      + `<div class="acts">${users.length > 1 ? `<button class="btn" data-act="beat.own" title="Copy the pattern for this bar only">Make bar ${bar + 1} its own</button>` : ''}<button class="btn" data-act="beat.everywhere">Use in every bar</button></div>`,
-      users.length > 1 ? `edits ${fmtBars(users)}` : `edits bar ${bar + 1} only`);
+    h += sec(`Pattern ${pid}`, `<div class="row"><label for="beat-name">Name</label><input class="inline-in" id="beat-name" data-change="beat.name" value="${esc(P.name)}" spellcheck="false" aria-label="Pattern ${pid} name"></div>` + seqRows(dp, P, 'beat.step')
+      + `<div class="acts">${others.length ? `<button class="btn" data-act="beat.own" title="Copy the pattern for ${one ? 'this bar' : 'these bars'} only">Make ${one ? `bar ${list[0] + 1} its own` : `bars ${list[0] + 1}–${list[list.length - 1] + 1} their own`}</button>` : ''}<button class="btn" data-act="beat.everywhere">Use in every bar</button></div>`,
+      others.length ? `edits ${fmtBars(users)}` : `edits ${fmtBars(list)} only`);
     h += sec('Start from', seg('beat.preset', Object.keys(BEATS).map(k => [k, k]), ''), `replaces pattern ${pid}`);
-  } else h += `<p class="note">Nothing plays in this bar. Pick a pattern above, or + New for an empty one.</p>`;
+  } else if (pid === undefined) h += `<p class="note">These bars play different patterns. Pick one above to set them all; drag across the BEAT row to select bars.</p>`;
+  else h += `<p class="note">Nothing plays in ${one ? 'this bar' : 'these bars'}. Pick a pattern above, or + New for an empty one.</p>`;
   return h;
 }
 function panelDrumRow(i) {
@@ -1255,7 +1293,7 @@ function melText(m) {
   const o = []; let t = m.notes[0]?.at ?? 0;
   for (const n of m.notes) {
     if (n.at > t + 1e-6) o.push(`r ${num(n.at - t)}`);
-    o.push(`${pName(n.p).replace('♯', '#')} ${num(n.len)}${Math.abs(n.slide - 0.04) > 1e-3 ? '~' + num(n.slide) : ''}`);
+    o.push(`${pName(n.p).replace(/♯/g, '#').replace(/♭/g, 'b')} ${num(n.len)}${Math.abs(n.slide - 0.04) > 1e-3 ? '~' + num(n.slide) : ''}`);
     t = n.at + n.len;
   }
   return o.join(', ');
@@ -1263,7 +1301,7 @@ function melText(m) {
 function parseMel(txt, start) {
   const notes = []; let t = start;
   for (const tok of txt.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)) {
-    const m = /^(r|[A-Ga-g][#♯b♭]?-?\d)\s+(\d*\.?\d+)(?:\s*~\s*(\d*\.?\d+))?$/.exec(tok);
+    const m = /^(r|[A-Ga-g](?:[#♯]{1,2}|[b♭]{1,2})?-?\d)\s+(\d*\.?\d+)(?:\s*~\s*(\d*\.?\d+))?$/.exec(tok);
     if (!m) return { err: `Couldn't read "${tok}". Write a note and a length in beats, like F#5 1.5, or r 1 for a rest.` };
     const len = +m[2];
     if (m[1] !== 'r') { const p = parsePitch(m[1]); if (p == null) return { err: `"${m[1]}" isn't a note name.` }; notes.push(N(t, p, len, m[3] != null ? +m[3] : 0.04)); }
@@ -1279,12 +1317,13 @@ function renderHints() {
   if (tool === 'draw') t = `<b>DRAW · ${esc((drawPart()?.name ?? '—').toUpperCase())}</b>  drag to write notes · snaps to key and beat · ${k('⇧')}any note · ${k('⌥')}erase · ${k('1 5')}length · ${k('Esc')}done`;
   else if (sel?.kind === 'note') t = `<b>NOTE</b>  ${k('↑ ↓')}step in key · ${k('⇧')}octave · ${k('⌥')}semitone · drag to move · ${k('← →')}along the line · ${k('⌫')}remove this note only · ${k('Esc')}moment`;
   else if (sel?.kind === 'moment') t = `<b>MOMENT</b>  pick in the chord matrix · ${k('← →')}other chords on this strip · drag a right edge to move the change · ${k('⌫')}remove · ${k('Esc')}back`;
+  else if (sel?.kind === 'bars') t = `<b>${barsLabel(range(...barsSel())).toUpperCase()}</b>  ${k('⌘D')}repeat · ${k('⌘C')}copy · ${k('⌘V')}paste here · ${k('⌫')}delete bars · ⇧-click the ruler to extend · ${k('Esc')}song`;
   else if (sel?.kind === 'line') t = `<b>LINE</b>  click a note on the line to edit it · ${k('Esc')}channel`;
   else if (sel?.kind === 'part') t = `<b>CHANNEL</b>  settings on the right · click a line to edit a note · ${k('Esc')}song`;
   else if (sel?.kind === 'drum') t = `<b>DRUM ROW</b>  sound and level on the right · click a bar in the BEAT row to edit hits · ${k('Esc')}back`;
   else if (sel?.kind === 'dbar') {
-    const dp = drumsPart(), pid = dp.bars[sel.bar], users = pid ? barsUsing(dp, pid) : [];
-    t = `<b>BEAT · BAR ${sel.bar + 1}</b>  click cells in the rows to add or remove hits${users.length > 1 ? ` · pattern ${pid} also plays in the outlined bars` : ''} · ${k('← →')}other bars · ${k('⌫')}empty this bar · ${k('Esc')}back`;
+    const dp = drumsPart(), pid = dbarPid(), list = dbarList(), others = pid ? barsUsing(dp, pid).filter(x => !list.includes(x)) : [];
+    t = `<b>BEAT · ${barsLabel(list).toUpperCase()}</b>  click cells in the rows to add or remove hits${others.length ? ` · pattern ${pid} also plays in the outlined bars` : ''} · drag across the BEAT row for several bars · ${k('← →')}other bars · ${k('⌫')}empty ${list.length > 1 ? 'these bars' : 'this bar'} · ${k('Esc')}back`;
   } else t = `<b>READY</b>  click a line to edit a note · click a chord above the lines · ${k('D')}draw a melody · ${k('Space')}play · Manual explains the rest`;
   $('hints').innerHTML = t;
 }
@@ -1346,7 +1385,8 @@ function deleteSel() {
       toast(`${L.part.name} L${L.li + 1} rests here; the chord keeps its other notes`);
     }
   } else if (sel?.kind === 'moment') removeChord(chordById(sel.cid));
-  else if (sel?.kind === 'dbar') { const dp = drumsPart(); if (dp.bars[sel.bar]) change('Empty bar', () => { dp.bars[sel.bar] = null; }); }
+  else if (sel?.kind === 'dbar') { const dp = drumsPart(), list = dbarList(); if (list.some(b => dp.bars[b])) change('Empty bars', () => { for (const b of list) dp.bars[b] = null; }); }
+  else if (sel?.kind === 'bars') BARS_ACT.delete();
   else if (sel?.kind === 'drum') toast('To silence a drum row, mute it; to drop it, Remove row');
   else if (sel) toast('Select a note, a chord or a bar of drums to remove it');
 }
@@ -1452,6 +1492,122 @@ function melodyFor(part, b) {
   const m = { id: uid(), name: ms.length ? `Melody ${ms.length + 1}` : 'Melody', part: part.id, plays: [{ line: 0, shift: 'same' }], notes: [] };
   song.melodies.push(m); return m;
 }
+// ===================================================================== bar ranges: repeat, copy, paste, delete
+// A range takes every strip's chords (cut at its edges), melody notes that start in it (with their lines and
+// overrides) and drum bars. Chord pieces cut at an edge carry their original's id in .origin, so pieces that
+// end up side by side again join back into one chord.
+let barClip = null;
+const barsSel = () => sel?.kind === 'bars' ? [Math.min(sel.a, sel.b), Math.max(sel.a, sel.b)] : null;
+function splitAt(tr, t) {
+  const i = tr.chords.findIndex(c => c.at < t - 1e-6 && c.at + c.len > t + 1e-6); if (i < 0) return;
+  const c = tr.chords[i]; c.origin = c.origin ?? c.id;
+  const n = copyChord(c, t, c.at + c.len - t); c.len = t - c.at; tr.chords.splice(i + 1, 0, n);
+}
+function mergeSplits(tr) {
+  const same = (x, y) => x.origin && x.origin === y.origin && x.root === y.root && x.q === y.q && x.bass === y.bass && x.move === y.move && x.glide === y.glide && JSON.stringify(x.over) === JSON.stringify(y.over);
+  const out = [];
+  for (const c of tr.chords.sort((x, y) => x.at - y.at)) { const p = out[out.length - 1]; if (p && same(p, c) && Math.abs(p.at + p.len - c.at) < 1e-6) p.len += c.len; else out.push(c); }
+  out.forEach(c => delete c.origin); tr.chords = out;
+}
+function takeBars(a, b) {
+  const m = song.meter, A = a * m, B = (b + 1) * m, dp = drumsPart(), tracks = {};
+  for (const tr of song.tracks) tracks[tr.id] = tr.chords.filter(c => c.at < B - 1e-6 && c.at + c.len > A + 1e-6)
+    .map(c => { const s0 = Math.max(c.at, A), e0 = Math.min(c.at + c.len, B), x = copyChord(c, s0 - A, e0 - s0); x.origin = c.origin ?? c.id; return x; });
+  const mels = song.melodies.map(mm => ({ id: mm.id, name: mm.name, part: mm.part, plays: mm.plays.map(pl => ({ line: pl.line, shift: pl.shift })),
+    notes: mm.notes.filter(n => n.at >= A - 1e-6 && n.at < B - 1e-6).map(n => ({ at: n.at - A, p: n.p, len: Math.min(n.len, B - n.at), slide: n.slide,
+      over: Object.fromEntries(mm.plays.filter(pl => pl.over?.[n.id] != null).map(pl => [pl.line, pl.over[n.id]])), out: mm.plays.filter(pl => pl.out?.[n.id]).map(pl => pl.line) })) })).filter(x => x.notes.length);
+  return { bars: b - a + 1, tracks, mels, drums: dp ? dp.bars.slice(a, b + 1) : null };
+}
+function cutNotes(A, B) {   // notes starting in [A, B) go; notes running into A end there
+  for (const mm of song.melodies) mm.notes = mm.notes.filter(n => !(n.at >= A - 1e-6 && n.at < B - 1e-6)).map(n => { if (n.at < A && n.at + n.len > A + 1e-6) n.len = A - n.at; return n; });
+}
+function layNotes(clip, A) {
+  for (const cm of clip.mels) {
+    let mm = song.melodies.find(x => x.id === cm.id);
+    if (!mm) { const p = partById(cm.part); if (!p || p.role !== 'melody') continue; mm = { id: uid(), name: cm.name, part: cm.part, plays: cm.plays.filter(pl => pl.line < p.lines).map(pl => ({ ...pl })), notes: [] }; if (!mm.plays.length) continue; song.melodies.push(mm); }
+    for (const cn of cm.notes) {
+      const n = N(A + cn.at, cn.p, cn.len, cn.slide); mm.notes.push(n);
+      for (const [li, v] of Object.entries(cn.over)) { const pl = playOf(mm, +li); if (pl) (pl.over = pl.over || {})[n.id] = v; }
+      for (const li of cn.out) { const pl = playOf(mm, li); if (pl) (pl.out = pl.out || {})[n.id] = true; }
+    }
+    mm.notes.sort((x, y) => x.at - y.at);
+  }
+}
+const clipChords = (clip, tr, A) => (clip.tracks[tr.id] || []).map(c => { const x = copyChord(c, A + c.at, c.len); x.origin = c.origin; return x; });
+function insertBars(pb, clip) {
+  const m = song.meter, P = pb * m, L = clip.bars * m, dp = drumsPart();
+  for (const tr of song.tracks) {
+    splitAt(tr, P);
+    for (const c of tr.chords) if (c.at >= P - 1e-6) c.at += L;
+    let ins = clipChords(clip, tr, P);
+    if (!ins.length) ins = [copyChord(chordAt(P - 0.5, tr), P, L)];
+    tr.chords.push(...ins); mergeSplits(tr);
+  }
+  for (const mm of song.melodies) for (const n of mm.notes) { if (n.at >= P - 1e-6) n.at += L; else if (n.at + n.len > P + 1e-6) n.len = P - n.at; }
+  layNotes(clip, P);
+  if (dp) dp.bars.splice(pb, 0, ...(clip.drums ?? []).map(x => (x && dp.patterns[x] ? x : null)).concat(Array(clip.bars).fill(null)).slice(0, clip.bars));
+  for (const p of song.parts) { if (p.from >= P - 1e-6 && p.from > 0) p.from += L; if (p.to != null && p.to >= P - 1e-6) p.to += L; }
+  song.bars += clip.bars; fitAll();
+}
+function deleteBars(a, b) {
+  const m = song.meter, A = a * m, B = (b + 1) * m, L = B - A, dp = drumsPart();
+  for (const tr of song.tracks) {
+    splitAt(tr, A); splitAt(tr, B);
+    tr.chords = tr.chords.filter(c => !(c.at >= A - 1e-6 && c.at < B - 1e-6));
+    for (const c of tr.chords) if (c.at >= B - 1e-6) c.at -= L;
+    mergeSplits(tr);
+  }
+  cutNotes(A, B);
+  for (const mm of song.melodies) for (const n of mm.notes) if (n.at >= B - 1e-6) n.at -= L;
+  song.melodies = song.melodies.filter(mm => mm.notes.length);
+  if (dp) dp.bars.splice(a, b - a + 1);
+  for (const p of song.parts) {
+    p.from = p.from >= B ? p.from - L : Math.min(p.from, A);
+    if (p.to != null) { p.to = p.to >= B ? p.to - L : Math.min(p.to, A); if (p.to <= p.from) p.to = p.from + m; }
+  }
+  song.bars -= b - a + 1; fitAll();
+}
+function pasteBars(a, clip) {
+  const m = song.meter, A = a * m, B = A + clip.bars * m, dp = drumsPart();
+  if (a + clip.bars > song.bars) resizeSong(a + clip.bars);
+  for (const tr of song.tracks) {
+    if (!clip.tracks[tr.id]) continue;
+    splitAt(tr, A); splitAt(tr, B);
+    tr.chords = tr.chords.filter(c => !(c.at >= A - 1e-6 && c.at < B - 1e-6)).concat(clipChords(clip, tr, A));
+    mergeSplits(tr);
+  }
+  cutNotes(A, B); layNotes(clip, A);
+  if (dp && clip.drums) clip.drums.forEach((x, i) => { dp.bars[a + i] = x && dp.patterns[x] ? x : null; });
+}
+const BARS_ACT = {
+  repeat() { const [a, b] = barsSel(), n = b - a + 1; change('Repeat bars', () => { insertBars(b + 1, takeBars(a, b)); sel = { kind: 'bars', a: b + 1, b: b + n }; }); toast(`Repeated ${fmtBars(range(a, b))} after ${n > 1 ? 'them' : 'it'}: the song is ${plural(song.bars, 'bar')} now`); },
+  copy() { const [a, b] = barsSel(); barClip = takeBars(a, b); toast(`Copied ${fmtBars(range(a, b))}: select a bar on the ruler and ⌘V to paste`); },
+  paste() {
+    if (!barClip) { toast('Nothing copied yet: select bars on the ruler, then ⌘C'); return; }
+    const [a] = barsSel(), n = barClip.bars; change('Paste bars', () => { pasteBars(a, barClip); sel = { kind: 'bars', a, b: a + n - 1 }; });
+    toast(`Pasted ${plural(n, 'bar')} over ${fmtBars(range(a, a + n - 1))}`);
+  },
+  delete() {
+    const [a, b] = barsSel();
+    if (b - a + 1 >= song.bars) { toast('A song keeps at least 1 bar'); return; }
+    change('Delete bars', () => { deleteBars(a, b); sel = null; });
+    toast(`Deleted ${fmtBars(range(a, b))} · ⌘Z brings ${b > a ? 'them' : 'it'} back`, 4200);
+  },
+  clear() { const [a, b] = barsSel(); change('Clear melodies', () => { cutNotes(a * song.meter, (b + 1) * song.meter); song.melodies = song.melodies.filter(mm => mm.notes.length); }); },
+};
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+function panelBars() {
+  const [a, b] = barsSel(), n = b - a + 1, m = song.meter, A = a * m, B = (b + 1) * m, dp = drumsPart(), lab = barsLabel(range(a, b));
+  const chords = mainTrack().chords.filter(c => c.at < B - 1e-6 && c.at + c.len > A + 1e-6).map(chordName).join(' ');
+  const notes = song.melodies.reduce((k, mm) => k + mm.notes.filter(x => x.at >= A - 1e-6 && x.at < B - 1e-6).length, 0);
+  let h = crumbs([['Song', 'sel.song'], [lab, 'noop']]);
+  h += head('Bars', lab, [['Length', `${plural(n, 'bar')} · ${fmtTime(n * m * bsec())}`], ['Chords', esc(chords)], ['Notes', notes ? plural(notes, 'note') : 'none'], ...(dp ? [['Drums', dp.bars.slice(a, b + 1).map(x => x ?? '—').join(' ')]] : [])], `BARS ${pad2(a + 1)}–${pad2(b + 1)}`);
+  h += sec('Bars', `<div class="acts"><button class="btn" data-act="bars.repeat" title="Insert a copy right after; everything after moves right">Repeat <kbd>⌘D</kbd></button><button class="btn" data-act="bars.copy">Copy <kbd>⌘C</kbd></button>
+    <button class="btn" data-act="bars.paste" ${barClip ? `title="Overwrite from bar ${a + 1} with the ${plural(barClip.bars, 'bar')} you copied"` : 'disabled title="Copy bars first"'}>Paste here <kbd>⌘V</kbd></button></div>
+    <div class="acts"><button class="btn warn" data-act="bars.delete" ${n >= song.bars ? 'disabled title="A song keeps at least 1 bar"' : 'title="Remove these bars; everything after moves left"'}>Delete bars <kbd>⌫</kbd></button><button class="btn warn" data-act="bars.clear" ${notes ? '' : 'disabled'}>Clear melodies</button></div>
+    <p class="note">Takes every strip's chords (cut at the edges), the melody notes that start here, and the drum bars. Channels' entry and exit points move with them. Shift-click the ruler to extend.</p>`, barClip ? `copied: ${plural(barClip.bars, 'bar')}` : '');
+  return h;
+}
 const nextLetter = dp => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !dp.patterns[l]);
 const pruneTracks = () => { const main = song.tracks[0]; song.tracks = song.tracks.filter(t => t === main || song.parts.some(q => hasChords(q) && q.follows === t.id)); };
 const sharedWarned = new Set();
@@ -1552,25 +1708,28 @@ const ACT = {
   'chord.move'(d) { change('How lines move', () => { const c = chordById(sel.cid); c.move = d.v === 'part' ? null : d.v; if (c.move && c.glide == null) c.glide = 0.45; }); },
   'chord.hear'() { hearChord(chordById(sel.cid), true); },
   'chord.add'() { addChordAfter(trackOfChord(sel.cid)); },
+  'bars.repeat'() { BARS_ACT.repeat(); }, 'bars.copy'() { BARS_ACT.copy(); renderPanel(); }, 'bars.paste'() { BARS_ACT.paste(); }, 'bars.delete'() { BARS_ACT.delete(); }, 'bars.clear'() { BARS_ACT.clear(); },
   'beat.assign'(d) {
-    const dp = drumsPart(), bar = sel.bar;
+    const dp = drumsPart(), list = dbarList();
     change('Bar pattern', () => {
-      if (d.v === 'new') { const l = nextLetter(dp); dp.patterns[l] = { name: `Pattern ${l}`, rows: dp.kit.map(() => stepsOf([])) }; dp.bars[bar] = l; }
-      else dp.bars[bar] = d.v || null;
+      let v = d.v || null;
+      if (d.v === 'new') { v = nextLetter(dp); dp.patterns[v] = { name: `Pattern ${v}`, rows: dp.kit.map(() => stepsOf([])) }; }
+      for (const b of list) dp.bars[b] = v;
     });
   },
   'beat.step'(d) {
-    const dp = drumsPart(), pid = dp.bars[sel.bar], r = dp.patterns[pid].rows[+d.r];
+    const dp = drumsPart(), pid = dbarPid(), r = dp.patterns[pid].rows[+d.r];
     change('Drum hit', () => { r[+d.v] = !r[+d.v]; });
     if (r[+d.v]) hearDrum(dp.kit[+d.r]);
   },
   'beat.own'() {
-    const dp = drumsPart(), bar = sel.bar, pid = dp.bars[bar], l = nextLetter(dp);
-    change('Bar its own', () => { dp.patterns[l] = { name: `Bar ${bar + 1}`, rows: JSON.parse(JSON.stringify(dp.patterns[pid].rows)) }; dp.bars[bar] = l; });
-    toast(`Bar ${bar + 1} now plays its own copy (${l}). Changes here leave the other bars alone.`, 4000);
+    const dp = drumsPart(), list = dbarList(), pid = dbarPid(), l = nextLetter(dp), pn = dp.patterns[pid].name, stem = pn.replace(/\s+\d+$/, ''), base = Object.values(dp.patterns).some(P => P.name === stem) ? stem : pn;
+    let k = 2; while (Object.values(dp.patterns).some(P => P.name === `${base} ${k}`)) k++;
+    change('Bars their own', () => { dp.patterns[l] = { name: `${base} ${k}`, rows: JSON.parse(JSON.stringify(dp.patterns[pid].rows)) }; for (const b of list) dp.bars[b] = l; });
+    toast(`${barsLabel(list)} now ${list.length > 1 ? 'play' : 'plays'} their own copy (${l} · ${base} ${k}). Changes here leave the other bars alone.`, 4000);
   },
-  'beat.everywhere'() { const dp = drumsPart(), pid = dp.bars[sel.bar]; change('Pattern everywhere', () => { dp.bars = dp.bars.map(() => pid); }); },
-  'beat.preset'(d) { const dp = drumsPart(), pid = dp.bars[sel.bar]; change('Start from beat', () => { dp.patterns[pid].rows = presetRows(d.v, dp.kit); }); },
+  'beat.everywhere'() { const dp = drumsPart(), pid = dbarPid(); change('Pattern everywhere', () => { dp.bars = dp.bars.map(() => pid); }); },
+  'beat.preset'(d) { const dp = drumsPart(), pid = dbarPid(); change('Start from beat', () => { dp.patterns[pid].rows = presetRows(d.v, dp.kit); }); },
   'drum.sound'(d) { const kd = drumsPart().kit[+d.i]; change('Drum sound', () => { kd.sound = d.v; }); hearDrum(kd); },
   'drum.addRow'(d) {
     const dp = drumsPart(), row = kitRow(d.v), same = dp.kit.filter(k => k.type === d.v).length;
@@ -1585,7 +1744,7 @@ const CHANGE = {
   'song.title'(v) { change('Rename', () => { song.title = v.trim() || 'Untitled'; }); },
   'part.name'(v, d) { change('Rename channel', () => { const p = partById(d.id); p.name = v.trim() || 'Channel'; const t = song.tracks.find(x => x.owner === p.id); if (t) t.name = p.name; }); },
   'mel.name'(v, d) { change('Rename melody', () => { song.melodies.find(m => m.id === d.mel).name = v.trim() || 'Melody'; }); },
-  'beat.name'(v) { const dp = drumsPart(); change('Rename pattern', () => { dp.patterns[dp.bars[sel.bar]].name = v.trim() || 'Pattern'; }); },
+  'beat.name'(v) { const dp = drumsPart(), pid = dbarPid(); if (pid) change('Rename pattern', () => { dp.patterns[pid].name = v.trim() || 'Pattern'; }); },
   'mel.shift'(v, d) { change('Plays on', () => { const pl = song.melodies.find(m => m.id === d.mel).plays.find(x => x.line === +d.i); pl.shift = v; delete pl.over; delete pl.out; }); },
   'mel.text'(v, d) {
     const m = song.melodies.find(x => x.id === d.mel), r = parseMel(v, m.notes[0]?.at ?? 0);
@@ -1633,6 +1792,7 @@ panel.addEventListener('change', e => {
   if (el.dataset.exact) {
     const act = el.dataset.exact;
     if (act === 'note.pitch') { const p = parsePitch(el.value); if (p == null) { toast('Type a note name like D5 or F#4'); renderPanel(); return; } change('Change note', () => pitchEdit('abs', 0, p)); return; }
+    if (act === 'song.bars') { const v = parseInt(el.value, 10); if (!(v >= 1)) { toast('Type a number of bars, like 16'); renderPanel(); return; } if (v !== song.bars) change('Length', () => resizeSong(v)); else renderPanel(); return; }
     const v = PARSE[act] ? PARSE[act](el.value) : parseFloat(el.value);
     if (v == null || !Number.isFinite(v)) { toast("That value didn't read as a number"); renderPanel(); return; }
     change('Set value', () => SLIDE[act](v, el.dataset));
@@ -1697,7 +1857,7 @@ svg.addEventListener('pointerdown', e => {
   if (d.add) return addChordAfter(trackById(d.add));
   if (d.edge != null) { const [tid, i] = d.edge.split(':'); return beginEdge(e, trackById(tid), +i); }
   if (d.chord) { sel = { kind: 'moment', cid: d.chord }; renderAll(); hearChord(chordById(d.chord)); return; }
-  if (d.beat != null) { sel = { kind: 'dbar', bar: +d.beat }; renderAll(); return; }
+  if (d.beat != null) return beginBeatRange(e, +d.beat);
   if (d.drumlabel != null) { sel = { kind: 'drum', i: +d.drumlabel }; renderAll(); hearDrum(drumsPart().kit[+d.drumlabel]); return; }
   if (d.drum != null) return drumDown(+d.drum, p);
   if (tool === 'draw' && inPlot(p)) { e.preventDefault(); return beginDraw(e, p); }
@@ -1713,10 +1873,17 @@ function capture(e, move, up) {
   svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', u); svg.addEventListener('pointercancel', u);
 }
 function refresh() { SCALE = scaleSet(); compiled = compile(); renderScore(); }
+// The ruler: a click moves the playhead; a drag selects whole bars; shift-click extends the bars.
 function beginSeek(e, p) {
-  const go = q => { playhead = clamp(Math.round(beatAt(q.x)), 0, total()); updatePlayhead(); };
-  go(p);
-  capture(e, ev => go(pt(ev)), () => restartAtPlayhead());
+  const barOf = q => clamp(Math.floor(beatAt(q.x) / song.meter), 0, song.bars - 1), b0 = barOf(p);
+  if (e.shiftKey) { const cur = barsSel(), anchor = cur ? sel.a : Math.min(Math.floor(playhead / song.meter), song.bars - 1); sel = { kind: 'bars', a: anchor, b: b0 }; renderAll(); return; }
+  let ranging = false;
+  capture(e, ev => {
+    const q = pt(ev);
+    if (!ranging && Math.abs(q.x - p.x) < 5) return;
+    ranging = true;
+    const b = barOf(q); if (sel?.kind !== 'bars' || sel.a !== b0 || sel.b !== b) { sel = { kind: 'bars', a: b0, b }; renderAll(); }
+  }, () => { if (!ranging) { playhead = clamp(Math.round(beatAt(p.x)), 0, total()); updatePlayhead(); restartAtPlayhead(); } });
 }
 function beginEdge(e, tr, ci) {
   const c = tr.chords[ci], nx = tr.chords[ci + 1], end = nx.at + nx.len; let moved = false;
@@ -1727,17 +1894,25 @@ function beginEdge(e, tr, ci) {
     c.len = b - c.at; nx.at = b; nx.len = end - b; refresh();
   }, () => { if (moved) afterChange(); });
 }
+function beginBeatRange(e, bar) {
+  sel = { kind: 'dbar', bar }; renderAll();
+  capture(e, ev => {
+    const b = clamp(Math.floor(beatAt(pt(ev).x) / song.meter), 0, song.bars - 1), to = b === bar ? undefined : b;
+    if (to !== sel.to) { sel = to === undefined ? { kind: 'dbar', bar } : { kind: 'dbar', bar, to }; renderAll(); }
+  }, () => {});
+}
 function drumDown(i, p) {
   const dp = drumsPart(), b = beatAt(p.x); if (b < 0 || b >= total()) return;
   const bar = Math.floor(b / song.meter), step = clamp(Math.floor((b - bar * song.meter) * 4), 0, 15);
-  if (!(sel?.kind === 'dbar' && sel.bar === bar)) { sel = { kind: 'dbar', bar }; renderAll(); return; }
+  if (!(sel?.kind === 'dbar' && dbarList().includes(bar))) { sel = { kind: 'dbar', bar }; renderAll(); return; }
   const pid = dp.bars[bar];
   if (!pid) { toast(`Bar ${bar + 1} plays no pattern yet: pick one on the right`); return; }
   const r = dp.patterns[pid].rows[i];
   change('Drum hit', () => { r[step] = !r[step]; });
   if (r[step]) hearDrum(dp.kit[i]);
   const users = barsUsing(dp, pid);
-  if (users.length > 1 && !sharedWarned.has(pid)) { sharedWarned.add(pid); toast(`Pattern ${pid} also plays in ${fmtBars(users.filter(x => x !== bar))}, so they changed too. "Make bar ${bar + 1} its own" changes just this bar.`, 5600); }
+  const list = dbarList(), others = users.filter(x => !list.includes(x));
+  if (others.length && !sharedWarned.has(pid)) { sharedWarned.add(pid); toast(`Pattern ${pid} also plays in ${fmtBars(others)}, so they changed too. "Make ${list.length > 1 ? 'bars … their own' : `bar ${bar + 1} its own`}" changes just the selection.`, 5600); }
 }
 function beginNote(e, L, n, p) {
   sel = noteSel(L, n); renderAll(); hearPitch(L.part, n.p);
@@ -1813,6 +1988,7 @@ document.addEventListener('keydown', e => {
   const k = e.key, mod1 = e.metaKey || e.ctrlKey;
   if (k === ' ') { e.preventDefault(); ensureAudio(); playing ? pause() : play(); return; }
   if (mod1 && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? restore(redoStack, undoStack) : restore(undoStack, redoStack); return; }
+  if (mod1 && sel?.kind === 'bars' && ['c', 'v', 'd'].includes(k.toLowerCase())) { e.preventDefault(); BARS_ACT[{ c: 'copy', v: 'paste', d: 'repeat' }[k.toLowerCase()]](); if (k.toLowerCase() === 'c') renderPanel(); return; }
   if (mod1) return;
   if (k === 'd' || k === 'D' || k === 'p') { setTool('draw'); return; }
   if (k === 'v' || k === 'V') { setTool('select'); return; }
@@ -1822,6 +1998,7 @@ document.addEventListener('keydown', e => {
     if (sel?.kind === 'note') { const s = findSel(); momentFallback(s ? s.n.t0 : 0, s ? partTrack(s.L.part) : mainTrack()); }
     else if (sel?.kind === 'line') sel = { kind: 'part', part: sel.part };
     else if (sel?.kind === 'drum' || sel?.kind === 'dbar') sel = { kind: 'part', part: drumsPart().id };
+    else if (sel?.kind === 'bars') sel = null;
     else sel = null;
     renderAll(); return;
   }
@@ -1838,7 +2015,7 @@ document.addEventListener('keydown', e => {
     if (i >= 0 && i < tr.chords.length) { sel = { kind: 'moment', cid: tr.chords[i].id }; hearChord(tr.chords[i]); renderAll(); }
   }
   if (sel?.kind === 'dbar' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-    e.preventDefault(); const b = sel.bar + (k === 'ArrowRight' ? 1 : -1);
+    e.preventDefault(); const l = dbarList(), b = k === 'ArrowRight' ? l[l.length - 1] + 1 : l[0] - 1;
     if (b >= 0 && b < song.bars) { sel = { kind: 'dbar', bar: b }; renderAll(); }
   }
 });
