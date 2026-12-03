@@ -2,7 +2,7 @@
  * Musical typing (PLAN.md §9 "Inputs", §15 M7 acceptance: "while musical typing is on, no editor
  * shortcut fires from a letter key"). With the mode on, every letter (and Shift+letter) plays or
  * is swallowed: the piece, the selection and the undo history stay as they were and no moment is
- * added. With it off (`), a shortcut works again. Also: the indicator and octave (in the Live
+ * added, and the Music screen's tool stays. With it off (`), a shortcut works again. Also: the indicator and octave (in the Live
  * drawer), key repeat, window blur, text fields, ⌘/Ctrl shortcuts and Space.
  */
 
@@ -74,19 +74,16 @@ test('while musical typing is on, no editor shortcut fires from a letter key', a
   expect(ev).toContain('on72');
   expect(await held(page)).toEqual([]);
 
-  // Off with ` (still live): the indicator goes and C adds a chord at the playhead again.
+  // D (the Music screen's Draw tool) was swallowed too.
+  const draw = page.getByTestId('music-tool-draw');
+  await expect(draw).toHaveAttribute('aria-pressed', 'false');
+
+  // Off with ` (still live): the indicator goes and D picks Draw again.
   await page.keyboard.press('Backquote');
   await expect(page.getByTestId('typing-toggle')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('typing-octave')).toHaveCount(0);
-  await page.keyboard.press('c');
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => (window as unknown as LiveWindow).__algorhythms.store.getState().piece.moments.length,
-      ),
-    )
-    .toBe(before.moments + 1);
-  expect((await state(page)).selection).not.toBe(first);
+  await page.keyboard.press('d');
+  await expect(draw).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('octave keys, key repeat, blur, text fields and modified shortcuts', async ({ page }) => {

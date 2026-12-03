@@ -15,17 +15,24 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
 });
 
-/** An edit through the inspector (one history entry), then the title put back to Untitled. */
-async function editUnnamed(page: Page): Promise<void> {
+/** One history entry on the Music screen (a moment selected and deleted). */
+async function musicEdit(page: Page): Promise<void> {
+  const before = await page.evaluate(
+    () => window.__algorhythms!.store.getState().piece.moments.length,
+  );
   await page.evaluate(() => {
     const h = window.__algorhythms!;
-    const ms = h.store.getState().piece.moments;
-    h.actions.select([ms[0]!.id, ms[1]!.id]);
+    h.actions.select([h.store.getState().piece.moments[1]!.id]);
   });
-  await page.getByTestId('inspector').getByRole('button', { name: 'Mute all' }).click();
-  await expect(
-    page.getByTestId('inspector').getByRole('button', { name: 'Mute all' }),
-  ).toBeVisible();
+  await page.locator('body').press('Delete');
+  await expect
+    .poll(() => page.evaluate(() => window.__algorhythms!.store.getState().piece.moments.length))
+    .toBeLessThan(before);
+}
+
+/** An edit (one history entry), then the title put back to Untitled. */
+async function editUnnamed(page: Page): Promise<void> {
+  await musicEdit(page);
   await page.evaluate(() => {
     const h = window.__algorhythms!;
     const p = structuredClone(h.store.getState().piece);
@@ -131,12 +138,7 @@ test('an edited piece that kept its Surprise me title asks; an untouched one doe
   await openExample(page, 'kite-day');
   await expect(prompt(page)).toBeHidden();
   await generate();
-  await page.evaluate(() => {
-    const h = window.__algorhythms!;
-    const ms = h.store.getState().piece.moments;
-    h.actions.select([ms[0]!.id, ms[1]!.id]);
-  });
-  await page.getByTestId('inspector').getByRole('button', { name: 'Mute all' }).click();
+  await musicEdit(page);
   await openExample(page, 'harbour-song');
   await expect(prompt(page)).toBeVisible();
   await page.getByTestId('name-prompt-skip').click();
