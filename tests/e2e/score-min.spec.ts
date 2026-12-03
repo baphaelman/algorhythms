@@ -1,9 +1,9 @@
 /**
- * Score minimum height (build-log "Score minimum height", 2026-11-21): with the Sound drawer
- * (Master tab) or the Notes drawer open on a short window (one drawer at a time), the score canvas keeps its minimum
- * (`--score-min`: min(204px, 34vh) for the stage); the lanes keep 44 px; the drawer gives way and
- * scrolls inside itself; the plot
- * is never inverted (a line's y lies inside [padT, height − padB]). Chromium only.
+ * Score minimum height (build-log "Score minimum height", 2026-11-21; phase 2: the Music board):
+ * with the Sound drawer (Master tab) or the Channels drawer open on a short window (one drawer at
+ * a time), the Music board's score keeps its minimum; the drawer gives way and scrolls inside
+ * itself, below the board; the plot is never inverted (every line's first pitch lies inside the
+ * score box, higher pitches higher). Chromium only.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -11,26 +11,30 @@ import './app-hook';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium is enough here');
 
-interface ViewLite {
-  height: number;
-  padT: number;
-  padB: number;
-  pLo: number;
-  pHi: number;
+interface MusicHook {
+  layout(): { score: { x: number; y: number; w: number; h: number }; start: number };
+  at(t: number, p: number): { x: number; y: number };
+  rect(): { x: number; y: number; w: number; h: number };
 }
+type Win = Window & { __music: MusicHook };
 
-/** The last frame's view and the first segment pitch of every voice. */
+/** The score box (page px) and the page y of every voice's first pitch at the camera's start. */
 const frame = (page: Page) =>
   page.evaluate(() => {
-    const hook = window.__algorhythms! as unknown as {
-      frameStats: { view: ViewLite | null };
-      store: { getState(): { compiled: { voices: { segments: { p0: number }[] }[] } } };
+    const m = (window as unknown as Win).__music;
+    const r = m.rect();
+    const L = m.layout();
+    const pitches = window
+      .__algorhythms!.store.getState()
+      .compiled.voices.flatMap((x) =>
+        (x as unknown as { segments: { p0: number }[] }).segments.length
+          ? [(x as unknown as { segments: { p0: number }[] }).segments[0]!.p0]
+          : [],
+      );
+    return {
+      box: { top: r.y + L.score.y, bottom: r.y + L.score.y + L.score.h, h: L.score.h },
+      ys: pitches.map((p) => ({ p, y: m.at(L.start, p).y })),
     };
-    const v = hook.frameStats.view!;
-    const pitches = hook.store
-      .getState()
-      .compiled.voices.flatMap((x) => (x.segments.length ? [x.segments[0].p0] : []));
-    return { view: v, pitches };
   });
 
 const DRAWERS = {
@@ -57,29 +61,25 @@ for (const [width, height] of [
         await page.getByTestId('voices-toggle').click();
         await expect(page.locator('.voices-drawer')).toBeVisible();
       }
+      await page.waitForTimeout(200);
 
-      const minStage = Math.min(204, 0.34 * height);
-      await expect
-        .poll(() => page.locator('#score').evaluate((c) => c.clientHeight))
-        .toBeGreaterThanOrEqual(Math.floor(minStage) - 2);
+      // The score box keeps its minimum (the board's 120 px floor).
+      await expect.poll(async () => (await frame(page)).box.h).toBeGreaterThanOrEqual(120);
 
-      // Nothing overlaps: the lanes end inside the timeline, the drawer starts below the
-      // workspace (the page scrolls when the window is shorter than all the minimums).
+      // Nothing overlaps: the drawer starts below the board (the page scrolls when the window is
+      // shorter than all the minimums); its body ends inside it.
       const sel = DRAWERS[drawer];
       const drawerSel = drawer === 'sound' ? '.sound-drawer' : '.voices-drawer';
-      const r = await page.evaluate(
+      const [board, dr, body0] = await page.evaluate(
         ([a, b]) =>
-          ['.workspace', '.timeline', '.lane-scroll', a, b].map((s) => {
+          ['[data-testid="music-board"]', a, b].map((s) => {
             const x = document.querySelector(s)!.getBoundingClientRect();
             return { top: x.top, bottom: x.bottom, height: x.height };
           }),
         [drawerSel, sel] as const,
       );
-      const [ws, tl, lane, dr, body0] = r;
-      expect(lane.bottom).toBeLessThanOrEqual(tl.bottom + 1);
-      expect(lane.height).toBeGreaterThanOrEqual(43);
-      expect(dr.top).toBeGreaterThanOrEqual(ws.bottom);
-      expect(body0.bottom).toBeLessThanOrEqual(dr.bottom + 1);
+      expect(dr!.top).toBeGreaterThanOrEqual(board!.bottom - 1);
+      expect(body0!.bottom).toBeLessThanOrEqual(dr!.bottom + 1);
 
       // The drawer's body scrolls inside itself.
       const body = page.locator(sel).first();
@@ -91,21 +91,16 @@ for (const [width, height] of [
       });
       expect(await body.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
 
-      // The plot is upright: every voice's first pitch maps inside [padT, height − padB].
-      const { view, pitches } = await frame(page);
-      expect(view.height - view.padT - view.padB).toBeGreaterThanOrEqual(110);
-      expect(pitches.length).toBeGreaterThan(0);
-      const y = (p: number): number =>
-        view.padT +
-        ((view.pHi - p) / (view.pHi - view.pLo)) * (view.height - view.padT - view.padB);
-      for (const p of pitches) {
-        if (p < view.pLo || p > view.pHi) continue;
-        expect(y(p)).toBeGreaterThanOrEqual(view.padT - 0.5);
-        expect(y(p)).toBeLessThanOrEqual(view.height - view.padB + 0.5);
+      // The plot is upright: every voice's first pitch lies inside the score box.
+      const { box, ys } = await frame(page);
+      expect(ys.length).toBeGreaterThan(0);
+      for (const { y } of ys) {
+        expect(y).toBeGreaterThanOrEqual(box.top - 0.5);
+        expect(y).toBeLessThanOrEqual(box.bottom + 0.5);
       }
-      const hi = Math.max(...pitches);
-      const lo = Math.min(...pitches);
-      if (hi > lo) expect(y(hi)).toBeLessThan(y(lo));
+      const hi = ys.reduce((a, b) => (b.p > a.p ? b : a));
+      const lo = ys.reduce((a, b) => (b.p < a.p ? b : a));
+      if (hi.p > lo.p) expect(hi.y).toBeLessThan(lo.y);
     });
   }
 }
