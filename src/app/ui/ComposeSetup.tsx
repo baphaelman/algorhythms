@@ -24,6 +24,7 @@ import {
   type StartAnswer,
 } from '../compose-setup';
 import './compose.css';
+import './panel-look.css';
 
 const SURPRISE_LABEL = 'Surprise me';
 
@@ -107,7 +108,7 @@ export function ComposeSetup() {
   return (
     <dialog
       ref={dialog}
-      className="dialog compose-setup"
+      className="dialog compose-setup kit-look"
       aria-labelledby={`${id}-title`}
       data-testid="compose-setup"
       onClose={closeSetup}

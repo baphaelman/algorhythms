@@ -12,6 +12,7 @@ import {
 import { openExample } from '../store';
 import { appDark } from './export-state';
 import { evictsAfterAWeek, fileState, type FileState, type LibraryEntry } from '../persist/library';
+import './panel-look.css';
 
 const STATUS: Record<PersistStatus, string> = {
   unknown: 'Pieces are kept in this browser. Persistent storage is requested when you first save.',
@@ -147,7 +148,7 @@ export function Library() {
   return (
     <dialog
       ref={dialog}
-      className="dialog library"
+      className="dialog library kit-look"
       aria-labelledby={`${id}-title`}
       data-testid="library"
       onClose={closeLibrary}

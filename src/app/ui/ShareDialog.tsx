@@ -6,6 +6,7 @@ import { LONG_LINK_CHARS, encodeShareLink, linkDropsPicture } from '../share';
 import { usePlayer } from '../store';
 import { linkOpening, type OpensTo } from '../watch';
 import { Radios } from './export-controls';
+import './panel-look.css';
 
 const OPENS_TO: readonly { id: OpensTo; label: string }[] = [
   { id: 'music', label: 'Music' },
@@ -89,7 +90,7 @@ export function ShareDialog() {
   return (
     <dialog
       ref={dialog}
-      className="dialog share"
+      className="dialog share kit-look"
       aria-labelledby={`${id}-title`}
       data-testid="share-dialog"
       onClose={closeShare}

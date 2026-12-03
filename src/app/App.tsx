@@ -135,7 +135,7 @@ export function App() {
       data-watch={watch || undefined}
     >
       <Transport history={wide && <UndoRedo />}>
-        <Menu />
+        <Menu view={wide} />
       </Transport>
       <ComposeSetup />
       <AudioDialog />

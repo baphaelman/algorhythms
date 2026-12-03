@@ -97,6 +97,7 @@ import { timbreOptions } from '../editor/voices';
 import { pushNotice, usePlayer } from '../store';
 import { useVoicesDrawer } from './VoicesDrawer';
 import './sound.css';
+import './panel-look.css';
 
 // One bottom drawer at a time: opening Notes closes Sound and the other way round.
 useVoicesDrawer.subscribe((s, prev) => {
@@ -728,7 +729,7 @@ export function SoundDrawer() {
   return (
     <section
       id="sound-drawer"
-      className="sound-drawer"
+      className="sound-drawer kit-look"
       aria-label="Sound"
       data-testid="sound-drawer"
       onKeyDown={(e) => {

@@ -102,15 +102,15 @@ test("a part's line count and sends act on that part only", async ({ page }) => 
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
 
-  // Part 1 holds every line; the last line moves to Part 2.
+  // Channel 1 holds every line; the last line moves to Channel 2.
   const before = await voices(page);
   const last = before.at(-1)!.id;
   await drawer.getByTestId('new-part').click();
   await drawer.getByTestId(`part-${last}`).selectOption({ label: 'New part…' });
-  const p2 = drawer.locator('[data-testid="part-group"][data-part="Part 2"]');
+  const p2 = drawer.locator('[data-testid="part-group"][data-part="Channel 2"]');
   await expect(p2.locator('tr[data-voice]')).toHaveCount(1);
 
-  // Three lines in Part 2: two new lines at the end of the pool, in Part 2, with its sound.
+  // Three lines in Channel 2: two new lines at the end of the pool, in Channel 2, with its sound.
   await p2.getByTestId('line-count').fill('3');
   await p2.getByTestId('line-count').press('Enter');
   await expect(p2.locator('tr[data-voice]')).toHaveCount(3);
@@ -118,7 +118,7 @@ test("a part's line count and sends act on that part only", async ({ page }) => 
   expect(grown).toHaveLength(before.length + 2);
   expect(grown.slice(-2).every((v) => v.timbre === before.at(-1)!.timbre)).toBe(true);
 
-  // Its reverb send: Part 2's lines only.
+  // Its reverb send: Channel 2's lines only.
   const send = p2.getByTestId('part-send-reverb');
   await send.focus();
   await page.keyboard.press('ArrowRight');
