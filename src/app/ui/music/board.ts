@@ -28,6 +28,7 @@ import {
   type View,
 } from '../../../render';
 import { composeView } from '../../compose-view';
+import { frameStats } from '../../loop';
 import { live as liveEngine } from '../../live';
 import { LiveTrailBuffer } from '../../live-trail';
 import { live, writeText } from '../../dom';
@@ -1073,6 +1074,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       dirty = true;
     }
     if (liveOn && trail.sample(liveEngine)) dirty = true;
+    frameStats.liveSamples = liveOn ? trail.count : 0;
     // the transport's readouts (the old score loop wrote them)
     writeText(live.time, formatTime(t));
     writeText(live.duration, formatTime(compiled.duration));

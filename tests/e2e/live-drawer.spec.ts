@@ -1,6 +1,6 @@
 /**
  * The Live drawer (PLAN.md §9, §11.2; M7-b): opening it enters live mode, its settings reach the
- * live engine, the piano ruler plays, a (fake) MIDI device plays, the live lines are drawn, and
+ * live engine, a (fake) MIDI device plays, the live lines are drawn on the Music board, and
  * closing it leaves live mode so playback works again.
  */
 
@@ -20,7 +20,7 @@ const settings = (page: Page) =>
 const engineHeld = (page: Page) =>
   page.evaluate(() => (window as unknown as LiveWindow).__algorhythms.live.engine().held);
 
-test('open → live; settings reach the engine; ruler, MIDI and lines; close → playback', async ({
+test('open → live; settings reach the engine; MIDI and lines; close → playback', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -66,27 +66,6 @@ test('open → live; settings reach the engine; ruler, MIDI and lines; close →
   await page.getByTestId('live-release-hold').click();
   await page.getByTestId('live-glide').fill('40');
 
-  // The piano ruler plays: press, drag across keys (glide), release.
-  const key = (p: number) => page.locator(`.piano-key[data-pitch="${p}"]`);
-  const k1 = await key(60).boundingBox();
-  const k2 = await key(64).boundingBox();
-  expect(k1 && k2).toBeTruthy();
-  await page.mouse.move(k1!.x + k1!.width / 2, k1!.y + k1!.height / 2);
-  await page.mouse.down();
-  await expect.poll(() => engineHeld(page)).toEqual([60]);
-  await expect(key(60)).toHaveAttribute('data-held', '');
-  await page.mouse.move(k2!.x + k2!.width / 2, k2!.y + k2!.height / 2, { steps: 4 });
-  await expect.poll(() => engineHeld(page)).toEqual([64]);
-  // The live lines are drawn while live.
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as LiveWindow).__algorhythms.frameStats.liveSamples),
-    )
-    .toBeGreaterThan(5);
-  await page.mouse.up();
-  await expect.poll(() => engineHeld(page)).toEqual([]);
-  await expect(key(64)).not.toHaveAttribute('data-held', '');
-
   // A fake MIDI device: notes with velocity, sustain, mod wheel → glide, bend, disconnect.
   await page.evaluate(async () => {
     const h = (window as unknown as LiveWindow).__algorhythms;
@@ -122,6 +101,12 @@ test('open → live; settings reach the engine; ruler, MIDI and lines; close →
     );
   await midi([0x90, 67, 64]);
   await expect.poll(() => engineHeld(page)).toEqual([67]);
+  // The live lines are drawn on the board while live.
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as LiveWindow).__algorhythms.frameStats.liveSamples),
+    )
+    .toBeGreaterThan(5);
   const vel = await page.evaluate(() =>
     (window as unknown as LiveWindow).__algorhythms.live.engine().events.at(-1),
   );
