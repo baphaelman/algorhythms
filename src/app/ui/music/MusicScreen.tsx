@@ -9,9 +9,10 @@ import { LiveToggle } from '../LiveDrawer';
 import { SoundToggle } from '../SoundDrawer';
 import { VoicesToggle } from '../VoicesDrawer';
 import { musicEdit } from './actions';
-import { focusPart, startBoard } from './board';
+import { focusPart, redraw, startBoard } from './board';
 import { Hints } from './Hints';
 import { installMusicHooks } from './hooks';
+import { KB, boardFocused, followSelection } from './keyboard';
 import { attachBoardInput, attachMusicKeys, zoom, zoomFit } from './input';
 import { musicModel } from './model';
 import { MusicPanel } from './Panel';
@@ -39,7 +40,19 @@ export function MusicScreen() {
     const detach = attachBoardInput(el, (text, x, y) => (text ? showTip(text, x, y) : hideTip()));
     const detachKeys = attachMusicKeys();
     const unhook = installMusicHooks(el);
+    const unfollow = followSelection();
+    // Keyboard focus shows the cursor (a pointer focus does not, until an arrow key).
+    const onFocus = (): void => boardFocused(el.matches(':focus-visible'));
+    const onBlur = (): void => {
+      KB.shown = false;
+      redraw();
+    };
+    el.addEventListener('focus', onFocus);
+    el.addEventListener('blur', onBlur);
     return () => {
+      el.removeEventListener('focus', onFocus);
+      el.removeEventListener('blur', onBlur);
+      unfollow();
       hideTip();
       unhook();
       detachKeys();
@@ -57,7 +70,16 @@ export function MusicScreen() {
             className="m-canvas"
             tabIndex={0}
             data-testid="music-board"
-            aria-label="The score: click a line to pick a note, a chord block to pick a chord"
+            role="application"
+            aria-roledescription="music board"
+            aria-label="Music board. Arrows move between chords and lines, Enter selects, Delete deletes, Escape goes up a level."
+          />
+          <div
+            className="visually-hidden"
+            role="status"
+            aria-live="polite"
+            data-live-region=""
+            data-testid="music-live"
           />
           <Channels boxRef={parts} />
         </div>

@@ -66,6 +66,8 @@ import type { Block } from './model';
 import { DRAW_LENS, drawChannel } from './draw';
 import { snapT } from './snap';
 import { strokeNotes } from './stroke';
+import { KB, boardKey } from './keyboard';
+import { TOUCH_SLOP } from '../../touch';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -184,29 +186,97 @@ export function attachBoardInput(
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  /** Aborts the press in progress (a second finger turns it into a pinch). */
+  let abort: (() => void) | null = null;
+  /**
+   * Follows one press: `move` after the pointer passed the slop (a finger: TOUCH_SLOP, PLAN
+   * §11.3b), `up` on release. A cancelled press (the browser's, or a second finger) calls `cancel`
+   * instead, so a drag never half-commits.
+   */
   const capture = (
     e: PointerEvent,
     move: (p: { x: number; y: number }, ev: PointerEvent) => void,
     up: (p: { x: number; y: number }, ev: PointerEvent) => void,
+    cancel: () => void = () => undefined,
   ): void => {
     canvas.setPointerCapture?.(e.pointerId);
-    const mv = (ev: PointerEvent): void => move(pt(ev), ev);
-    const u = (ev: PointerEvent): void => {
+    const slop = e.pointerType === 'touch' ? TOUCH_SLOP : 0;
+    let passed = slop === 0;
+    const mv = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!passed) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < slop) return;
+        passed = true;
+      }
+      move(pt(ev), ev);
+    };
+    const detach = (): void => {
+      abort = null;
       canvas.removeEventListener('pointermove', mv);
       canvas.removeEventListener('pointerup', u);
       canvas.removeEventListener('pointercancel', u);
-      up(pt(ev), ev);
+    };
+    const u = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId) return;
+      detach();
+      if (ev.type === 'pointercancel') cancel();
+      else up(pt(ev), ev);
+    };
+    abort = () => {
+      detach();
+      cancel();
     };
     canvas.addEventListener('pointermove', mv);
     canvas.addEventListener('pointerup', u);
     canvas.addEventListener('pointercancel', u);
   };
 
+  /** Fingers on the board; two pinch to zoom and pan (PLAN §11.3b). */
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { d0: number; win0: number; t0: number } | null = null;
+  const spread = (): { d: number; x: number } => {
+    const [a, b] = [...fingers.values()];
+    const r = canvas.getBoundingClientRect();
+    return { d: Math.max(1, Math.hypot(a!.x - b!.x, a!.y - b!.y)), x: (a!.x + b!.x) / 2 - r.left };
+  };
+  const fingerDown = (e: PointerEvent): boolean => {
+    if (e.pointerType !== 'touch') return false;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size < 2) return false;
+    if (fingers.size === 2) {
+      abort?.();
+      const { d, x } = spread();
+      const cam = useMusic.getState().cam;
+      pinch = { d0: d, win0: cam.fit ? axisEnd() : B.window, t0: T(x) };
+      onTip(null, 0, 0);
+    }
+    return true;
+  };
+  const fingerMove = (e: PointerEvent): void => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (!pinch || fingers.size < 2) return;
+    // the time under the fingers stays under them: spreading zooms in, moving together pans
+    const { d, x } = spread();
+    const D = axisEnd();
+    const win = clamp((pinch.win0 * pinch.d0) / d, 2, D);
+    const fit = win >= D - 1e-6;
+    setCam({ fit, window: win, start: fit ? 0 : pinch.t0 - (x - B.G) / ((B.W - B.G) / win) });
+  };
+  const fingerUp = (e: PointerEvent): void => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size === 0) pinch = null;
+  };
+
   const snapAt = (t: number, alt: boolean, exclude?: readonly string[]): number =>
     snapT(usePlayer.getState().piece, t, { pps: B.pps, window: B.window }, { alt, exclude });
 
   const down = (e: PointerEvent): void => {
+    if (fingerDown(e) || pinch) return;
     if (e.button !== 0) return;
+    KB.shown = false;
     canvas.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     document.querySelector('.tl-secname')?.remove();
     const p = pt(e);
@@ -260,6 +330,7 @@ export function attachBoardInput(
           e,
           (q) => drag.update((mu) => setEnd(mu, Math.max(0.5, snapAt(T(q.x), alt)))),
           () => drag.end(),
+          () => drag.cancel(),
         );
         return;
       }
@@ -310,6 +381,7 @@ export function attachBoardInput(
             if (drag) drag.end();
             else auditionSel(sel);
           },
+          () => drag?.cancel(),
         );
         return;
       }
@@ -327,6 +399,7 @@ export function attachBoardInput(
             drag.update((mu) => moveBlock(mu, id, at));
           },
           () => drag.end(),
+          () => drag.cancel(),
         );
         return;
       }
@@ -347,6 +420,7 @@ export function attachBoardInput(
             drag.update((mu) => moveMoment(mu, id, at));
           },
           () => drag?.end(),
+          () => drag?.cancel(),
         );
         return;
       }
@@ -359,6 +433,7 @@ export function attachBoardInput(
           e,
           (q, ev) => drag.update((mu) => setRhythmUntil(mu, id, snapAt(T(q.x), ev.altKey, [id]))),
           () => drag.end(),
+          () => drag.cancel(),
         );
         return;
       }
@@ -378,6 +453,7 @@ export function attachBoardInput(
             drag.update((mu) => setLevel(mu, id, { gain, at }));
           },
           () => drag.end(),
+          () => drag.cancel(),
         );
         return;
       }
@@ -501,6 +577,10 @@ export function attachBoardInput(
           if (!playing()) auditionMelodyNotes(notes);
         }
       },
+      () => {
+        O.stroke = null;
+        redraw();
+      },
     );
   };
 
@@ -574,6 +654,11 @@ export function attachBoardInput(
           audition([{ voice: voiceOfTune(d.id, n0.t0), pitch }], n0.t0);
         }
       },
+      () => {
+        O.pitchRange = null;
+        redraw();
+        drag?.cancel();
+      },
     );
   };
 
@@ -592,6 +677,7 @@ export function attachBoardInput(
         drag.update((mu) => setNoteSeconds(mu, d.id, d.i, t1 - n0.t0));
       },
       () => drag.end(),
+      () => drag.cancel(),
     );
   };
 
@@ -695,6 +781,9 @@ export function attachBoardInput(
     setCam({ ...cam, start: B.start + d / B.pps });
   };
   canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', fingerMove);
+  canvas.addEventListener('pointerup', fingerUp);
+  canvas.addEventListener('pointercancel', fingerUp);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerleave', leave);
   canvas.addEventListener('wheel', wheel, { passive: false });
@@ -702,6 +791,9 @@ export function attachBoardInput(
   return () => {
     canvas.removeEventListener('dblclick', dbl);
     canvas.removeEventListener('pointerdown', down);
+    canvas.removeEventListener('pointermove', fingerMove);
+    canvas.removeEventListener('pointerup', fingerUp);
+    canvas.removeEventListener('pointercancel', fingerUp);
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('pointerleave', leave);
     canvas.removeEventListener('wheel', wheel);
@@ -771,6 +863,17 @@ export function attachMusicKeys(): () => void {
       if (st.tool === 'draw') setTool('select');
       else selectMusic(escapeTo(s));
       return;
+    }
+    // Keyboard reach (./keyboard.ts): on the focused board the arrows move a cursor and Enter
+    // selects; a melody's notes keep the arrows (below) until Esc goes up from it.
+    const board = document.querySelector('[data-testid="music-board"]');
+    const melody = s?.kind === 'moment' && momentOf(s.id)?.type === 'tune';
+    const onBoard = board !== null && document.activeElement === board;
+    if (onBoard && st.tool === 'select' && !melody && !e.shiftKey) {
+      if (boardKey(e, auditionSel)) {
+        e.preventDefault();
+        return;
+      }
     }
     if (e.key === 'Backspace' || e.key === 'Delete') {
       if (s) e.preventDefault();

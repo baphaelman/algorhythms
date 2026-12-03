@@ -32,6 +32,7 @@ import {
   type Music,
 } from '../../music';
 import { musicNotice } from './Hints';
+import { announceEdit } from './keyboard';
 import { selectMusic, type MusicSel } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { musicModel } from './model';
@@ -64,6 +65,7 @@ export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string
     next = derived(next);
     return next;
   }, label);
+  if (changed) announceEdit(label, made);
   return changed ? made : null;
 }
 
@@ -85,7 +87,10 @@ export function musicDrag(label: string): {
       next = derived(next);
       updateGesture(() => next);
     },
-    end: endGesture,
+    end: () => {
+      endGesture();
+      announceEdit(label, '');
+    },
     cancel: cancelGesture,
   };
 }

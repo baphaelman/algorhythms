@@ -61,6 +61,7 @@ import {
 } from '../timeline';
 import { musicModel, type MusicModel, type Strip } from './model';
 import { drawBoardScore, type ScoreBox, type ScoreLight } from './score';
+import { KB } from './keyboard';
 
 export type { Hit };
 
@@ -139,7 +140,7 @@ export function focusPart(m: MusicModel, focus: string | null): string | null {
 }
 
 /** Strips in board order: Song, then the channels' own strips in channel order. */
-function stripOrder(m: MusicModel): Strip[] {
+export function stripOrder(m: MusicModel): Strip[] {
   const by = new Map(m.strips.map((s) => [s.id, s]));
   const out: Strip[] = [];
   const song = by.get('song');
@@ -901,6 +902,38 @@ function drawOverlays(
   g.restore();
 }
 
+/** The keyboard cursor (./keyboard.ts): a focus ring round its block or note, while it shows. */
+function drawCursor(g: CanvasRenderingContext2D, k: StripColors, canvas: HTMLCanvasElement): void {
+  const cur = KB.cursor;
+  if (!cur || !KB.shown || document.activeElement !== canvas) return;
+  const { compiled } = usePlayer.getState();
+  g.save();
+  g.strokeStyle = k.accent;
+  g.lineWidth = 2;
+  g.setLineDash([4, 2]);
+  if (cur.kind === 'block') {
+    const row = B.strips.find((r) => r.id === cur.strip);
+    const b = B.model?.strips
+      .find((x) => x.id === cur.strip)
+      ?.blocks.find((x) => x.ids.includes(cur.id));
+    if (row && b) {
+      const x0 = Math.max(B.G, X(b.a));
+      const x1 = Math.min(B.W - 1, Math.max(x0 + 6, X(b.z)));
+      const h = Math.max(row.h, 8);
+      g.strokeRect(x0 - 2, row.y - 2, x1 - x0 + 4, h + 4);
+    }
+  } else if (B.view) {
+    const v = compiled.voices[cur.voice];
+    const p = v ? pitchAt(v, cur.t) : null;
+    if (p !== null) {
+      g.beginPath();
+      g.arc(X(cur.t), Yp(p), 9, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+
 function drawPlayhead(g: CanvasRenderingContext2D, k: StripColors, t: number): void {
   const x = X(t);
   if (x < B.G || x > B.W) return;
@@ -1131,6 +1164,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     drawStrips(g, k, m, ms.sel);
     drawRows(g, k, m, focusPart(m, ms.focus), ms.sel);
     drawOverlays(g, k, m, ms.sel);
+    drawCursor(g, k, canvas);
     drawPlayhead(g, k, t);
   };
   raf = requestAnimationFrame(frame);

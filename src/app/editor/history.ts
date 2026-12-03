@@ -13,6 +13,7 @@
 
 import { create } from 'zustand';
 import type { MomentId, Piece } from '../../core/types';
+import { announce } from '../announce';
 import { onLoadPiece, setPiece, usePlayer } from '../store';
 import { followContent } from './end';
 import { refitTunes } from './melody-fit';
@@ -174,6 +175,7 @@ export function undo(): boolean {
   publish();
   setPiece(e.piece, { now: true });
   select(e.selection);
+  announce(`Undo: ${e.label}`);
   return true;
 }
 
@@ -186,6 +188,7 @@ export function redo(): boolean {
   publish();
   setPiece(e.piece, { now: true });
   select(e.selection);
+  announce(`Redo: ${e.label}`);
   return true;
 }
 
