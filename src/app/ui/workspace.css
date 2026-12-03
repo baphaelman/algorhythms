@@ -51,14 +51,13 @@
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  grid-template-columns: auto minmax(0, 1fr) clamp(264px, 20vw, 300px);
   grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'stage side'
-    'strip side'
-    'bottom side';
+    'layers stage side'
+    'layers strip side'
+    'layers bottom side';
   border: 1px solid var(--rule);
-  border-radius: 3px;
   overflow: hidden;
 }
 
@@ -703,63 +702,26 @@
   background: var(--paper);
 }
 
-/* The poster's bottom bar: the tool row; a click on its empty part opens the Layers list. */
-.ws-bottom.ws-toolbar {
-  position: relative;
-  z-index: 3;
-  max-height: none;
-  cursor: pointer;
+/* The line under the strip: tools and the Layers caret. */
+.ws-under {
+  grid-area: bottom;
+  min-width: 0;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
 }
 
-.ws-toolbar .ws-tools {
+.ws-under .ws-tools {
   border-bottom: 0;
 }
 
-.ws-toolbar :is(.ws-tools > *, .ws-drawer) {
-  cursor: auto;
-}
-
-.ws-caret {
-  min-height: 30px;
-  padding: 4px 10px;
-}
-
-/* The Layers list slides up out of the bar, over the bottom of the artboard. */
-.ws-drawer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.ws-drawer > .ws-layers {
-  max-height: min(40vh, 320px);
-  border-top: 1px solid var(--rule);
+/* The Layers column (phase 2): channels, groups, text; at the left, open with the caret. */
+.ws-layers-col {
+  grid-area: layers;
+  width: clamp(184px, 14vw, 220px);
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--rule);
   background: var(--paper);
-  box-shadow: 0 -6px 16px rgb(0 0 0 / 0.12);
-  pointer-events: auto;
-  transform: translateY(100%);
-  visibility: hidden;
-  transition:
-    transform 0.18s ease,
-    visibility 0s linear 0.18s;
-}
-
-.ws-drawer.open > .ws-layers {
-  transform: none;
-  visibility: visible;
-  transition:
-    transform 0.18s ease,
-    visibility 0s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ws-drawer > .ws-layers,
-  .ws-drawer.open > .ws-layers {
-    transition: none;
-  }
 }
 
 .ws-tools {
@@ -767,31 +729,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 8px 10px;
+  gap: 6px 10px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--rule);
 }
 
 .ws-tool-hint {
-  font-size: 12px;
+  font: 11px/1.3 var(--f-mono);
   color: var(--ink-2);
 }
 
-.ws-tools .seg button {
-  padding: 6px 10px;
-  min-height: 30px;
-}
-
 .ws-tools .ws-align button {
-  min-width: 34px;
-  padding: 6px 8px;
-}
-
-.ws-tools .look-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  min-width: 28px;
 }
 
 .ws-tools .history {
@@ -800,12 +749,15 @@
   margin-left: auto;
 }
 
+/* The caret at the line's right end. */
+.ws-tools .ws-caret {
+  margin-left: auto;
+}
+
+/* Layers: compact mono rows, as the prototype's channel list. */
 .ws-layers {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px 0;
-  font-size: 13px;
+  padding: 6px 0 10px;
+  font: 11px/1.2 var(--f-mono);
 }
 
 .ws-layers ul {
@@ -814,72 +766,140 @@
   padding: 0;
 }
 
-.ws-layers-head {
-  margin: 6px 12px 2px;
-  font: 600 11px/1.4 var(--f-mono);
+.ws-layers-head,
+.ws-layers-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 10px 4px;
+  font: 500 10.5px/1 var(--f-mono);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--ink-2);
 }
 
-.ws-layer-row.on {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+.ws-layers-head::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--rule);
 }
 
-.ws-layer-name {
-  min-height: 26px;
-  padding: 0 6px;
-  border-color: transparent;
-  background: none;
-  text-align: left;
+.ws-layers-head:first-child {
+  margin-top: 4px;
 }
 
-.ws-eye,
-.ws-order {
-  min-height: 24px;
-  padding: 0 6px;
-  font-size: 11px;
-}
-
-.ws-eye[aria-pressed='false'] {
-  color: var(--ink-2);
-  text-decoration: line-through;
+.ws-layers-sub {
+  margin: 6px 10px 2px 26px;
+  font-size: 9.5px;
+  opacity: 0.8;
 }
 
 .ws-layer-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 0 12px 0 6px;
+  gap: 2px;
+  min-height: 24px;
+  padding: 0 6px 0 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 50%, transparent);
+}
+
+.ws-layer-row.on {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.poster-ws .ws-layers button {
+  min-height: 22px;
+  padding: 0 4px;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.poster-ws .ws-layers .ws-layer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.poster-ws .ws-layers .ws-layer-name:hover {
+  color: var(--accent);
 }
 
 .ws-layer-row small {
-  margin-left: auto;
-  font: 11px/1 var(--f-mono);
+  flex: none;
+  font: 10px/1 var(--f-mono);
   color: var(--ink-2);
 }
 
+.poster-ws .ws-layers .ws-eye {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.ws-eye small {
+  font-size: 9.5px;
+  text-transform: none;
+}
+
+.ws-eye[aria-checked='mixed'] .kit-led {
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  border-color: var(--accent);
+}
+
+/* Order arrows show on the row in hand (still in the tab order). */
+.poster-ws .ws-layers .ws-order {
+  width: 16px;
+  padding: 0;
+  color: var(--ink-2);
+  opacity: 0;
+}
+
+.ws-layer-row:is(:hover, :focus-within, .on) .ws-order {
+  opacity: 1;
+}
+
+.poster-ws .ws-layers .ws-order:disabled {
+  opacity: 0.25;
+}
+
 .ws-layer:not(:has(.ws-layer-toggle)) > .ws-layer-row {
-  padding-left: 40px;
+  padding-left: 24px;
 }
 
 .ws-layer-lines .ws-layer-row {
   padding-left: 0;
 }
 
-.ws-layer-toggle,
-.ws-rows-toggle {
-  min-height: 26px;
-  width: 26px;
-  padding: 0;
-  border-color: transparent;
+.poster-ws .ws-layers :is(.ws-layer-toggle, .ws-rows-toggle) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  width: auto;
+  padding: 0 2px;
+  color: var(--ink-2);
+}
+
+/* A channel's colour: its poster layer's when set, else its lines' (one colour everywhere). */
+.ws-swatch {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
 }
 
 .ws-layer-lines {
   list-style: none;
   margin: 0;
-  padding: 0 12px 4px 46px;
+  padding: 0 0 2px 24px;
   color: var(--ink-2);
 }
 
@@ -892,12 +912,13 @@
 @media (max-width: 1099px) {
   .poster-ws {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(160px, 34vh, 420px) max-content max-content max-content;
+    grid-template-rows: clamp(160px, 34vh, 420px) max-content max-content max-content max-content;
     grid-template-areas:
       'stage'
       'strip'
       'side'
-      'bottom';
+      'bottom'
+      'layers';
     overflow-y: auto;
   }
 
@@ -1391,4 +1412,281 @@
   .watch-bar {
     transition: none;
   }
+}
+
+/* ---- the instrument-panel look (phase 2; kit.css) ----------------------------------------- */
+/* Poster and Video panels in the kit's look: mono, hairline heads, square joined segments, LED
+   switches, hairline sliders. Scoped here so the old controls (and their testids and radio /
+   checkbox semantics) stay as they are. */
+
+.poster-ws .ws-side,
+.poster-ws .ws-options,
+.poster-ws .ws-selpanel {
+  font: 12px/1.35 var(--f-mono);
+}
+
+.poster-ws :is(.ws-options, .ws-selpanel, .ws-foot) {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+/* Heads: small uppercase, a hairline to the right edge. */
+.poster-ws .export-panel .field > legend,
+.poster-ws .export-panel .field > label:not(.check, .look-switch),
+.poster-ws .export-panel fieldset.look > legend,
+.poster-ws .ws-selpanel h3,
+.poster-ws .ws-details h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 2px;
+  padding: 0;
+  font: 500 10.5px/1.2 var(--f-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.poster-ws .export-panel .field > legend::after,
+.poster-ws .export-panel fieldset.look > legend::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+.poster-ws .export-panel .field {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* A Look group: no box, a head with a hairline. */
+.poster-ws .export-panel fieldset.look {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.poster-ws .export-panel :is(.look-grid > label, .look-grid > .look-label, .look-label) {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.poster-ws .export-panel :is(.field small, .look-note, .export-hint, .hud-sample) {
+  font: 11px/1.35 var(--f-mono);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-2);
+}
+
+/* Segments: joined square cells on one hairline grid, the chosen one inked. */
+.poster-ws :is(.seg, .seg.radios, .seg.look-seg) {
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0 1px 1px 0;
+}
+
+.poster-ws .seg.radios {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.poster-ws :is(.seg.radios, .seg.look-seg) label,
+.poster-ws .seg button {
+  margin: 0 -1px -1px 0;
+  padding: 7px 9px;
+  min-height: 0;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+}
+
+.poster-ws .seg.look-seg label {
+  padding: 7px 6px;
+}
+
+.poster-ws :is(.seg.radios, .seg.look-seg) label + label,
+.poster-ws .seg button + button {
+  border-left: 1px solid var(--rule);
+}
+
+.poster-ws :is(.seg.radios, .seg.look-seg) label:hover {
+  color: var(--accent);
+}
+
+.poster-ws :is(.seg.radios, .seg.look-seg) label.on,
+.poster-ws .seg button[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+/* Switches: an LED square before the label, the row a hairline toggle. */
+.poster-ws .export-panel .look-switch.look-switch,
+.poster-ws .ws-tools .look-switch {
+  display: inline-flex;
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
+  padding: 6px 8px;
+  font: 500 11px/1.2 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+.poster-ws .export-panel .field > label.look-switch {
+  font: 500 11px/1.2 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.poster-ws .export-panel .look-switch:hover,
+.poster-ws .ws-tools .look-switch:hover {
+  border-color: var(--ink-2);
+}
+
+.poster-ws .export-panel .look-switch > input,
+.poster-ws .ws-tools .look-switch > input {
+  order: -1;
+  appearance: none;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  background: none;
+  border: 1px solid var(--ink-2);
+  border-radius: 0;
+  transition: none;
+}
+
+.poster-ws .export-panel .look-switch > input::before,
+.poster-ws .ws-tools .look-switch > input::before {
+  content: none;
+}
+
+.poster-ws .export-panel .look-switch > input:checked,
+.poster-ws .ws-tools .look-switch > input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.poster-ws .look-switch .switch-text small {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Sliders: a hairline track, a square accent thumb. */
+.poster-ws input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+}
+
+.poster-ws input[type='range']::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--ink-2);
+}
+
+.poster-ws input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 7px;
+  height: 15px;
+  margin-top: -7px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+
+.poster-ws input[type='range']::-moz-range-track {
+  height: 1px;
+  background: var(--ink-2);
+}
+
+.poster-ws input[type='range']::-moz-range-thumb {
+  width: 7px;
+  height: 15px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+
+.poster-ws input[type='range']:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.poster-ws :is(.field-row, .look-range) output {
+  font: 12px/1 var(--f-mono);
+}
+
+/* Buttons: square, uppercase mono; the primary inked. */
+.poster-ws :is(.ws-side, .ws-tools, .ws-selpanel) button:not(.hud-row, .ws-ghandle, .swatch) {
+  min-height: 0;
+  padding: 7px 9px;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+
+.poster-ws :is(.ws-side, .ws-tools) button.primary {
+  min-width: 0;
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.poster-ws :is(.ws-side, .ws-tools) button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--ink-2);
+}
+
+.poster-ws :is(.ws-side, .ws-tools) button.primary:hover:not(:disabled) {
+  color: var(--paper);
+}
+
+/* The HUD disclosure and other text rows: mono, uppercase heads. */
+.poster-ws .export-panel .hud-row {
+  font: 500 10.5px/1.2 var(--f-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Text and number fields: square, mono. */
+.poster-ws .export-panel :is(input[type='text'], input[type='number'], textarea, select) {
+  min-height: 28px;
+  padding: 4px 7px;
+  font: 12px/1.2 var(--f-mono);
+  border-radius: 0;
+}
+
+/* The save bar and the foot: hairline rows. */
+.poster-ws .ws-savebar {
+  padding: 8px 12px;
+}
+
+.poster-ws .ws-foot .export-size {
+  font: 11px/1.4 var(--f-mono);
+  color: var(--ink-2);
 }

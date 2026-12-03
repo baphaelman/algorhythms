@@ -420,41 +420,26 @@ function PosterOptions({ form, disabled }: { form: ExportForm; disabled: boolean
   );
 }
 
-/** What a click on the bottom bar leaves to its own controls (not a toggle of the drawer). */
-const BAR_CONTROLS = 'button, input, label, select, textarea, a, [role="status"], .ws-drawer';
-
 /**
- * The bottom bar: the tool row; a click on its empty part or its caret slides the Layers list up
- * over the bottom of the artboard (again, or Escape, slides it back).
+ * The line under the strip: the tools (Select, Text, QR, align, snap) and the Layers caret, which
+ * opens the Layers column at the left (`layers`: its element's id).
  */
-function BottomBar() {
-  const open = useWorkspace((s) => s.layersOpen);
-  const id = useId();
-  const drawer = useRef<HTMLDivElement>(null);
-  // Closed, the list stays in the DOM (so it can slide) but is inert and hidden.
-  useLayoutEffect(() => {
-    if (drawer.current) drawer.current.inert = !open;
-  }, [open]);
+function UnderLine({ layers }: { layers: string }) {
   return (
-    <section
-      className="ws-bottom ws-toolbar export-panel"
-      aria-label="Tools and layers"
-      data-open={open}
-      onClick={(e) => {
-        if ((e.target as Element).closest(BAR_CONTROLS)) return;
-        setLayersOpen(!open);
-      }}
-    >
-      <ToolRow drawer={id} />
-      <div
-        ref={drawer}
-        id={id}
-        className={open ? 'ws-drawer open' : 'ws-drawer'}
-        data-testid="layers-drawer"
-      >
-        <LayersList />
-      </div>
+    <section className="ws-under ws-toolbar" aria-label="Tools">
+      <ToolRow drawer={layers} />
     </section>
+  );
+}
+
+/** The Layers column (phase 2): channels, then groups, then text; open with the caret. */
+function LayersColumn({ id }: { id: string }) {
+  const open = useWorkspace((s) => s.layersOpen);
+  if (!open) return null;
+  return (
+    <aside id={id} className="ws-layers-col" aria-label="Layers" data-testid="layers-drawer">
+      <LayersList />
+    </aside>
   );
 }
 
@@ -465,6 +450,8 @@ export function PosterWorkspace() {
   const runtime = useRuntime(true);
   const root = useRef<HTMLElement>(null);
   const running = run.status === 'running';
+  const layersId = useId();
+  const layersOpen = useWorkspace((s) => s.layersOpen);
   useFocusRescue(root, true);
   useEffect(
     () => () =>
@@ -494,10 +481,10 @@ export function PosterWorkspace() {
         (!focused ||
           focused === document.body ||
           focused === root.current ||
-          focused.closest('.ws-toolbar') !== null)
+          focused.closest('.ws-toolbar, .ws-layers-col') !== null)
       ) {
         e.preventDefault();
-        const inside = focused?.closest('.ws-drawer');
+        const inside = focused?.closest('.ws-layers-col');
         setLayersOpen(false);
         if (inside)
           root.current?.querySelector<HTMLElement>('[data-testid="layers-toggle"]')?.focus();
@@ -524,6 +511,7 @@ export function PosterWorkspace() {
   return (
     <main
       className="poster-ws"
+      data-layers={layersOpen}
       ref={root}
       tabIndex={-1}
       aria-label="Poster workspace"
@@ -562,7 +550,8 @@ export function PosterWorkspace() {
           </div>
         </div>
       </aside>
-      <BottomBar />
+      <UnderLine layers={layersId} />
+      <LayersColumn id={layersId} />
     </main>
   );
 }
