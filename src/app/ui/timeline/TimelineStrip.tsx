@@ -13,7 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyAt } from '../../../core/query';
-import { keyName } from '../../../render/hud';
+import { keyLabel } from '../../music/theory';
 import { edit } from '../../editor/history';
 import { selectSection, useScreenSync } from '../../screen-sync';
 import { currentTime, loopDraft, loopRegion, seekTo, setLoop, usePlayer } from '../../store';
@@ -107,7 +107,7 @@ function keyMarks(): KeyMark[] {
     out.push({
       t,
       id: m?.id ?? null,
-      tip: `Key ${keyName(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
+      tip: `Key ${keyLabel(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
     });
   }
   return out;
