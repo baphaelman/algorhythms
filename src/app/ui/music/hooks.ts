@@ -219,7 +219,11 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
             : undefined,
           hz: useMusic.getState().hz,
         }),
-        cam: { start: B.start, window: B.window },
+        cam: {
+          start: B.start,
+          window: B.window,
+          ...(B.view ? { pitchRange: [B.view.pLo, B.view.pHi] } : {}),
+        },
         box: { ...B.score },
         dpr: B.dpr,
       };

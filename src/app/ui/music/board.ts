@@ -11,7 +11,7 @@
  */
 
 import { activeAt, keyAt, pitchAt } from '../../../core/query';
-import type { Moment, MomentId } from '../../../core/types';
+import type { CompiledScore, Moment, MomentId, Piece } from '../../../core/types';
 import {
   clampStart,
   clampWindow,
@@ -77,7 +77,6 @@ import {
 import { musicModel, type MusicModel, type Strip } from './model';
 import { drawBoardScore, type ScoreBox, type ScoreLight } from './score';
 import { KB } from './keyboard';
-import { drawChannel } from './draw';
 import { drawOverview, OV_GAP, OV_H } from './overview';
 
 export type { Hit };
@@ -116,7 +115,10 @@ export interface BlockData {
 export const O = {
   ghost: null as null | { t: number; p: number },
   stroke: null as null | { t: number; p: number }[],
-  /** While a note is dragged: the pitch range the score shows (scrolls past its top or bottom). */
+  /**
+   * While the board is dragged: the pitch range the score holds (S2: nothing rescales mid-drag; a
+   * dragged note scrolls it past the score's top or bottom). Released, the board refits.
+   */
   pitchRange: null as [number, number] | null,
 };
 
@@ -169,36 +171,42 @@ export function stripOrder(m: MusicModel): Strip[] {
   return out;
 }
 
-/** The pitches a channel's lines can sound (the union of their ranges), padded as the score pads. */
-function channelRange(part: string): [number, number] | null {
-  const vs = usePlayer.getState().piece.voices.filter((v) => (v.part ?? '') === part);
-  if (!vs.length) return null;
-  return [
-    Math.min(...vs.map((v) => v.range[0])) - 1.5,
-    Math.max(...vs.map((v) => v.range[1])) + 1.5,
-  ];
-}
-const union = (a: [number, number], b: [number, number] | null): [number, number] =>
-  b ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : a;
+/** The board's shortest vertical range, semitones: room to draw an octave either side of a lone note. */
+export const BOARD_MIN_SPAN = 24;
+let fitMemo: { compiled: CompiledScore; voices: Piece['voices']; range: [number, number] } | null =
+  null;
 /**
- * Draw's pitch window: from the moment Draw starts on a channel, the score shows what it showed
- * plus that channel's whole range, and holds it while drawing (strokes never move the view).
+ * The board's vertical range (S2): every line over the whole song, padded as the renderer pads
+ * (`pitchExtent`), at least BOARD_MIN_SPAN tall about its middle. With nothing sounding yet, the
+ * song's melodic channels' ranges (nothing to fit; a first note can go on any channel). It
+ * depends only on the song, so time, playback, paging and Select/Draw never move it; an edit that
+ * changes the music's pitch range does.
  */
-let drawLock: { part: string; range: [number, number] } | null = null;
-/** The pitch window the score draws (null: the lines that sound, the renderer's fit). */
-function pitchWindow(): [number, number] | undefined {
-  if (O.pitchRange) return O.pitchRange;
-  const ms = useMusic.getState();
-  if (ms.tool !== 'draw') drawLock = null;
-  else {
-    const part = drawChannel();
-    if (part !== null && drawLock?.part !== part) {
-      // the renderer's fit of what sounds now, plus the channel's range
-      const range = union(pitchExtent(usePlayer.getState().compiled), channelRange(part));
-      drawLock = { part, range };
+export function boardPitchRange(piece: Piece, compiled: CompiledScore): [number, number] {
+  if (fitMemo && fitMemo.compiled === compiled && fitMemo.voices === piece.voices)
+    return fitMemo.range;
+  let [lo, hi] = pitchExtent(compiled);
+  if (!compiled.voices.some((v) => v.segments.length > 0)) {
+    const vs = piece.voices.filter((v) => !v.drum);
+    if (vs.length) {
+      lo = Math.min(...vs.map((v) => v.range[0])) - 1.5;
+      hi = Math.max(...vs.map((v) => v.range[1])) + 1.5;
     }
   }
-  return drawLock?.range ?? undefined;
+  if (hi - lo < BOARD_MIN_SPAN) {
+    const mid = (lo + hi) / 2;
+    lo = mid - BOARD_MIN_SPAN / 2;
+    hi = mid + BOARD_MIN_SPAN / 2;
+  }
+  const range: [number, number] = [lo, hi];
+  fitMemo = { compiled, voices: piece.voices, range };
+  return range;
+}
+/** The pitch window the score draws: a drag's held or scrolled range, else the board's fit. */
+function pitchWindow(): [number, number] {
+  if (O.pitchRange) return O.pitchRange;
+  const { piece, compiled } = usePlayer.getState();
+  return boardPitchRange(piece, compiled);
 }
 
 /** While the song's end drags, the axis holds this length (0: not held), so the end stays under the pointer. */
