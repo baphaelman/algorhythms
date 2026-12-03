@@ -1,0 +1,409 @@
+// Melodies (prototype v9 `music.ts`): tune notes on the time axis, Draw strokes, note edits, and
+// Plays on copies (same / octave / harmony, with per-note `over`). Copies are regenerated from
+// their source in derive.ts.
+import type {
+  CompiledScore,
+  Key,
+  Moment,
+  Piece,
+  Pitch,
+  Seconds,
+  TuneCopyShift,
+  TuneMoment,
+  TuneNote,
+  VoiceDef,
+} from '../../core/types';
+import {
+  apply,
+  applyMade,
+  beatSec,
+  clone,
+  harmonyAtT,
+  hasTempo,
+  keyAtT,
+  momentById,
+  partVoices,
+  singlePart,
+  type Draft,
+  type Made,
+  type Music,
+} from './context';
+import { inScale, mod, tonicPc } from './theory';
+
+/** A tune note on the time axis, with its sounding pitch (NaN for rests). */
+export interface TNote {
+  i: number;
+  t0: Seconds;
+  t1: Seconds;
+  p: Pitch;
+  rest: boolean;
+}
+/** A tune's notes on the time axis (writtenIn transposes to the key at `at`). */
+export function tuneNotes(score: CompiledScore, m: TuneMoment): TNote[] {
+  let tr = 0;
+  if (m.writtenIn) {
+    const d = mod(
+      tonicPc(keyAtT(score, m.at)) - tonicPc({ tonic: m.writtenIn, scale: 'major' }),
+      12,
+    );
+    tr = d > 5 ? d - 12 : d;
+  }
+  let t = m.at;
+  return m.notes.map((n, i) => {
+    const o = { i, t0: t, t1: t + n.len, p: n.rest ? NaN : n.pitch + tr, rest: !!n.rest };
+    t += n.len;
+    return o;
+  });
+}
+export const tuneEnd = (m: TuneMoment): Seconds => m.at + m.notes.reduce((s, n) => s + n.len, 0);
+export const isTune = (m: Moment | undefined): m is TuneMoment => m?.type === 'tune';
+
+export const SHIFTS: [TuneCopyShift, string][] = [
+  ['same', 'Same'],
+  ['up', 'Octave up'],
+  ['down', 'Octave down'],
+  ['above', 'Harmony above'],
+  ['below', 'Harmony below'],
+];
+/**
+ * The note a copy plays for a source pitch at t. Harmony: the nearest chord tone 2–9 semitones
+ * away (without a chord there: the nearest scale tone 3–9 away).
+ */
+export function shiftPitch(
+  score: CompiledScore | null,
+  key: Key,
+  p: Pitch,
+  shift: TuneCopyShift,
+  t: Seconds,
+): Pitch {
+  if (shift === 'up') return p + 12;
+  if (shift === 'down') return p - 12;
+  if (shift === 'above' || shift === 'below') {
+    const h = score ? harmonyAtT(score, t) : null;
+    const k = score ? keyAtT(score, t) : key;
+    const dir = shift === 'above' ? 1 : -1;
+    const pcs = h?.pcs?.length ? h.pcs : null;
+    for (let d = 2; d <= 9; d++) {
+      const q = p + dir * d;
+      if (pcs ? pcs.includes(mod(q, 12)) : inScale(q, k) && d >= 3) return q;
+    }
+    return p + dir * 3;
+  }
+  return p;
+}
+
+// ------------------------------------------------------------------ voices
+export function uniqueVoiceId(p: Piece): string {
+  const ids = new Set(p.voices.map((v) => v.id));
+  let i = p.voices.length + 1;
+  while (ids.has('v' + i)) i++;
+  return 'v' + i;
+}
+/** A part's voices, adding lines (copies of its first, after its last) up to n. */
+export function ensureVoices(p: Piece, part: string, n: number): void {
+  const vs = partVoices(p, part);
+  if (!vs.length) return;
+  while (vs.length < n && p.voices.length < 32) {
+    const v: VoiceDef = clone(vs[0]);
+    v.id = uniqueVoiceId(p);
+    delete v.name;
+    p.voices.splice(p.voices.indexOf(vs[vs.length - 1]) + 1, 0, v);
+    vs.push(v);
+  }
+}
+
+// ------------------------------------------------------------------ the notes as a timeline
+export interface TimedNote {
+  t0: Seconds;
+  len: Seconds;
+  pitch?: Pitch;
+}
+/** Rebuild a tune from absolute notes; a short rest at the end stops the line after the last. */
+export function setTuneTimeline(m: TuneMoment, list: TimedNote[]): void {
+  list.sort((a, b) => a.t0 - b.t0);
+  const notes: TuneNote[] = [];
+  let t = list[0].t0;
+  m.at = t;
+  for (const n of list) {
+    if (n.t0 > t + 1e-3) notes.push({ rest: true, len: n.t0 - t });
+    const len = Math.max(0.05, n.len - Math.max(0, t - n.t0));
+    notes.push(n.pitch === undefined ? { rest: true, len } : { pitch: n.pitch, len });
+    t = Math.max(t, n.t0) + len;
+  }
+  notes.push({ rest: true, len: 0.25 }); // the trailing rest: the line stops instead of holding
+  m.notes = notes;
+  delete m.writtenIn;
+  delete m.fit;
+}
+/** A tune's sounding notes as absolute times and pitches. */
+export function timelineOf(score: CompiledScore, m: TuneMoment): TimedNote[] {
+  return tuneNotes(score, m)
+    .filter((n) => !n.rest)
+    .map((n) => ({ t0: n.t0, len: n.t1 - n.t0, pitch: n.p }));
+}
+
+// ------------------------------------------------------------------ Draw
+function layStrokeD(d: Draft, part: string, notes: TimedNote[]): string {
+  const p = d.p;
+  const a = notes[0].t0;
+  const last = notes[notes.length - 1];
+  const z = last.t0 + last.len;
+  const own = p.moments.filter(
+    (m): m is TuneMoment => m.type === 'tune' && !m.copy && singlePart(p, m.target) === part,
+  );
+  const E = 1e-3; // times are stored to the millisecond
+  const hit = own.find((m) => m.at < z - E && tuneEnd(m) > a + E);
+  if (hit) {
+    // notes before the stroke stay (cut where it starts), notes under it go, later ones stay
+    const keep = timelineOf(d.score, hit)
+      .filter((n) => n.t0 < a - E || n.t0 >= z - E)
+      .map((n) => (n.t0 < a && n.t0 + n.len > a ? { ...n, len: a - n.t0 } : n));
+    setTuneTimeline(hit, [...keep, ...notes]);
+    return hit.id;
+  }
+  ensureVoices(p, part, 1);
+  const m: TuneMoment = { id: d.id(), type: 'tune', at: a, target: { part }, notes: [] };
+  setTuneTimeline(m, notes);
+  p.moments.push(m);
+  return m.id;
+}
+/** Draw: lay a stroke's notes on a channel's melody (a new tune, or spliced into one it overlaps). */
+export const layStroke = (mu: Music, part: string, notes: TimedNote[]): Made =>
+  applyMade(mu, (d) => (notes.length ? layStrokeD(d, part, clone(notes)) : ''));
+/** Draw's time grid: `len` beats with a tempo, else `len` half-seconds. */
+export const drawStep = (p: Piece, len: number): Seconds =>
+  hasTempo(p) ? len * beatSec(p) : len * 0.5;
+/** The pitch a stroke snaps to at t: the key plus the chord's notes there (`free`: semitones). */
+export function snapDrawPitch(score: CompiledScore, p: Pitch, t: Seconds, free: boolean): Pitch {
+  if (free) return Math.round(p);
+  const k = keyAtT(score, t);
+  const pcs = harmonyAtT(score, t)?.pcs ?? [];
+  let best = Math.round(p);
+  let bd = Infinity;
+  for (let q = Math.floor(p) - 3; q <= Math.ceil(p) + 3; q++) {
+    if (!inScale(q, k) && !pcs.includes(mod(q, 12))) continue;
+    const dd = Math.abs(q - p);
+    if (dd < bd) {
+      bd = dd;
+      best = q;
+    }
+  }
+  return best;
+}
+/** k scale steps from p in the key at t. */
+export function stepInKey(score: CompiledScore, p: Pitch, k: number, t: Seconds): Pitch {
+  let q = p;
+  let n = Math.abs(k);
+  const key = keyAtT(score, t);
+  while (n > 0) {
+    q += Math.sign(k);
+    if (inScale(q, key)) n--;
+  }
+  return q;
+}
+
+// ------------------------------------------------------------------ note edits
+const tuneIn = (d: Draft, id: string): TuneMoment | null => {
+  const m = momentById(d.p, id);
+  return isTune(m) ? m : null;
+};
+/** Edit note i of a tune; on a copy the edit stays on that line (`copy.over`). */
+export function editTuneNoteD(
+  d: Draft,
+  m: TuneMoment,
+  i: number,
+  f: (p: Pitch, t: Seconds) => Pitch,
+): void {
+  const n = tuneNotes(d.score, m)[i];
+  const src = m.notes[i];
+  if (!n || n.rest || src.rest) return;
+  const tr = n.p - src.pitch; // writtenIn: sounding − written
+  if (m.copy) {
+    m.copy.over = { ...m.copy.over, [i]: f(n.p, n.t0) - tr };
+    return;
+  }
+  m.notes[i] = { ...src, pitch: f(n.p, n.t0) - tr };
+  delete m.fit;
+}
+/** Note i of a tune by k scale steps (or `octaves` octaves). */
+export const stepNote = (mu: Music, id: string, i: number, k: number, octaves = 0): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m)
+      editTuneNoteD(d, m, i, (p, t) => (octaves ? p + 12 * octaves : stepInKey(d.score, p, k, t)));
+  });
+/** Note i of a tune to an exact pitch. */
+export const setNotePitch = (mu: Music, id: string, i: number, pitch: Pitch): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m) editTuneNoteD(d, m, i, () => pitch);
+  });
+/** A copy's note i back to what the copy plays (drops its `over`). */
+export const resetCopyNote = (mu: Music, id: string, i: number): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m?.copy?.over) {
+      delete m.copy.over[i];
+      if (!Object.keys(m.copy.over).length) delete m.copy.over;
+    }
+  });
+/** Note i's length in beats (with a tempo) or half-seconds; later notes move to follow. */
+export const setNoteLength = (mu: Music, id: string, i: number, len: number): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m) return;
+    const unit = hasTempo(d.p) ? beatSec(d.p) : 0.5;
+    const tl = timelineOf(d.score, m);
+    const n = tuneNotes(d.score, m)
+      .filter((x) => !x.rest)
+      .findIndex((x) => x.i === i);
+    if (n < 0) return;
+    tl[n].len = len * unit;
+    for (let j = n + 1; j < tl.length; j++)
+      tl[j].t0 = Math.max(tl[j].t0, tl[j - 1].t0 + tl[j - 1].len);
+    setTuneTimeline(m, tl);
+  });
+/** Remove note i of a tune (the last note removes the tune and its copies). */
+export const removeNote = (mu: Music, id: string, i: number): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m) return;
+    const tl = timelineOf(d.score, m);
+    const n = tuneNotes(d.score, m)
+      .filter((x) => !x.rest)
+      .findIndex((x) => x.i === i);
+    if (n < 0) return;
+    tl.splice(n, 1);
+    if (tl.length) setTuneTimeline(m, tl);
+    else d.p.moments = d.p.moments.filter((x) => x.id !== id);
+  });
+/** Move a tune by `beats` (half-seconds without a tempo). */
+export const moveTune = (mu: Music, id: string, beats: number): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m) m.at = Math.max(0, m.at + beats * (hasTempo(d.p) ? beatSec(d.p) : 0.5));
+  });
+/** Every note of a tune by k scale steps. */
+export const transposeTune = (mu: Music, id: string, k: number): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m) return;
+    const t = m.at;
+    m.notes = m.notes.map((n) => (n.rest ? n : { ...n, pitch: stepInKey(d.score, n.pitch, k, t) }));
+    delete m.fit;
+  });
+/** How a tune glides in to each note (seconds). */
+export const setTuneGlide = (mu: Music, id: string, length: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m) m.glide = { stagger: 0, jitter: 0, ...m.glide, length };
+  });
+/** Remove a tune and its copies. */
+export const removeTune = (mu: Music, id: string): Piece =>
+  apply(mu, (d) => {
+    d.p.moments = d.p.moments.filter((x) => x.id !== id && !(isTune(x) && x.copy?.of === id));
+  });
+
+// ------------------------------------------------------------------ Plays on
+/** The copy of tune `srcId` on `part`, if any. */
+export const copyOn = (p: Piece, srcId: string, part: string): TuneMoment | undefined =>
+  p.moments.find(
+    (m): m is TuneMoment => isTune(m) && m.copy?.of === srcId && singlePart(p, m.target) === part,
+  );
+/**
+ * Plays on: tune `srcId` also plays on `part` as a copy (`shift`), or stops (null). A changed
+ * shift drops the copy's own notes. On a part that plays chords the copy takes its high line.
+ */
+export const setPlaysOn = (
+  mu: Music,
+  srcId: string,
+  part: string,
+  shift: TuneCopyShift | null,
+): Piece =>
+  apply(mu, (d) => {
+    const p = d.p;
+    const c = copyOn(p, srcId, part);
+    if (shift === null) {
+      if (c) p.moments.splice(p.moments.indexOf(c), 1);
+      return;
+    }
+    if (c) {
+      c.copy = { of: srcId, shift };
+      return;
+    }
+    const src = momentById(p, srcId);
+    if (!isTune(src)) return;
+    const m: TuneMoment = {
+      id: d.id(),
+      type: 'tune',
+      at: src.at,
+      target: { part },
+      notes: [],
+      copy: { of: srcId, shift },
+    };
+    if (!p.voices.some((x) => (x.part ?? '') === part && x.melody)) m.line = 'high';
+    p.moments.splice(p.moments.indexOf(src) + 1, 0, m);
+    copyNotes(p, d.score, m, src);
+  });
+/** A copy's shift (drops its own notes). */
+export const setCopyShift = (mu: Music, id: string, shift: TuneCopyShift): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m?.copy) m.copy = { of: m.copy.of, shift };
+  });
+/**
+ * Add a line: a new melody channel ("<part> 2") after the tune's part, playing a copy of the tune
+ * a harmony below. Returns the copy's id.
+ */
+export const addMelodyLine = (mu: Music, id: string): Made =>
+  applyMade(mu, (d) => {
+    const p = d.p;
+    const m = tuneIn(d, id);
+    if (!m) return '';
+    const part0 = singlePart(p, m.target) ?? '';
+    let name = part0 + ' 2';
+    let k = 3;
+    while (p.voices.some((x) => x.part === name)) name = `${part0} ${k++}`;
+    const v0 = p.voices.find((x) => (x.part ?? '') === part0);
+    if (!v0 || p.voices.length >= 32) return '';
+    const v: VoiceDef = { ...clone(v0), id: uniqueVoiceId(p), part: name, melody: true };
+    delete v.name;
+    p.voices.splice(p.voices.indexOf(v0) + 1, 0, v);
+    const c: TuneMoment = {
+      id: d.id(),
+      type: 'tune',
+      at: m.at,
+      target: { part: name },
+      notes: [],
+      copy: { of: id, shift: 'below' },
+    };
+    p.moments.splice(p.moments.indexOf(m) + 1, 0, c);
+    copyNotes(p, d.score, c, m);
+    return c.id;
+  });
+
+/** Writes a copy's at, glide, writtenIn and notes from its source (harmony from `score`). */
+export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, src: TuneMoment) {
+  if (!c.copy) return;
+  c.at = src.at;
+  if (src.glide) c.glide = clone(src.glide);
+  else delete c.glide;
+  if (src.writtenIn) c.writtenIn = src.writtenIn;
+  else delete c.writtenIn;
+  const shift = c.copy.shift;
+  const over = c.copy.over;
+  // harmony is read at the sounding pitch (writtenIn moves the tune to the key at `at`)
+  const sounding = score ? tuneNotes(score, src) : null;
+  let t = src.at;
+  c.notes = src.notes.map((n, i): TuneNote => {
+    const tr = sounding && !n.rest ? sounding[i].p - n.pitch : 0;
+    const o: TuneNote = n.rest
+      ? { rest: true, len: n.len }
+      : {
+          pitch: over?.[i] ?? shiftPitch(score, p.key, n.pitch + tr, shift, t + 1e-4) - tr,
+          len: n.len,
+        };
+    t += n.len;
+    return o;
+  });
+}
