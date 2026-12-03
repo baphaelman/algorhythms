@@ -732,8 +732,14 @@
   display: grid;
   gap: 3px;
 }
-.m-pl .kit-seg button {
-  padding: 5px 5px;
+.m-pl .kit-seg {
+  flex-wrap: nowrap;
+}
+.music .m-pl .kit-seg button {
+  flex: 1 1 auto;
+  padding: 5px 3px;
+  letter-spacing: 0;
+  min-width: 0;
 }
 .m-plname {
   font: 10px var(--f-mono);

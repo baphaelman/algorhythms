@@ -152,8 +152,12 @@ useEditor.subscribe((s, prev) => {
   const id = s.selection.at(-1);
   const curId = cur?.kind === 'moment' || cur?.kind === 'note' ? cur.id : undefined;
   if (id === curId) return;
-  if (id !== undefined) useMusic.setState({ sel: { kind: 'moment', id } });
-  else if (curId !== undefined) useMusic.setState({ sel: null });
+  if (id !== undefined) {
+    useMusic.setState({
+      sel: { kind: 'moment', id },
+      focus: partOf(id) ?? useMusic.getState().focus,
+    });
+  } else if (curId !== undefined) useMusic.setState({ sel: null });
 });
 
 // A channel that is gone (renamed, removed, undone) is no longer selected or focused.

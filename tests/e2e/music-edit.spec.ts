@@ -39,7 +39,7 @@ interface PieceLike {
     { patterns: Record<string, { rows: Record<string, number[]> }>; bars: (string | null)[] }
   >;
 }
-type Win = Window & {
+type Win = {
   __music: {
     newSong(tempo: boolean, kinds: string[]): void;
     hits(kind: string): Hit[];
@@ -144,7 +144,7 @@ test('Draw a melody on Lead, then a harmony copy on Pad plays chord tones', asyn
   await expect(page.getByTestId('plays-on')).toBeVisible();
   await page
     .locator('[data-testid="plays-on"] .m-pl[data-part="Pad"]')
-    .getByRole('button', { name: 'Harm ↑' })
+    .getByRole('button', { name: 'Harm↑' })
     .click();
   await settle(page);
   expect(await undoLabel(page)).toBe('Plays on');

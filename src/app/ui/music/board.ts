@@ -680,7 +680,10 @@ function drawBeatRow(
   const d = piece.drums?.[ch.part];
   const bs = barSec(piece);
   if (!(bs > 0)) return;
-  const nb = Math.ceil(songEnd(piece, compiled) / bs - 1e-6);
+  const nb = Math.max(
+    d?.bars.length ?? 0,
+    Math.ceil((piece.end.at ?? songEnd(piece, compiled)) / bs - 1e-6),
+  );
   const selBars = sel?.kind === 'beat' && sel.part === ch.part ? sel : null;
   const col = ch.color || k.accent;
   for (let i = 0; i < nb; i++) {

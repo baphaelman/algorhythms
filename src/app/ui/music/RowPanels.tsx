@@ -5,6 +5,7 @@
  * (`musicEdit`; sliders through `sliderEdit`).
  */
 
+import type { ComponentProps } from 'react';
 import type { Moment, Piece, PulseMoment, TuneMoment, WalkMoment } from '../../../core/types';
 import { BUILTIN_TIMBRES } from '../../../core/timbres';
 import {
@@ -56,7 +57,7 @@ import {
 } from '../../music';
 import { selectMusic, setDraw, setTool } from '../../music-selection';
 import { currentTime, usePlayer } from '../../store';
-import { Btn, Exact, Section, Seg } from '../kit';
+import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { musicActions, musicEdit, sliderEdit } from './actions';
 import type { MusicModel } from './model';
 import { atWords, Crumbs, Head } from './Panel';
@@ -132,6 +133,15 @@ function NameField({
         else e.currentTarget.value = value;
       }}
     />
+  );
+}
+
+/** A number with its slider, its label beside it. */
+function LExact(props: ComponentProps<typeof Exact>) {
+  return (
+    <Row label={props.label}>
+      <Exact {...props} />
+    </Row>
   );
 }
 
@@ -240,8 +250,8 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
         </div>
       </Section>
       <Section title="Mix" testId="channel-mix">
-        <Exact label="Level" value={v0.gain} min={0} max={3} step={0.05} {...gain} />
-        <Exact
+        <LExact label="Level" value={v0.gain} min={0} max={3} step={0.05} {...gain} />
+        <LExact
           label="Pan"
           value={typeof v0.pan === 'number' ? v0.pan : 0}
           min={-1}
@@ -249,7 +259,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
           step={0.05}
           {...pan}
         />
-        <Exact
+        <LExact
           label="Reverb"
           value={v0.sends?.reverb ?? piece.mix.sends?.reverb ?? 0.2}
           min={0}
@@ -265,7 +275,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
             extra={`${pName(v0.range[0], piece.key)} – ${pName(v0.range[1], piece.key)}`}
             testId="channel-range"
           >
-            <Exact
+            <LExact
               label="Lowest"
               value={v0.range[0]}
               min={20}
@@ -274,7 +284,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
               digits={0}
               {...lo}
             />
-            <Exact
+            <LExact
               label="Highest"
               value={v0.range[1]}
               min={30}
@@ -469,7 +479,7 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
               </div>
             </div>
           </Section>
-          <Section title="Whole melody" extra="drag its first note to move it" testId="tune-whole">
+          <Section title="Whole melody" extra="drag its first note" testId="tune-whole">
             <div className="m-acts">
               <Btn onClick={() => musicEdit('Move melody', (x) => moveTune(x, mo.id, -1))}>
                 ← Earlier
@@ -484,7 +494,7 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
                 +1 step
               </Btn>
             </div>
-            <Exact
+            <LExact
               label="Slide"
               unit="s"
               value={mo.glide?.length ?? 0.1}
@@ -505,10 +515,10 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
 }
 const SHORT: Record<string, string> = {
   same: 'Same',
-  up: 'Oct ↑',
-  down: 'Oct ↓',
-  above: 'Harm ↑',
-  below: 'Harm ↓',
+  up: '8va↑',
+  down: '8va↓',
+  above: 'Harm↑',
+  below: 'Harm↓',
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -631,7 +641,7 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
                 )
               }
             />
-            <Exact
+            <LExact
               label="Decay"
               value={mo.decay}
               min={0.03}
@@ -639,7 +649,7 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
               step={0.01}
               {...sliderEdit(k + 'decay', 'Decay', (x, v) => setPulse(x, mo.id, { decay: v }))}
             />
-            <Exact
+            <LExact
               label="Floor"
               value={mo.floor}
               min={0}
@@ -655,7 +665,7 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
           extra={mo.fixed ? 'fixed notes' : 'seeded: re-roll for another walk'}
           testId="rhythm-wander"
         >
-          <Exact
+          <LExact
             label="Moves"
             value={mo.density}
             min={0.05}
@@ -707,7 +717,7 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
         ]}
       />
       <Section title="Volume" extra="drag its point on the volume line" testId="level">
-        <Exact
+        <LExact
           label="Level"
           value={mo.gain}
           min={0}
@@ -716,7 +726,7 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
           testId="level-gain"
           {...sliderEdit(k + 'gain', 'Volume', (x, v) => setLevel(x, mo.id, { gain: v }))}
         />
-        <Exact
+        <LExact
           label="Ramp"
           unit="s"
           value={mo.over}
@@ -753,7 +763,7 @@ export function SoundPanel({ mo, m }: { mo: Extract<Moment, { type: 'timbre' }>;
           testId="sound-preset"
           onChange={(v) => musicEdit('Sound', (x) => setSound(x, mo.id, { preset: v }))}
         />
-        <Exact
+        <LExact
           label="Fade"
           unit="s"
           value={mo.fade ?? 0}

@@ -14,6 +14,7 @@ import {
   copyRange,
   deleteBlock,
   deleteRange,
+  derive,
   hasDerived,
   pasteRange,
   prepare,
@@ -43,6 +44,12 @@ export function currentMusic(): Music {
 
 const isMade = (r: Piece | Made): r is Made => 'id' in r && 'piece' in r && !('moments' in r);
 
+/** Derived copies and drum pulses rewritten (copies need a compile; drums alone don't). */
+function derived(p: Piece): Piece {
+  if (!hasDerived(p)) return p;
+  return p.moments.some((m) => m.type === 'tune' && m.copy) ? prepare(p).piece : derive(p);
+}
+
 /**
  * Applies a model edit as one undo entry. Returns the id the edit made ('' when it made none),
  * or null when nothing changed.
@@ -54,7 +61,7 @@ export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string
     const r = f(musicModel(p, compiled).mu);
     let next = isMade(r) ? ((made = r.id), r.piece) : r;
     if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
-    if (hasDerived(next)) next = prepare(next).piece;
+    next = derived(next);
     return next;
   }, label);
   return changed ? made : null;
@@ -75,7 +82,7 @@ export function musicDrag(label: string): {
     update: (f) => {
       const r = f(mu0);
       let next = isMade(r) ? r.piece : r;
-      if (hasDerived(next)) next = prepare(next).piece;
+      next = derived(next);
       updateGesture(() => next);
     },
     end: endGesture,
