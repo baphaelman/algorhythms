@@ -389,7 +389,19 @@ function MusicHelp() {
             [MOD, 'C'],
             'On a melody or one of its notes: copy the notes; V pastes them at the playhead',
           ],
-          [[MOD, '+'], 'Zoom in (− out, 0 the whole song and all the notes)'],
+          [
+            [MOD, '+'],
+            'A narrower window (− wider: 1, 2, 4, 8 … bars, or seconds without a tempo); the foot shows it',
+          ],
+          [
+            [MOD, '0'],
+            'Fit: the whole song and all the notes; again: back to the window. Each piece keeps its window',
+          ],
+          [
+            'Whole song',
+            'The strip above the ruler: drag its box to move the view, its edges to zoom; click to go there',
+          ],
+          ['Playing', 'The view turns a page when the playhead nears its right edge'],
           [
             'Scroll',
             'Over the notes: up and down (Shift, or sideways: in time); elsewhere: in time. Or drag the octave names',

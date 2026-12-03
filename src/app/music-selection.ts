@@ -12,7 +12,8 @@ import { create } from 'zustand';
 import type { MomentId } from '../core/types';
 import { select as selectIds, useEditor } from './editor/history';
 import { selectChannel, useScreenSync } from './screen-sync';
-import { onLoadPiece, usePlayer } from './store';
+import { openWindow } from './music-window';
+import { currentTime, onLoadPiece, storeWindow, usePlayer } from './store';
 
 export type MusicSel =
   | null
@@ -37,6 +38,8 @@ export interface MusicCam {
   window: number;
   /** The whole song fits the board (zoom FIT). */
   fit: boolean;
+  /** The window FIT goes back to when pressed again (J1); absent: the widest step under the song. */
+  last?: number;
 }
 
 export interface MusicState {
@@ -72,7 +75,7 @@ function storedHz(): boolean {
 export const useMusic = create<MusicState>()(() => ({
   sel: null,
   focus: null,
-  cam: { start: 0, window: 30, fit: true },
+  cam: openCam(),
   hz: storedHz(),
   panel: true,
   tool: 'select',
@@ -201,13 +204,55 @@ usePlayer.subscribe((s, prev) => {
   if (Object.keys(patch).length) useMusic.setState(patch);
 });
 
+/** The board's axis length for the open piece: the score, or the song's end when later. */
+function songAxis(): number {
+  const { piece, compiled } = usePlayer.getState();
+  return Math.max(compiled.duration, piece.end.at ?? 0, 1e-6);
+}
+
+/**
+ * The camera a piece opens with (J1): its window (`music-window.ts openWindow`), at the page that
+ * holds the playhead; whole (FIT) when the song fits the window.
+ */
+export function openCam(): MusicCam {
+  const { piece } = usePlayer.getState();
+  const D = songAxis();
+  const { window, fit } = openWindow(piece, D);
+  if (fit) return { start: 0, window, fit: true };
+  const t = currentTime();
+  return { start: Math.max(0, Math.floor(t / window) * window), window, fit: false, last: window };
+}
+
+/** Re-opens the board's window by the open rule (Compose's finished piece). */
+export function resetCam(): void {
+  useMusic.setState({ cam: openCam() });
+}
+
+// The window is the piece's (`view.window`, out of undo): written a moment after it settles.
+// FIT stores the whole song's length, so the piece reopens whole.
+let windowTimer: ReturnType<typeof setTimeout> | null = null;
+let loading = false;
+useMusic.subscribe((s, prev) => {
+  if (loading || (s.cam.fit === prev.cam.fit && s.cam.window === prev.cam.window)) return;
+  if (windowTimer !== null) clearTimeout(windowTimer);
+  windowTimer = setTimeout(() => {
+    windowTimer = null;
+    const c = useMusic.getState().cam;
+    storeWindow(c.fit ? songAxis() : c.window);
+  }, 400);
+});
+
 onLoadPiece(() => {
+  if (windowTimer !== null) clearTimeout(windowTimer);
+  windowTimer = null;
+  loading = true;
   useMusic.setState({
     sel: null,
     focus: null,
-    cam: { start: 0, window: 30, fit: true },
+    cam: openCam(),
     tool: 'select',
     drawPart: null,
     pitchView: null,
   });
+  loading = false;
 });

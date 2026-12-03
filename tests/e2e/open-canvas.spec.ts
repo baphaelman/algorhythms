@@ -90,6 +90,9 @@ type Win = Window & { __music: MusicHook };
 test('dragging the song end on the Music ruler sets the end; undo restores', async ({ page }) => {
   await open(page);
   await page.waitForFunction(() => ((window as unknown as Win).__music?.layout().score.w ?? 0) > 0);
+  // the whole song, so the end mark is in view (pieces open on a window, J1)
+  await page.keyboard.press('ControlOrMeta+0');
+  await page.waitForTimeout(200);
   const endAt = () =>
     page.evaluate(
       () =>
@@ -98,7 +101,7 @@ test('dragging the song end on the Music ruler sets the end; undo restores', asy
     );
   const time = await page.getByTestId('time').textContent();
   const mark = await page.evaluate(() => (window as unknown as Win).__music.hits('end')[0]!);
-  const to = await page.evaluate(() => (window as unknown as Win).__music.xy(24, 6));
+  const to = await page.evaluate(() => (window as unknown as Win).__music.xy(24, 26));
   // the mark sits on the board's right edge (the axis ends at the song)
   await page.mouse.move(mark.x - 2, mark.y);
   await page.keyboard.down('Alt'); // no snapping

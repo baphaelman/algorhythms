@@ -840,3 +840,19 @@
   margin-left: 6px;
   color: var(--ink-2);
 }
+
+/* The window control's readout (J1): sits in the joined bar between − and +. */
+.music .kit-mini .m-win {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  margin-right: -1px;
+  padding: 4px 6px;
+  font: 500 10px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  white-space: nowrap;
+}

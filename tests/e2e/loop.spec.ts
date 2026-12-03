@@ -42,9 +42,9 @@ const region = (page: Page) =>
       ).view.loop ?? null,
   );
 
-/** Client point of piece time `t` on the ruler (board y 6). */
+/** Client point of piece time `t` on the ruler (board y 26, under the overview). */
 const onRuler = (page: Page, t: number) =>
-  page.evaluate((tt) => (window as unknown as Win).__music.xy(tt, 6), t);
+  page.evaluate((tt) => (window as unknown as Win).__music.xy(tt, 26), t);
 
 /** Drags out [a, b] seconds on the ruler, Alt held (no snapping); Shift-clicks extend. */
 async function dragRegion(page: Page, a: number, b: number): Promise<void> {

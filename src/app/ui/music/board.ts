@@ -48,7 +48,7 @@ import {
   tuneNotes,
 } from '../../music';
 import { keyLabel } from '../../music/theory';
-import { setCam, setPitchView, useMusic, type MusicSel } from '../../music-selection';
+import { resetCam, setCam, setPitchView, useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
 import { cameraOf, currentTime, loopRegion, usePlayer } from '../../store';
 import {
@@ -78,6 +78,7 @@ import { musicModel, type MusicModel, type Strip } from './model';
 import { drawBoardScore, type ScoreBox, type ScoreLight } from './score';
 import { KB } from './keyboard';
 import { drawChannel } from './draw';
+import { drawOverview, OV_GAP, OV_H } from './overview';
 
 export type { Hit };
 
@@ -85,8 +86,8 @@ export type { Hit };
 // Layout
 // ---------------------------------------------------------------------------------------------
 
-/** The ruler band: bar numbers (key markers, the range), then the sections. */
-export const BAND = { ruler: 13, sections: 15, h: 28 };
+/** The ruler band under the overview (`top`): bar numbers (key markers, the range), then the sections. */
+export const BAND = { top: OV_H + OV_GAP, ruler: 13, sections: 15, h: OV_H + OV_GAP + 28 };
 export const SONG_H = 18;
 /** The strip at the score's left edge (the octave guides' names) that scrolls pitch when dragged. */
 export const GUIDE_W = 16;
@@ -213,6 +214,18 @@ export function axisEnd(): number {
   return Math.max(compiled.duration, piece.end.at ?? 0, AXIS.hold, 1e-6);
 }
 
+/**
+ * The view the camera asks for now, clamped as drawn: the window stays within the song (J1: the
+ * overview's box never leaves it). Input reads this, not `B`, which is a frame behind.
+ */
+export function camView(): { start: number; window: number; fit: boolean } {
+  const D = axisEnd();
+  const cam = useMusic.getState().cam;
+  const win = cam.fit ? D : Math.min(D, clampWindow(cam.window, D));
+  const start = cam.fit ? 0 : Math.min(clampStart(cam.start, win, D), Math.max(0, D - win));
+  return { start, window: win, fit: cam.fit };
+}
+
 function layout(W: number, H: number, m: MusicModel, focus: string | null): void {
   B.W = W;
   B.H = H;
@@ -247,12 +260,10 @@ function layout(W: number, H: number, m: MusicModel, focus: string | null): void
     y += r.h + 2;
     return o;
   });
-  const D = axisEnd();
-  const cam = useMusic.getState().cam;
-  const win = cam.fit ? D : clampWindow(cam.window, D);
-  B.window = win;
-  B.start = cam.fit ? 0 : clampStart(cam.start, win, D);
-  B.pps = B.score.w / win;
+  const v = camView();
+  B.window = v.window;
+  B.start = v.start;
+  B.pps = B.score.w / v.window;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -315,7 +326,14 @@ function keyMarks(): KeyMark[] {
   return out;
 }
 
-function drawBand(g: CanvasRenderingContext2D, k: StripColors, sel: MusicSel): void {
+function drawBand(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  sel: MusicSel,
+  m: MusicModel,
+  t: number,
+  dark: boolean,
+): void {
   const { piece, compiled } = usePlayer.getState();
   const ax = axis();
   const tempo = tempoOf(piece);
@@ -327,11 +345,36 @@ function drawBand(g: CanvasRenderingContext2D, k: StripColors, sel: MusicSel): v
       : r
         ? { start: r.start, end: r.end }
         : null;
+  const sections = sectionsOf(piece, compiled);
+  const cam = useMusic.getState().cam;
+  drawOverview(
+    g,
+    k,
+    {
+      x0: B.G,
+      x1: B.W,
+      y: 0,
+      gutter: B.G,
+      dpr: B.dpr,
+      D: end,
+      start: B.start,
+      window: B.window,
+      fit: cam.fit,
+      t,
+      m,
+      compiled,
+      sections,
+      range,
+      dark,
+    },
+    B.hits,
+  );
+  const y0 = BAND.top;
   B.hits.push(
-    ...drawRuler(g, k, ax, 0, BAND.ruler, { end, tempo, range, keys: keyMarks(), hover: B.hover }),
+    ...drawRuler(g, k, ax, y0, BAND.ruler, { end, tempo, range, keys: keyMarks(), hover: B.hover }),
   );
   B.hits.push(
-    ...drawSections(g, k, ax, BAND.ruler, BAND.sections, sectionsOf(piece, compiled), {
+    ...drawSections(g, k, ax, y0 + BAND.ruler, BAND.sections, sections, {
       until: end,
       tempo,
       selected: useScreenSync.getState().section,
@@ -342,10 +385,10 @@ function drawBand(g: CanvasRenderingContext2D, k: StripColors, sel: MusicSel): v
   const se = X(songEnd(piece, compiled));
   if (se >= B.G - 1 && se <= B.W + 1) {
     g.fillStyle = k.accent;
-    g.fillRect(se - 1, 0, 2, BAND.ruler);
+    g.fillRect(se - 1, y0, 2, BAND.ruler);
     B.hits.push({
       x: se - 4,
-      y: 0,
+      y: y0,
       w: 8,
       h: BAND.ruler,
       kind: 'end',
@@ -1122,12 +1165,13 @@ function drawCursor(g: CanvasRenderingContext2D, k: StripColors, canvas: HTMLCan
 function drawPlayhead(g: CanvasRenderingContext2D, k: StripColors, t: number): void {
   const x = X(t);
   if (x < B.G || x > B.W) return;
+  const y = BAND.top;
   g.fillStyle = k.accent;
-  g.fillRect(Math.round(x), 0, 1, B.H);
+  g.fillRect(Math.round(x), y, 1, B.H - y);
   g.beginPath();
-  g.moveTo(x - 4, 0);
-  g.lineTo(x + 5, 0);
-  g.lineTo(x + 0.5, 6);
+  g.moveTo(x - 4, y);
+  g.lineTo(x + 5, y);
+  g.lineTo(x + 0.5, y + 6);
   g.fill();
 }
 
@@ -1184,6 +1228,8 @@ export function hitLine(
 // ---------------------------------------------------------------------------------------------
 
 let dirty = true;
+/** Where in the window the playhead turns the page while playing (share of the window). */
+export const PAGE_AT = 0.9;
 /** composeView.fits last seen (compose's "whole piece in view" moments). */
 let seenFits = composeView.fits;
 /** Asks for a redraw on the next frame. */
@@ -1227,6 +1273,9 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
   let lastT = NaN;
   let lastReveal: number | undefined;
   let raf = 0;
+  /** The playhead's time at the last frame, and whether it played (page turns). */
+  let followT = 0;
+  let wasPlaying = false;
 
   /** One frame; false when nothing needed drawing. */
   const draw = (): boolean => {
@@ -1273,8 +1322,10 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     // player's camera; its detail sweep and its finish show the whole piece.
     if (composeView.fits !== seenFits) {
       seenFits = composeView.fits;
+      // the detail sweep shows the whole piece; the finished piece opens as any piece does
       const c = useMusic.getState().cam;
-      if (!c.fit) setCam({ ...c, fit: true, start: 0 });
+      if (!composeView.detail || !Number.isFinite(composeView.pen)) resetCam();
+      else if (!c.fit) setCam({ ...c, fit: true, start: 0 });
       dirty = true;
     } else if (Number.isFinite(composeView.pen) && !composeView.detail && !playing) {
       const c = useMusic.getState().cam;
@@ -1302,10 +1353,19 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     const ms = useMusic.getState();
     const m = musicModel(piece, compiled);
     B.model = m;
-    // follow the playhead while playing (zoomed in)
-    if (playing && !ms.cam.fit && (t > B.start + B.window * 0.9 || t < B.start)) {
-      ms.cam.start = t - B.window * 0.1;
+    // Pages turn while playing (zoomed in): when the playhead, last seen in the window, nears its
+    // right edge or leaves it (a loop's wrap, a seek), the window jumps to put it near the left.
+    // A view moved away from the playhead by hand stays where it was put.
+    if (playing && !ms.cam.fit) {
+      const a = B.start;
+      const z = B.start + B.window;
+      const seen = !wasPlaying || (followT >= a && followT <= z);
+      if (seen && (t >= a + B.window * PAGE_AT || t < a)) {
+        ms.cam.start = Math.max(0, t - B.window * 0.1);
+      }
     }
+    wasPlaying = playing;
+    followT = t;
     layout(W, H, m, ms.focus);
     B.hits = [];
     B.drawn = [];
@@ -1373,7 +1433,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
         cursor: 'ns-resize',
         tip: 'Drag up or down to scroll the notes',
       });
-    drawBand(g, k, ms.sel);
+    drawBand(g, k, ms.sel, m, t, dark);
     drawStrips(g, k, m, ms.sel);
     drawRows(g, k, m, focusPart(m, ms.focus), ms.sel);
     drawOverlays(g, k, m, ms.sel);

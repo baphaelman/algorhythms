@@ -71,6 +71,8 @@ async function open(
   await page.setViewportSize(size);
   await page.goto(`./?example=${example}`);
   await page.waitForFunction(() => (window as unknown as Win).__music?.layout().score.w > 0);
+  // the whole song (pieces open on a window, J1), as these checks were written for
+  await page.keyboard.press('ControlOrMeta+0');
   await page.waitForTimeout(200);
 }
 const M = <T>(page: Page, f: (h: MusicHook) => T): Promise<T> =>
@@ -299,7 +301,7 @@ test('Hz is off by default: the guides read "A4"; HZ brings back the renderer\'s
   const texts = async (): Promise<string[]> => {
     await page.evaluate(() => ((window as unknown as Win).__texts = []));
     // a click on the ruler seeks: the board redraws
-    await page.mouse.click(r.x + (x += 40), r.y + 6);
+    await page.mouse.click(r.x + (x += 40), r.y + 26);
     await page.waitForTimeout(200);
     return page.evaluate(() => (window as unknown as Win).__texts!);
   };

@@ -14,7 +14,8 @@ import { B, axisEnd, focusPart, redraw, startBoard } from './board';
 import { Hints } from './Hints';
 import { installMusicHooks } from './hooks';
 import { KB, boardFocused, followSelection } from './keyboard';
-import { attachBoardInput, attachMusicKeys, zoom, zoomFit } from './input';
+import { attachBoardInput, attachMusicKeys, zoom, zoomFit, zoomStep } from './input';
+import { windowReadout } from '../../music-window';
 import { musicModel } from './model';
 import { attachMidiDrop } from './MidiImport';
 import { MusicPanel } from './Panel';
@@ -33,7 +34,6 @@ export function MusicScreen() {
   const board = useRef<HTMLElement>(null);
   const panel = useMusic((s) => s.panel);
   const hz = useMusic((s) => s.hz);
-  const fit = useMusic((s) => s.cam.fit);
   const tool = useMusic((s) => s.tool);
   const composing = useCompose((s) => s.open);
 
@@ -133,33 +133,7 @@ export function MusicScreen() {
               Draw
             </button>
           </MiniBar>
-          <MiniBar label="Zoom">
-            <button
-              type="button"
-              onClick={() => zoom(1 / 1.6)}
-              aria-label="Zoom out"
-              title="Zoom out (⌘−)"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              aria-pressed={fit}
-              onClick={zoomFit}
-              title="The whole song (⌘0)"
-              data-testid="music-fit"
-            >
-              Fit
-            </button>
-            <button
-              type="button"
-              onClick={() => zoom(1.6)}
-              aria-label="Zoom in"
-              title="Zoom in (⌘+)"
-            >
-              +
-            </button>
-          </MiniBar>
+          <WindowControl />
           <MiniBar label="View">
             <button
               type="button"
@@ -194,6 +168,50 @@ export function MusicScreen() {
         )
       )}
     </div>
+  );
+}
+
+/**
+ * The window control (J1): − / the window ("8 bars", or "20 s" without a tempo; the whole song's
+ * length at FIT) / + and FIT, which toggles back to the last window. ⌘− / ⌘+ / ⌘0 do the same.
+ */
+function WindowControl() {
+  const fit = useMusic((s) => s.cam.fit);
+  const win = useMusic((s) => s.cam.window);
+  const text = usePlayer((s) => windowReadout(s.piece, fit ? axisEnd() : Math.min(win, axisEnd())));
+  return (
+    <MiniBar label="Window">
+      <button
+        type="button"
+        onClick={() => zoomStep(-1)}
+        aria-label="Wider window"
+        title="Wider window (⌘−)"
+        data-testid="music-window-out"
+      >
+        −
+      </button>
+      <span className="m-win" data-testid="music-window" aria-live="polite">
+        {text}
+      </span>
+      <button
+        type="button"
+        onClick={() => zoomStep(1)}
+        aria-label="Narrower window"
+        title="Narrower window (⌘+)"
+        data-testid="music-window-in"
+      >
+        +
+      </button>
+      <button
+        type="button"
+        aria-pressed={fit}
+        onClick={zoomFit}
+        title="The whole song; again: back to the window (⌘0)"
+        data-testid="music-fit"
+      >
+        Fit
+      </button>
+    </MiniBar>
   );
 }
 

@@ -55,6 +55,7 @@ import {
   B,
   BAND,
   LEVEL_MAX,
+  camView,
   O,
   Py,
   T,
@@ -73,29 +74,76 @@ import { DRAW_LENS, drawChannel } from './draw';
 import { snapT } from './snap';
 import { splitAtPlayhead } from './MelodyTools';
 import { strokeNotes } from './stroke';
+import { ovT } from './overview';
+import { MIN_WINDOW, stepWindow, unfitWindow } from '../../music-window';
 import { KB, boardKey } from './keyboard';
 import { TOUCH_SLOP } from '../../touch';
 import { workspaceShown } from '../../export-surface';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
+/** Board x of time t in the camera's view now (`camView`, not the last drawn frame). */
+const camX = (t: number): number => {
+  const v = camView();
+  return B.G + ((t - v.start) / v.window) * (B.W - B.G);
+};
+/** Time at board x in the camera's view now. */
+const camT = (x: number): number => {
+  const v = camView();
+  return v.start + (x - B.G) * spp(v.window);
+};
 /** The board x keys zoom around: the playhead when it is in view, else the score's middle. */
 function zoomAnchor(): number {
-  const x = X(currentTime());
+  const x = camX(currentTime());
   return x >= B.G && x <= B.W ? x : B.G + (B.W - B.G) / 2;
+}
+/**
+ * Shows `win` seconds from `start` (clamped to the song); a window that covers the song is FIT,
+ * which keeps the last window and its place for the FIT toggle.
+ */
+export function viewAt(start: number, win: number): void {
+  const D = axisEnd();
+  const cam = useMusic.getState().cam;
+  const w = clamp(win, MIN_WINDOW, D);
+  if (w >= D - 1e-6) {
+    if (!cam.fit) setCam({ ...cam, fit: true, last: cam.window, start: camView().start });
+    return;
+  }
+  setCam({ fit: false, window: w, start: clamp(start, 0, D - w), last: w });
+}
+/** Board seconds per board px on the score at window `w`. */
+function spp(w: number): number {
+  return w / Math.max(1, B.W - B.G);
 }
 /** Zooms the board by `f` around board x (default: the playhead, or the score's middle). */
 export function zoom(f: number, x = zoomAnchor()): void {
-  const D = axisEnd();
-  const cam = useMusic.getState().cam;
-  const anchor = T(x);
-  const win = clamp((cam.fit ? D : B.window) / f, 2, D);
-  const fit = win >= D - 1e-6;
-  setCam({ fit, window: win, start: fit ? 0 : anchor - (x - B.G) / ((B.W - B.G) / win) });
+  const anchor = camT(x);
+  const win = Math.max(MIN_WINDOW, camView().window / f);
+  viewAt(anchor - (x - B.G) * spp(win), win);
 }
+/** − / + (and ⌘− / ⌘+): the next window on the ladder (bars, or seconds; J1), around the playhead. */
+export function zoomStep(dir: 1 | -1): void {
+  const D = axisEnd();
+  const w = stepWindow(usePlayer.getState().piece, camView().window, dir, D);
+  if (!Number.isFinite(w)) {
+    viewAt(0, D);
+    return;
+  }
+  const x = zoomAnchor();
+  viewAt(camT(x) - (x - B.G) * spp(w), w);
+}
+/** FIT (⌘0): the whole song; pressed again, back to the last window. Either way the pitches reset. */
 export function zoomFit(): void {
-  setCam({ ...useMusic.getState().cam, fit: true, start: 0 });
+  const cam = useMusic.getState().cam;
   setPitchView(null);
+  if (!cam.fit) {
+    setCam({ ...cam, fit: true, last: camView().window, start: camView().start });
+    return;
+  }
+  const D = axisEnd();
+  const w = unfitWindow(usePlayer.getState().piece, cam.last ?? null, D);
+  if (w === null) return;
+  setCam({ fit: false, window: w, start: clamp(cam.start, 0, D - w), last: w });
 }
 /** Scrolls the score's pitches by d semitones (up: higher notes come into view). */
 export function panPitch(d: number): void {
@@ -276,8 +324,7 @@ export function attachBoardInput(
     if (fingers.size === 2) {
       abort?.();
       const { d, x } = spread();
-      const cam = useMusic.getState().cam;
-      pinch = { d0: d, win0: cam.fit ? axisEnd() : B.window, t0: T(x) };
+      pinch = { d0: d, win0: camView().window, t0: T(x) };
       onTip(null, 0, 0);
     }
     return true;
@@ -290,10 +337,8 @@ export function attachBoardInput(
     if (!pinch || fingers.size < 2) return;
     // the time under the fingers stays under them: spreading zooms in, moving together pans
     const { d, x } = spread();
-    const D = axisEnd();
-    const win = clamp((pinch.win0 * pinch.d0) / d, 2, D);
-    const fit = win >= D - 1e-6;
-    setCam({ fit, window: win, start: fit ? 0 : pinch.t0 - (x - B.G) / ((B.W - B.G) / win) });
+    const win = Math.max(MIN_WINDOW, (pinch.win0 * pinch.d0) / d);
+    viewAt(pinch.t0 - (x - B.G) * spp(win), win);
   };
   const fingerUp = (e: PointerEvent): void => {
     if (!fingers.delete(e.pointerId)) return;
@@ -316,6 +361,11 @@ export function attachBoardInput(
     const data = h.data as Record<string, unknown> | undefined;
     const idOf = (): MomentId | undefined => (data?.id as MomentId | undefined) ?? undefined;
     switch (h.kind) {
+      case 'overview':
+      case 'ovBox':
+      case 'ovEdge':
+        overviewDown(e, p, h);
+        return;
       case 'score':
         if (useMusic.getState().tool === 'draw') {
           drawDown(e, p);
@@ -641,6 +691,47 @@ export function attachBoardInput(
         tuneLenDown(e, data as { id: MomentId; i: number });
         return;
     }
+  };
+
+  /**
+   * The overview (J1): the box drags the view; outside it a press centres the view there and drags
+   * on; an edge zooms, the other edge staying put.
+   */
+  const overviewDown = (e: PointerEvent, p: { x: number; y: number }, h: Hit): void => {
+    const D = axisEnd();
+    const v = camView();
+    const a = v.start;
+    const z = v.start + v.window;
+    if (h.kind === 'ovEdge') {
+      const side = (h.data as { side: 0 | 1 }).side;
+      capture(
+        e,
+        (q) => {
+          const t = clamp(ovT(q.x), 0, D);
+          if (side === 1) viewAt(a, Math.max(MIN_WINDOW, t - a));
+          else {
+            const w = Math.max(MIN_WINDOW, z - t);
+            viewAt(z - w, w);
+          }
+        },
+        () => undefined,
+      );
+      return;
+    }
+    let grab = ovT(p.x) - a;
+    if (h.kind === 'overview' && !v.fit) {
+      // outside the box: centre the view where pressed
+      grab = v.window / 2;
+      viewAt(ovT(p.x) - grab, v.window);
+    }
+    if (useMusic.getState().cam.fit) return;
+    canvas.style.cursor = 'grabbing';
+    capture(
+      e,
+      (q) => viewAt(ovT(q.x) - grab, useMusic.getState().cam.window),
+      () => (canvas.style.cursor = ''),
+      () => (canvas.style.cursor = ''),
+    );
   };
 
   /** Score in Select: a line picks a note; empty paper pans (zoomed) or moves the playhead. */
@@ -1032,12 +1123,12 @@ export function attachMusicKeys(): () => void {
     }
     if (meta && (e.key === '=' || e.key === '+')) {
       e.preventDefault();
-      zoom(1.6);
+      zoomStep(1);
       return;
     }
     if (meta && e.key === '-') {
       e.preventDefault();
-      zoom(1 / 1.6);
+      zoomStep(-1);
       return;
     }
     if (meta && e.key === '0') {

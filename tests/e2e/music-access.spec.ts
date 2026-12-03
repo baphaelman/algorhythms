@@ -43,6 +43,9 @@ async function open(page: Page, example = 'night-sleeper'): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`./?example=${example}`);
   await page.waitForFunction(() => (window as unknown as Win).__music?.layout().score.w > 0);
+  // the whole song (pieces open on a window, J1), as these checks were written for
+  await page.keyboard.press('ControlOrMeta+0');
+  await expect.poll(async () => (await M(page, (h) => h.cam())).fit).toBe(true);
   await page.waitForTimeout(200);
 }
 

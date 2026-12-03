@@ -2,14 +2,15 @@
  * Compose for me (PLAN.md §11.3 "Compose in New piece", "Compose builds in play order", "Compose
  * for me, directed"; M4.5-28, M4.5-38, M12 D2): New → Compose for me opens the setup (every
  * answer Surprise me, keyboard-complete, remembered per browser); Compose builds the brief's piece
- * on screen, the camera and pen only moving forward; with Watch the composer unticked (remembered)
- * it opens the finished piece at once, Stop keeps a playable part, Compose again reopens the setup
+ * on screen, the camera and pen only moving forward; the finished piece opens on its window (J1);
+ * with Watch the composer unticked (remembered) it opens the finished piece at once, Stop keeps a playable part, Compose again reopens the setup
  * with a new seed, and one undo goes back to the empty piece.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { composedPiece } from '../../src/core/generate';
 import type { ComposeBrief } from '../../src/core/compose-brief';
 import { composeDirected } from '../../src/core/compose-directed';
+import { openWindow } from '../../src/app/music-window';
 import './app-hook';
 
 interface Shown {
@@ -40,13 +41,15 @@ const cam = (page: Page): Promise<{ start: number; window: number }> =>
       window as unknown as { __music: { layout(): { start: number; window: number } } }
     ).__music.layout(),
   );
-/** The finished piece, all of it in view. */
+/** The finished piece, opened as any piece opens (J1): from 0, on its window (8 bars). */
 async function expectWhole(page: Page): Promise<void> {
   await expect(panel(page)).toHaveAttribute('data-status', 'done');
-  expect((await piece(page)).moments).toEqual((await expected(page)).moments);
+  const want = await expected(page);
+  expect((await piece(page)).moments).toEqual(want.moments);
   await expect.poll(async () => (await cam(page)).start).toBeLessThanOrEqual(0.01);
-  const end = (await expected(page)).moments.at(-1)!.at;
-  await expect.poll(async () => (await cam(page)).window).toBeGreaterThan(end);
+  const D = await page.evaluate(() => window.__algorhythms!.store.getState().compiled.duration);
+  const { window: w, fit } = openWindow(want, D);
+  await expect.poll(async () => (await cam(page)).window).toBeCloseTo(fit ? D : w, 1);
 }
 /** The chip that is on in a question. */
 const chosen = (page: Page, q: string) => page.getByTestId(`compose-${q}`).locator('label.on');

@@ -67,6 +67,7 @@ import { selectMusic, setDraw, setTool, useMusic } from '../../music-selection';
 import { currentTime, usePlayer } from '../../store';
 import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { musicActions, musicEdit, sliderEdit } from './actions';
+import { channelGain } from '../../editor/parts';
 import { musicModel, type MusicModel } from './model';
 import { CopyRange, SplitButton } from './MelodyTools';
 import { ImportMidiSection } from './MidiImport';
@@ -325,7 +326,8 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
       <Section title="Mix" testId="channel-mix">
         <LExact
           label="Level"
-          value={v0.gain}
+          // the loudest line; moving it scales every line together
+          value={channelGain(ch.voices.map((i) => piece.voices[i]?.gain ?? 0))}
           min={0}
           // covers every line's stored gain (a kit keeps louder lines), so showing never clamps
           max={levelMax(ch.voices.map((i) => piece.voices[i]?.gain ?? 0))}

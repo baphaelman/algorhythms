@@ -18,7 +18,7 @@
  */
 
 import { create } from 'zustand';
-import { canonicalPiece } from '../core/canonical';
+import { canonicalPiece, roundTime } from '../core/canonical';
 import { createIncrementalCompiler } from '../core/compiler/incremental';
 import { onlyPosterDiffers } from './poster-doc';
 import { parsePiece } from '../core/schema';
@@ -445,6 +445,8 @@ export function loadPiece(given: Piece, opts: LoadOptions = {}): void {
   lastLoad.entryId = opts.entryId;
   lastLoad.watch = opts.watch ?? false;
   lastLoad.unsaved = opts.unsaved ?? false;
+  openedPiece = piece;
+  heldWindow = null;
   camera.start = 0;
   set((s) => ({
     piece,
@@ -483,6 +485,10 @@ export function setPiece(next: Piece, opts: { now?: boolean } = {}): void {
   if (next.view.snapBeats !== prev.view.snapBeats) {
     piece = { ...piece, view: withSnapBeats(piece.view, prev.view.snapBeats) };
   }
+  // The Music window too (J1); one held while the piece was untouched joins the first edit.
+  const win = heldWindow ?? prev.view.window;
+  heldWindow = null;
+  if (piece.view.window !== win) piece = { ...piece, view: { ...piece.view, window: win } };
   if (piece.mix !== prev.mix) void mixAudio(piece.mix).catch(() => undefined);
   // A poster edit (M14) changes nothing heard or compiled: no compile, no swap.
   if (compiledPiece === prev && onlyPosterDiffers(prev, piece)) {
@@ -901,6 +907,47 @@ export function toggleLoop(on?: boolean): boolean {
   const next = on ?? r.on === false;
   if ((r.on !== false) !== next) storeLoop({ ...r, on: next });
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Music window (phase 2 J1): `piece.view.window`, saved with the piece, not undone
+// ---------------------------------------------------------------------------------------------
+
+/** The piece as last opened (an untouched one is not saved anywhere until it is edited). */
+let openedPiece: Piece | null = initialPiece;
+/** A window chosen on a piece still as opened: it joins the piece with its first edit. */
+let heldWindow: Seconds | null = null;
+
+/**
+ * Remembers the Music board's window in the piece (`view.window`, rounded to the ms), out of undo.
+ * A piece still as it was opened (an example, a file, a link) holds it until its first edit, so
+ * zooming alone never saves a copy to My pieces or turns an example's link into a `#p=` one.
+ */
+export function storeWindow(w: Seconds): void {
+  const win = roundTime(Math.max(0, w));
+  const { piece } = get();
+  const untouched =
+    piece === openedPiece && lastLoad.source === 'other' && lastLoad.entryId === undefined;
+  if (untouched) {
+    heldWindow = win === piece.view.window ? null : win;
+    return;
+  }
+  heldWindow = null;
+  if (piece.view.window === win) return;
+  set({ piece: { ...piece, view: { ...piece.view, window: win } } });
+}
+
+/** True when `a` is `b` apart from a window `storeWindow` wrote (same objects otherwise). */
+export function sameButWindow(a: Piece | null, b: Piece | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a) as (keyof Piece)[];
+  if (ka.length !== Object.keys(b).length) return false;
+  if (!ka.every((k) => k === 'view' || a[k] === b[k])) return false;
+  const va = a.view as unknown as Record<string, unknown>;
+  const vb = b.view as unknown as Record<string, unknown>;
+  const kv = Object.keys(va);
+  return kv.length === Object.keys(vb).length && kv.every((k) => k === 'window' || va[k] === vb[k]);
 }
 
 // ---------------------------------------------------------------------------------------------

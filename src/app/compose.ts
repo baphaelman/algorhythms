@@ -56,6 +56,7 @@ import {
   pushNotice,
   recompileNow,
   runOpen,
+  sameButWindow,
   usePlayer,
 } from './store';
 
@@ -251,7 +252,7 @@ function restartCompose(brief: ComposeBrief): void {
       if (
         run.entry !== null &&
         lastEntry() === run.entry &&
-        usePlayer.getState().piece === run.result
+        sameButWindow(usePlayer.getState().piece, run.result)
       )
         undo();
       run.entry = run.result = null;

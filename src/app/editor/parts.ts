@@ -140,6 +140,29 @@ export function patchPart(
   return out;
 }
 
+/**
+ * A channel's line gains with the loudest at `g`, every line scaled by the same factor so a kit's
+ * balance is kept (J1). All silent: every line at `g`.
+ */
+export function scaleGains(gains: readonly number[], g: number): number[] {
+  const top = Math.max(0, ...gains);
+  const v = Math.max(0, g);
+  return top > 0 ? gains.map((x) => (x * v) / top) : gains.map(() => v);
+}
+
+/** The loudest line's gain: what a channel's Level shows. */
+export const channelGain = (gains: readonly number[]): number => Math.max(0, ...gains);
+
+/** Sets `part`'s Level: its loudest line to `g`, the others scaled with it (`scaleGains`). */
+export function setPartGain(piece: Piece, part: string, g: number): Piece {
+  const vs = partVoices(piece, part);
+  const next = scaleGains(
+    vs.map((v) => v.gain),
+    g,
+  );
+  return patchPart(piece, part, (v) => ({ gain: next[vs.indexOf(v)] ?? g }));
+}
+
 /** Sets one range bound on every voice of `part`, keeping each voice's other bound. */
 export function setPartRangeBound(piece: Piece, part: string, which: 0 | 1, n: Pitch): Piece {
   return patchPart(piece, part, (v) => ({

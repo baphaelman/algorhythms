@@ -320,11 +320,11 @@ test('a bar-range Repeat copies the span after it and moves the rest on', async 
   for (let i = 0; i < 3; i++) await plus(page);
   const before = await blocks(page);
   const r = await page.evaluate(() => (window as unknown as Win).__music.rect());
-  const a = await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), 0);
-  const b = await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), 2 * BAR);
-  await page.mouse.move(a.x + 1, r.y + 6);
+  const a = await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), 0);
+  const b = await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), 2 * BAR);
+  await page.mouse.move(a.x + 1, r.y + 26);
   await page.mouse.down();
-  await page.mouse.move(b.x, r.y + 6, { steps: 10 });
+  await page.mouse.move(b.x, r.y + 26, { steps: 10 });
   await page.mouse.up();
   await settle(page);
   const s = await page.evaluate(() => (window as unknown as Win).__music.selection());

@@ -44,7 +44,8 @@ test(
     await page.waitForFunction(
       () => document.querySelector('[data-testid=time]')?.textContent !== '00:00.0',
     );
-    // Zoom the board in under 5 s (⌘= is ×1.6), so it pages along with the playhead.
+    // Zoom the board in under 5 s (⌘= steps 20 → 10 → 5 s: the piece has no tempo), so it turns
+    // pages with the playhead (J1: a page every 0.8 of the window).
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const shown = () =>
       page.evaluate(

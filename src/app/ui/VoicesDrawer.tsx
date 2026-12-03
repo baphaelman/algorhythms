@@ -29,6 +29,7 @@ import {
 } from '../editor/history';
 import {
   assignPart,
+  channelGain,
   common,
   deletePart,
   freePartName,
@@ -40,6 +41,7 @@ import {
   renameError,
   renamePart,
   setLineGain,
+  setPartGain,
   setPartRangeBound,
   setPartSend,
 } from '../editor/parts';
@@ -487,6 +489,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
   const pan = common(voices, (v) => v.pan);
   const panValue = voices.map((v) => v.pan).find((x): x is number => x !== 'auto');
   const gain = common(voices, (v) => v.gain);
+  const loudest = channelGain(voices.map((v) => v.gain));
   const lo = common(voices, (v) => v.range[0]);
   const hi = common(voices, (v) => v.range[1]);
   const targeting = part === '' ? 0 : momentsTargeting(piece, part).length;
@@ -580,18 +583,19 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
             </Field>
             <Field k="Gain">
               <span className="vd-gain">
+                {/* the loudest line; moving it scales every line together (a kit keeps its balance) */}
                 <GestureSlider
-                  value={gain ?? voices[0]?.gain ?? 1}
+                  value={loudest}
                   min={0}
-                  max={Math.max(2, ...voices.map((v) => v.gain))}
+                  max={Math.max(2, loudest)}
                   step={0.01}
                   label={`Gain of ${label}`}
                   gestureLabel="Channel gain"
-                  valueText={gain === undefined ? 'Mixed' : fmtGain(gain)}
-                  recipe={(x) => (p) => patchPart(p, part, { gain: x })}
+                  valueText={gain === undefined ? `${fmtGain(loudest)} loudest` : fmtGain(gain)}
+                  recipe={(x) => (p) => setPartGain(p, part, x)}
                 />
                 <output className="vd-out" data-testid="part-gain-out">
-                  {gain === undefined ? 'Mixed' : fmtGain(gain)}
+                  {gain === undefined ? `${fmtGain(loudest)} max` : fmtGain(gain)}
                 </output>
               </span>
             </Field>

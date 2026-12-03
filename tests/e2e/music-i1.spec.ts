@@ -224,8 +224,8 @@ test('Plays on from a bar; Split here (S) keeps the copy on the half it plays', 
   expect(cs[0]!.notes!.filter((n) => !n.rest).map((n) => n.pitch)).toEqual([83, 81, 78]);
   // the playhead to bar 2 (a click on the ruler), then S on the selected melody
   const r = await page.evaluate(() => (window as unknown as Win).__music.rect());
-  const x = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), BAR)).x;
-  await page.mouse.click(x + 0.5, r.y + 6);
+  const x = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), BAR)).x;
+  await page.mouse.click(x + 0.5, r.y + 26);
   await settle(page);
   expect(await page.evaluate(() => (window as unknown as Win).__music.selection()?.id)).toBe(id);
   await page.keyboard.press('s');

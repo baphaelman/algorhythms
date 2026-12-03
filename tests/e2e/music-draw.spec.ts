@@ -129,11 +129,11 @@ const channel = (page: Page, part: string) => page.locator(`[data-part="${part}"
 /** Drag the ruler from time a to time b (a span). */
 async function span(page: Page, a: number, b: number): Promise<void> {
   const r = await M(page, (m) => m.rect());
-  const xa = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), a)).x;
-  const xb = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), b)).x;
-  await page.mouse.move(xa + 1, r.y + 6);
+  const xa = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), a)).x;
+  const xb = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), b)).x;
+  await page.mouse.move(xa + 1, r.y + 26);
   await page.mouse.down();
-  await page.mouse.move(xb, r.y + 6, { steps: 8 });
+  await page.mouse.move(xb, r.y + 26, { steps: 8 });
   await page.mouse.up();
   await settle(page);
 }
@@ -394,8 +394,8 @@ test('a melody: drawing within 2 bars extends it; its notes copy to the playhead
   await expect(live(page)).toContainText('Copied 3 notes of Lead');
   // the playhead to bar 5 (a ruler click), then ⌘V twice: the notes, then again after them
   const r = await M(page, (m) => m.rect());
-  const x5 = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 6), 4 * BAR)).x;
-  await page.mouse.click(x5, r.y + 6);
+  const x5 = (await page.evaluate((t) => (window as unknown as Win).__music.xy(t, 26), 4 * BAR)).x;
+  await page.mouse.click(x5, r.y + 26);
   await settle(page);
   await page.keyboard.press(`${MOD}+v`);
   await settle(page);

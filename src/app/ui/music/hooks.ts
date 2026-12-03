@@ -11,6 +11,7 @@ import { B, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
 import { opacityAt, supportsOklch, tokensOf } from '../../../render';
 import { KB } from './keyboard';
+import { OV } from './overview';
 
 export interface MusicHooks {
   /** Board layout: score box, gutter, strips, rows, camera. */
@@ -65,8 +66,23 @@ export interface MusicHooks {
   rect(): { x: number; y: number; w: number; h: number };
   /** The keyboard cursor (./keyboard.ts) and whether its ring shows. */
   cursor(): { at: unknown; shown: boolean };
-  /** The board camera (Music state). */
-  cam(): { start: number; window: number; fit: boolean };
+  /** The board camera (Music state); `last`: the window FIT returns to. */
+  cam(): { start: number; window: number; fit: boolean; last?: number };
+  /**
+   * The overview strip (J1), page px: its box (x, y, w, h), the window's box on it (x0, x1), the
+   * seconds it spans, the board's window as drawn (start, window) and the foot's readout.
+   */
+  overview(): {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    box: { x0: number; x1: number };
+    duration: number;
+    start: number;
+    window: number;
+    readout: string;
+  };
   /** The page point of bar `bar` (1-based) on a drum channel's BEAT row (agents, specs). */
   beatBar(part: string, bar: number): { x: number; y: number };
   /**
@@ -235,6 +251,20 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
     },
     cursor: () => ({ at: JSON.parse(JSON.stringify(KB.cursor)), shown: KB.shown }),
     cam: () => ({ ...useMusic.getState().cam }),
+    overview: () => {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: r.left + OV.x0,
+        y: r.top + OV.y,
+        w: OV.x1 - OV.x0,
+        h: OV.h,
+        box: { x0: r.left + OV.bx0, x1: r.left + OV.bx1 },
+        duration: OV.D,
+        start: B.start,
+        window: B.window,
+        readout: document.querySelector('[data-testid="music-window"]')?.textContent ?? '',
+      };
+    },
     beatBar(part, bar) {
       const h = B.hits.find(
         (x) => x.kind === 'beatBar' && dataOf(x).part === part && dataOf(x).bar === bar - 1,

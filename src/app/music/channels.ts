@@ -3,6 +3,7 @@ import type { Moment, Piece, VoiceDef, VoiceSelector } from '../../core/types';
 import { apply, applyMade, partVoices, singlePart, type Made, type Music } from './context';
 import { chordMoment, joinGroup } from './chords';
 import { ensureVoices, uniqueVoiceId } from './melody';
+import { scaleGains } from '../editor/parts';
 
 export interface ChannelKind {
   name: string;
@@ -119,9 +120,18 @@ export interface ChannelSettings {
 }
 export const setChannel = (mu: Music, part: string, f: ChannelSettings): Piece =>
   apply(mu, (d) => {
-    for (const v of partVoices(d.p, part)) {
+    const vs = partVoices(d.p, part);
+    // Level scales every line together (the loudest to f.gain), keeping a kit's balance
+    const gains =
+      f.gain !== undefined
+        ? scaleGains(
+            vs.map((v) => v.gain),
+            f.gain,
+          )
+        : [];
+    for (const [i, v] of vs.entries()) {
       if (f.timbre !== undefined) v.timbre = f.timbre;
-      if (f.gain !== undefined) v.gain = Math.max(0, f.gain);
+      if (f.gain !== undefined) v.gain = gains[i]!;
       if (f.pan !== undefined) v.pan = f.pan;
       if (f.reverb !== undefined) v.sends = { ...v.sends, reverb: Math.max(0, f.reverb) };
       if (f.low !== undefined) v.range = [Math.min(f.low, v.range[1] - 5), v.range[1]];

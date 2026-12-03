@@ -79,6 +79,8 @@ test('a chord pick sounds while stopped, and not while playing', async ({ page }
   await page.waitForFunction(
     () => ((window as unknown as { __music?: MusicHook }).__music?.layout().score.w ?? 0) > 0,
   );
+  // the whole song in view (pieces open on 8 bars; Em is at 16 s)
+  await page.getByTestId('music-fit').click();
   await expect
     .poll(() => page.evaluate(() => window.__algorhythms!.store.getState().transport.audio))
     .toBe('ready');
