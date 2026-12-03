@@ -10,6 +10,7 @@ import { loadPiece, usePlayer } from '../../store';
 import { B, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
 import { opacityAt, supportsOklch, tokensOf } from '../../../render';
+import { KB } from './keyboard';
 
 export interface MusicHooks {
   /** Board layout: score box, gutter, strips, rows, camera. */
@@ -60,6 +61,10 @@ export interface MusicHooks {
   hz(): boolean;
   /** The board's canvas rect in page px. */
   rect(): { x: number; y: number; w: number; h: number };
+  /** The keyboard cursor (./keyboard.ts) and whether its ring shows. */
+  cursor(): { at: unknown; shown: boolean };
+  /** The board camera (Music state). */
+  cam(): { start: number; window: number; fit: boolean };
 }
 
 declare global {
@@ -193,6 +198,8 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       const r = canvas.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     },
+    cursor: () => ({ at: JSON.parse(JSON.stringify(KB.cursor)), shown: KB.shown }),
+    cam: () => ({ ...useMusic.getState().cam }),
   };
   window.__music = hooks;
   return () => {
