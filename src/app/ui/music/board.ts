@@ -360,7 +360,8 @@ function drawStrips(
         end: b.z,
         arrive: ramp.arrive,
         land: ramp.tick ?? undefined,
-        label,
+        // the tip: a shift or spread also says what it does ("Am · ↓1 step")
+        label: m.blockTip(b.m, b.at),
         forms: r.open ? blockForms(label) : [],
         color: col,
         alpha: ch ? (r.open ? 0.2 : 0.42) : 0.13,
@@ -1080,7 +1081,8 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     frameStats.liveSamples = liveOn ? trail.count : 0;
     // the transport's readouts (the old score loop wrote them)
     writeText(live.time, formatTime(t));
-    writeText(live.duration, formatTime(compiled.duration));
+    // the song's length (an explicit end: Song → Length, also before anything sounds)
+    writeText(live.duration, formatTime(piece.end.at ?? compiled.duration));
     if (live.status) {
       writeText(
         live.status,

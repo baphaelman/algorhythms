@@ -38,8 +38,14 @@ import { undo, useEditor } from '../../../src/app/editor/history';
 import { selectMusic, useMusic } from '../../../src/app/music-selection';
 import { loadPiece, usePlayer } from '../../../src/app/store';
 import { musicActions, musicEdit } from '../../../src/app/ui/music/actions';
-import { blockLabel, musicModel } from '../../../src/app/ui/music/model';
-import { pickChordOf, setArrive } from '../../../src/app/music';
+import { blockLabel, musicModel, shapeWords } from '../../../src/app/ui/music/model';
+import {
+  addChannel,
+  addChordStep,
+  emptySong,
+  pickChordOf,
+  setArrive,
+} from '../../../src/app/music';
 import { loadExample } from '../music/helpers';
 
 const crease = () => loadExample('experiments/crease.algorhythms.json');
@@ -122,13 +128,30 @@ describe('block labels', () => {
     const p = crease();
     const s = compile(p);
     const at = (type: string) => p.moments.find((m) => m.type === type)!;
-    expect(blockLabel(s, at('spread'), 0)).toMatch(/^(wider ×|closer ×|upside down)/);
-    expect(blockLabel(s, at('shift'), 0)).toMatch(/^[↑↓]\d/);
+    // a shift or spread is named by the chord it lands on; its tip says what it does
+    expect(blockLabel(s, at('spread'), 0)).toBe('D5/A');
+    expect(shapeWords(at('spread'))).toMatch(/^(wider ×|closer ×|upside down)/);
+    expect(blockLabel(s, at('shift'), 0)).not.toMatch(/^[↑↓]/);
+    expect(shapeWords(at('shift'))).toMatch(/^[↑↓]\d (step|steps|st)$/);
     const chord = {
       ...at('chord'),
       type: 'chord',
       notes: { kind: 'chord', symbol: 'F#m7/C#' },
     } as never;
     expect(blockLabel(s, chord, 0)).toBe('F♯m7/C♯');
+  });
+});
+
+describe('the song grows only when a moment starts at its end (B4)', () => {
+  it('+ Chord at the end grows the song by a bar through the history', () => {
+    let p = emptySong(true);
+    loadPiece(p);
+    musicEdit('Add channel', (mu) => addChannel(mu, 'pad'));
+    p = state().piece;
+    const end0 = p.end.at!;
+    for (let i = 0; i < 8; i++) musicEdit('Add chord', (mu) => addChordStep(mu, 'song'));
+    expect(state().piece.end.at).toBeCloseTo(end0, 3);
+    musicEdit('Add chord', (mu) => addChordStep(mu, 'song'));
+    expect(state().piece.end.at).toBeCloseTo((end0 / 8) * 9, 3);
   });
 });

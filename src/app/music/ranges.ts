@@ -2,8 +2,10 @@
 // (chords on every strip, melodies with their copies, rhythm, volume, sounds, keys, sections) and
 // its drum bars. Repeat, copy, paste, delete (later moments move back) and clear.
 import type { Moment, Piece, Seconds } from '../../core/types';
-import { apply, barSec, clone, hasTempo, type Draft, type Music } from './context';
+import { LAND } from './chords';
+import { apply, barSec, clone, hasTempo, singlePart, type Draft, type Music } from './context';
 import { isTune } from './melody';
+import { CHORD_ROW } from './model';
 
 /** What Copy keeps: moments with their offset from the range's start, and drum bars per part. */
 export interface Clip {
@@ -43,7 +45,10 @@ export function copyRange(mu: Music, a: Seconds, b: Seconds): Clip {
   };
 }
 
-/** Everything from t on moves by dt (drum bars are inserted or removed with a tempo). */
+/**
+ * Everything from t on moves by dt (drum bars are inserted or removed with a tempo). The song's
+ * length stays: history's `followContent` grows it when a moment now starts at or past the end.
+ */
 function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
   const p = d.p;
   for (const m of p.moments) {
@@ -52,7 +57,6 @@ function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
     if (u && u.until > t + EPS) u.until = Math.max(0, u.until + dt);
     if (m.at >= t - EPS) m.at = Math.max(0, m.at + dt);
   }
-  if (p.end.at !== undefined) p.end.at = Math.max(0.5, p.end.at + dt);
   if (!hasTempo(p)) return;
   const ba = barIx(p, t);
   const n = Math.round(dt / barSec(p));
@@ -61,9 +65,25 @@ function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
     else if (n < 0) dp.bars.splice(ba + n, -n);
   }
 }
-/** Paste a clip's moments at t, with new ids (Song chord groups and copies re-keyed too). */
+/** The strip a chord-row moment shows on (as `buildModel`): 'song' or its channel's. */
+function stripIdOf(p: Piece, m: Moment): string | null {
+  if (!CHORD_ROW.has(m.type) || m.drums !== undefined || (m.type === 'shift' && m.section))
+    return null;
+  if (m.songChord) return 'song';
+  const part = singlePart(p, m.target);
+  return part !== null && p.voices.some((v) => (v.part ?? '') === part) ? part : 'song';
+}
+/**
+ * Paste a clip's moments at t, with new ids (Song chord groups and copies re-keyed too). A chord
+ * pasted into an empty strip lands (LAND) unless it says how it arrives itself.
+ */
 function pasteAt(d: Draft, clip: Clip, t: Seconds): void {
   const p = d.p;
+  const empty = new Set<string>();
+  for (const c of clip.moments) {
+    const s = stripIdOf(p, c.m);
+    if (s !== null && !p.moments.some((x) => stripIdOf(p, x) === s)) empty.add(s);
+  }
   const idmap = new Map<string, string>();
   const groups = new Map<string, string>();
   const made: Moment[] = [];
@@ -75,6 +95,9 @@ function pasteAt(d: Draft, clip: Clip, t: Seconds): void {
     m.at = t + c.off;
     if ('until' in m && typeof m.until === 'number') m.until = m.at + c.len;
     delete m.seed;
+    const s = stripIdOf(p, m);
+    if (m.type === 'chord' && s !== null && empty.has(s) && m.glide?.land === undefined)
+      m.glide = { ...m.glide, ...LAND };
     if (m.songChord) {
       if (!groups.has(m.songChord)) groups.set(m.songChord, d.id());
       m.songChord = groups.get(m.songChord);

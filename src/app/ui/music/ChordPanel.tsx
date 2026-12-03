@@ -15,6 +15,7 @@ import {
   setArrive,
   setBass,
   setCount,
+  lineChoices,
   setGlide,
   shapeOf,
   shapeStep,
@@ -108,7 +109,8 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
             ),
           ],
           ['Numeral', pk ? roman(pk, key) : '—'],
-          ['At', `${atWords(piece, h.a)} · ${holds(h.b - h.a)}`],
+          // its time (a landing chord's glide starts before it); held for its sounding span
+          ['At', `${atWords(piece, mo.at)} · ${holds(h.b - h.a)}`],
           ['Plays on', plays],
           ['Voicing', voicing],
         ]}
@@ -215,7 +217,7 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
         <Seg
           label="Lines"
           value={count}
-          options={[1, 2, 3, 4, 6].map((v) => ({ id: v, label: String(v) }))}
+          options={lineChoices(m.mu, id).map((v) => ({ id: v, label: String(v) }))}
           onChange={(v) => {
             if (musicEdit('Lines', (x) => setCount(x, id, v)) !== null) hear(id);
           }}
