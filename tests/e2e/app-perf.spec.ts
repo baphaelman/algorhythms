@@ -1,7 +1,8 @@
 /**
- * M3 acceptance: 60 fps at 1080p with 24 voices (PLAN.md §15). Chromium only. The player runs the
- * real page at 1920x1080 with a generated 24-voice piece playing, and the animation loop records
- * each frame's interval and the time its work took (window.__algorhythms.frameStats).
+ * M3 acceptance: 60 fps at 1080p with 24 voices (PLAN.md §15). Chromium only. The real page at
+ * 1920x1080 (the Music screen, phase 2) with a generated 24-voice piece playing, zoomed in so the
+ * board pages along with the playhead; the board's loop records each frame's interval and the time
+ * its work took (window.__algorhythms.frameStats).
  */
 
 import { expect, test } from '@playwright/test';
@@ -43,11 +44,22 @@ test(
     await page.waitForFunction(
       () => document.querySelector('[data-testid=time]')?.textContent !== '00:00.0',
     );
+    // Zoom the board in under 5 s (⌘= is ×1.6), so it pages along with the playhead.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const shown = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __music: { layout(): { window: number } } }).__music.layout()
+            .window,
+      );
+    for (let i = 0; i < 20 && (await shown()) > 5; i++) {
+      await page.keyboard.press('ControlOrMeta+=');
+    }
+    expect(await shown()).toBeLessThanOrEqual(5);
     await page.waitForTimeout(1500); // warm up the JIT and the audio
 
     const stats = await page.evaluate(async () => {
       const fs = window.__algorhythms!.frameStats;
-      const follow = window.__algorhythms!.store.getState().view.follow;
       fs.reset();
       fs.enabled = true;
       const start0 = fs.start;
@@ -57,7 +69,6 @@ test(
         work: fs.work,
         interval: fs.interval,
         drawn: fs.drawn,
-        follow,
         start0,
         start1: fs.start,
       };
@@ -75,7 +86,6 @@ test(
       workMedianMs: Number(median(stats.work).toFixed(3)),
       workP95Ms: Number(percentile(stats.work, 0.95).toFixed(3)),
       voicesAtEnd: status,
-      follow: stats.follow,
       viewStartMovedS: Number((stats.start1 - stats.start0).toFixed(3)),
     };
     console.log(
@@ -83,8 +93,7 @@ test(
     );
     info.annotations.push({ type: 'frame-times', description: JSON.stringify(result) });
 
-    // Measured while following: Smooth is on and the view scrolls with the playhead (~8 s).
-    expect(stats.follow, 'follow mode').toBe('smooth');
+    // Measured while following: the zoomed board pages with the playhead (~8 s of it).
     expect(stats.start1 - stats.start0, 'view start advanced (s)').toBeGreaterThan(5);
     expect(stats.interval.length, 'a frame per vsync for 8 s').toBeGreaterThan(300);
     expect(stats.drawn, 'the canvas is redrawn every frame while playing').toBeGreaterThan(300);

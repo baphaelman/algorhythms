@@ -1047,8 +1047,8 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
   let lastReveal: number | undefined;
   let raf = 0;
 
-  const frame = (): void => {
-    raf = requestAnimationFrame(frame);
+  /** One frame; false when nothing needed drawing. */
+  const draw = (): boolean => {
     const { piece, compiled, view, transport } = usePlayer.getState();
     const t = currentTime();
     const playing = transport.status === 'playing';
@@ -1102,13 +1102,13 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       else c.start = pc.start;
       dirty = true;
     }
-    if (!dirty && !playing) return;
+    if (!dirty && !playing) return false;
     dirty = false;
     const wrap = canvas.parentElement;
-    if (!wrap) return;
+    if (!wrap) return false;
     const W = wrap.clientWidth;
     const H = wrap.clientHeight;
-    if (W <= 0 || H <= 0) return;
+    if (W <= 0 || H <= 0) return false;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
@@ -1188,6 +1188,23 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     drawOverlays(g, k, m, ms.sel);
     drawCursor(g, k, canvas);
     drawPlayhead(g, k, t);
+    frameStats.start = B.start;
+    frameStats.window = B.window;
+    frameStats.head = (t - B.start) / B.window;
+    frameStats.drawn++;
+    return true;
+  };
+  // The performance e2e's timings (app-perf.spec), as the player's loop records them.
+  let lastFrame = 0;
+  const frame = (now: number): void => {
+    raf = requestAnimationFrame(frame);
+    const w0 = frameStats.enabled ? performance.now() : 0;
+    draw();
+    if (frameStats.enabled) {
+      frameStats.work.push(performance.now() - w0);
+      if (lastFrame > 0) frameStats.interval.push(now - lastFrame);
+    }
+    lastFrame = now;
   };
   raf = requestAnimationFrame(frame);
   return () => {
