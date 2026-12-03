@@ -437,9 +437,15 @@ function UnderLine({ layers }: { layers: string }) {
 /** The Layers column (phase 2): channels, then groups, then text; open with the caret. */
 function LayersColumn({ id }: { id: string }) {
   const open = useWorkspace((s) => s.layersOpen);
-  if (!open) return null;
+  // Closed, it stays in the DOM (hidden), as the caret's aria-controls target.
   return (
-    <aside id={id} className="ws-layers-col" aria-label="Layers" data-testid="layers-drawer">
+    <aside
+      id={id}
+      className="ws-layers-col"
+      aria-label="Layers"
+      data-testid="layers-drawer"
+      hidden={!open}
+    >
       <LayersList />
     </aside>
   );

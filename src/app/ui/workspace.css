@@ -957,6 +957,13 @@
   .ws-selpanel {
     max-height: none;
   }
+
+  .ws-layers-col {
+    width: auto;
+    overflow: visible;
+    border-right: 0;
+    border-top: 1px solid var(--rule);
+  }
 }
 
 /* ---- Video mode (M15): the preview on the stage, the timeline below ------------------------ */
@@ -1016,6 +1023,17 @@
   grid-template-areas:
     'layers stage side'
     'layers strip side';
+}
+
+@media (max-width: 1099px) {
+  .poster-ws.video-ws {
+    grid-template-rows: clamp(160px, 34vh, 420px) max-content max-content max-content;
+    grid-template-areas:
+      'stage'
+      'strip'
+      'side'
+      'layers';
+  }
 }
 
 /* The strip's Video rows: the section (a held block with its ends), cards, camera keys. */
@@ -1156,6 +1174,15 @@
 .timeline-note {
   font: 10px/1 var(--f-mono);
   color: var(--ink-2);
+}
+
+/* Thumbnail and its picture choice: the segments take their own line in the narrow panel. */
+.ws-side .preview-actions .field-row {
+  flex-wrap: wrap;
+}
+
+.ws-side .preview-actions .field-row > .look-seg {
+  flex: 1 1 100%;
 }
 
 /* Camera key buttons in the panel (+ Key, Delete, the count). */
@@ -1649,12 +1676,19 @@
   background: var(--ink-2);
 }
 
+/* The thumb keeps the native 16 px box (ticks under a slider are placed for it); 7 px drawn. */
 .poster-ws input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 7px;
+  width: 16px;
   height: 15px;
   margin-top: -7px;
-  background: var(--accent);
+  background: linear-gradient(
+    to right,
+    transparent 4.5px,
+    var(--accent) 4.5px,
+    var(--accent) 11.5px,
+    transparent 11.5px
+  );
   border: 0;
   border-radius: 0;
 }
@@ -1665,9 +1699,15 @@
 }
 
 .poster-ws input[type='range']::-moz-range-thumb {
-  width: 7px;
+  width: 16px;
   height: 15px;
-  background: var(--accent);
+  background: linear-gradient(
+    to right,
+    transparent 4.5px,
+    var(--accent) 4.5px,
+    var(--accent) 11.5px,
+    transparent 11.5px
+  );
   border: 0;
   border-radius: 0;
 }

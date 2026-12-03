@@ -3,6 +3,11 @@
  * channel ↔ the poster's layer ↔ the video preview's highlight) and the selected section (a time
  * on the timeline's Sections row). The range is the piece's loop region (`store.loopRegion`).
  * Session state, outside undo and the piece.
+ *
+ * Wired: Poster (a channel's or line's layer ↔ `channel`, PosterWorkspace), Video (its Channels
+ * column writes `channel`; the preview lights it, VideoPreview). Music (D): on selecting a channel
+ * (or a note / moment whose owner is one) call `selectChannel(part)`, and subscribe to
+ * `useScreenSync` to focus the channel another screen selected.
  */
 
 import { create } from 'zustand';
