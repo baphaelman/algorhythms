@@ -145,6 +145,7 @@ const MOMENTS: Record<string, Record<string, Spec>> = {
     notes: each(obj({ pitch: roundOther, len: roundStep })),
     restOut: roundTime,
     restIn: roundTime,
+    ring: roundTime,
   },
   progression: { chords: each(obj({ len: roundStep })), register: pitches },
   timbre: { fade: roundTime },

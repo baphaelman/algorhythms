@@ -258,24 +258,29 @@ export const setLevel = (
  * their point (array order breaks ties at one time).
  */
 export function deriveFades(p: Piece): void {
-  if (!p.moments.some((m) => m.type === 'level' && (m.from !== undefined || m.fromOf))) return;
+  if (!p.moments.some((m) => m.type === 'level' && (m.from !== undefined || m.fromOf || m.edge)))
+    return;
   const kept = p.moments.filter((m) => !(m.type === 'level' && m.fromOf !== undefined));
   const used = new Set(kept.map((m) => m.id));
   const out: Moment[] = [];
+  const tail: Moment[] = [];
+  const jump = (m: LevelMoment, at: Seconds, gain: number): LevelMoment => {
+    let n = 0;
+    let id = base62Id(hash32(m.id, 'from'));
+    while (used.has(id)) id = base62Id(hash32(m.id, 'from', ++n));
+    used.add(id);
+    const j: LevelMoment = { id, type: 'level', at, gain, over: 0, minOver: 0 };
+    if (m.target !== undefined) j.target = JSON.parse(JSON.stringify(m.target));
+    j.fromOf = m.id;
+    return j;
+  };
   for (const m of kept) {
-    if (m.type === 'level' && m.from !== undefined) {
-      let n = 0;
-      let id = base62Id(hash32(m.id, 'from'));
-      while (used.has(id)) id = base62Id(hash32(m.id, 'from', ++n));
-      used.add(id);
-      const j: LevelMoment = { id, type: 'level', at: m.at, gain: m.from, over: 0, minOver: 0 };
-      if (m.target !== undefined) j.target = JSON.parse(JSON.stringify(m.target));
-      j.fromOf = m.id;
-      out.push(j);
-    }
+    // L1: a channel's entry is silent from 0:00 (after the moments that open there) until it.
+    if (m.type === 'level' && m.edge === 'enter') tail.push(jump(m, 0, 0));
+    else if (m.type === 'level' && m.from !== undefined) out.push(jump(m, m.at, m.from));
     out.push(m);
   }
-  p.moments = out;
+  p.moments = tail.length ? [...out, ...tail] : out;
 }
 
 // ------------------------------------------------------------------ Sound

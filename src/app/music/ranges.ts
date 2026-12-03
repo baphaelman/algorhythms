@@ -12,6 +12,7 @@
 // its lane, and then it ends at the target's start (B3). Insert (Shift-⌘D) moves everything later
 // on by the span, key changes and sections too. Delete (Song) removes the time; Clear empties it.
 import type {
+  LevelMoment,
   Moment,
   Piece,
   PulseMoment,
@@ -66,10 +67,19 @@ const isRhythm = (m: Moment): m is Moment & { until: Seconds } =>
 /** Key changes and section markers: the song's structure, never carried by a span. */
 export const isStructure = (m: Moment): boolean =>
   m.type === 'key' || (m.type === 'shift' && !!m.section);
-/** A moment in a scope: the song (all but structure) or one channel (what it alone owns). */
+/** A channel's Enters at / Leaves at point (L1): the channel's, not its bars'. */
+const isEdge = (m: Moment): m is LevelMoment => m.type === 'level' && m.edge !== undefined;
+/** Where an edge sits in time: an entry's ramp start, an exit's ramp end (silent from there). */
+const edgeAt = (m: LevelMoment): Seconds => (m.edge === 'leave' ? m.at + m.over : m.at);
+/**
+ * A moment in a scope: the song or one channel (what it alone owns). Never structure, a channel's
+ * edges, or derived moments (drum pulses, Plays on copies, fade jumps): Insert and Delete move
+ * them with time, nothing else in a span touches them.
+ */
 function inScope(p: Piece, m: Moment, part: string | null): boolean {
   if (m.drums !== undefined || (isTune(m) && m.copy)) return false; // derived: follow their source
-  if (isStructure(m)) return false;
+  if (m.type === 'level' && m.fromOf !== undefined) return false; // a fade's jump: derived
+  if (isStructure(m) || isEdge(m)) return false;
   if (part === null) return true;
   if (m.songChord) return false;
   return singlePart(p, m.target) === part;
@@ -171,7 +181,6 @@ export function copyRange(mu: Music, a0: Seconds, b0: Seconds, part: string | nu
   const b = onGrid(p, b0);
   const moments: Clip['moments'] = [];
   for (const m of p.moments) {
-    if (m.type === 'level' && m.fromOf !== undefined) continue; // a fade's jump: derived
     if (plain(p, m, part) && startsIn(m, a, b)) {
       const c = clone(m);
       delete c.label; // a section name stays where it is (L2)
@@ -381,7 +390,8 @@ function shiftAfter(d: Draft, t: Seconds, dt0: Seconds): void {
     }
     const u = 'until' in m && typeof m.until === 'number' ? m : null;
     if (u && u.until > t + EPS) u.until = to(u.until);
-    if (m.at >= t - EPS) m.at = to(m.at);
+    // an exit moves by where it falls silent (its ramp may start before t)
+    if ((isEdge(m) ? edgeAt(m) : m.at) >= t - EPS) m.at = to(m.at);
   }
   if (!hasTempo(p)) return;
   const ba = barIx(p, t);
@@ -581,6 +591,10 @@ function keepStructure(d: Draft, a: Seconds, b: Seconds): void {
     }
   }
   p.moments = p.moments.filter((m) => !(isStructure(m) && inside(m)));
+  // a channel's entry or exit inside the span stays, at its start
+  for (const m of p.moments)
+    if (isEdge(m) && edgeAt(m) >= a - EPS && edgeAt(m) < b - EPS)
+      m.at = m.edge === 'leave' ? b - m.over : b;
 }
 /**
  * Delete [a, b) of the song: its moments go, rhythms over it shorten, later moments move back

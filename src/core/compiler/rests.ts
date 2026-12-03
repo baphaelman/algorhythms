@@ -19,6 +19,8 @@ export const REST_FADE = 0.02;
  * from 0); compiler/fades.ts sets it now (50 ms by default), but a struck timbre keeps this.
  */
 export const REST_ATTACK = 0.01;
+/** L1: silence between a ringing rest's fade and the comeback (a gap, so the note strikes). */
+export const RING_GAP = 0.005;
 /** Fade-in of a line another moment brings back after a rest (as a silent part coming in). */
 export const REST_RETURN_MIN = 0.5;
 
@@ -42,7 +44,13 @@ export function cutRests(
     for (const r of rests) {
       if (!cur) break;
       if (r.from < cur.born || r.from >= died) continue;
-      const room = Number.isFinite(r.to) ? (r.to - r.from) / 2 : Infinity;
+      // A ringing rest may fade over nearly all of it: RING_GAP before the comeback, so the
+      // segments break there and the next note strikes (dsp/voice.ts buildStrikes).
+      const room = Number.isFinite(r.to)
+        ? r.ring
+          ? Math.max(0, r.to - r.from - RING_GAP)
+          : (r.to - r.from) / 2
+        : Infinity;
       const fade = Math.min(r.out, room, died - r.from);
       // A rest with no room (the next note comes in at its start: a tune starting where the last
       // one's notes end) or no fade still ends the piece before it, at the rest's start.

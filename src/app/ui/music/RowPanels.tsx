@@ -76,6 +76,7 @@ import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { musicActions, musicEdit, sliderEdit } from './actions';
 import { channelGain } from '../../editor/parts';
 import { musicModel, type MusicModel } from './model';
+import { ChannelEdges, MelodyFades } from './Fades';
 import { CopyRange, SplitButton } from './MelodyTools';
 import { ImportMidiSection } from './MidiImport';
 import { atWords, Crumbs, Head } from './Panel';
@@ -118,7 +119,7 @@ function SoundSelect({
 }
 
 /** An inline name field that commits on Enter or blur. */
-function NameField({
+export function NameField({
   value,
   label,
   onCommit,
@@ -358,6 +359,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
           {...rev}
         />
       </Section>
+      <ChannelEdges part={part} />
       {!ch.drum && (
         <>
           <Section
@@ -384,7 +386,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
               {...hi}
             />
           </Section>
-          <Section title="Chords from" extra="own: a strip of its own" testId="channel-chords-from">
+          <Section title="Chords from" extra={CHORDS_FROM_NOTE[from]} testId="channel-chords-from">
             <Seg<ChordsFrom>
               label="Chords from"
               value={from}
@@ -423,6 +425,13 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
     </>
   );
 }
+
+/** The Chords from section's note, for the option picked. */
+const CHORDS_FROM_NOTE: Record<ChordsFrom, string> = {
+  song: 'plays the Song strip',
+  own: 'a strip of its own',
+  none: 'melodies only, no chords',
+};
 
 // ---------------------------------------------------------------------------------------------
 // Melody
@@ -625,6 +634,7 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
               }
             />
           </Section>
+          <MelodyFades mo={mo} part={part} />
         </>
       )}
       <Remove
@@ -854,7 +864,14 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
     <>
       {rowCrumbs(piece, mo, m)}
       <Head
-        kind="Volume"
+        kind={
+          mo.edge === 'enter'
+            ? 'Volume · enters'
+            : mo.edge === 'leave'
+              ? 'Volume · leaves'
+              : 'Volume'
+        }
+        tag={mo.edge ? 'CHANNEL' : undefined}
         title={`${mo.from !== undefined ? `${Math.round(mo.from * 100)}% → ` : ''}${Math.round(mo.gain * 100)}%`}
         kv={[
           ['At', atWords(piece, mo.at)],

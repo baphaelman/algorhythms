@@ -18,7 +18,7 @@ export const hasDerived = (p: Piece): boolean =>
       m.drums !== undefined ||
       (isTune(m) && !!m.copy) ||
       (m.type === 'pulse' && !!m.beat) ||
-      (m.type === 'level' && (m.from !== undefined || m.fromOf !== undefined)),
+      (m.type === 'level' && (m.from !== undefined || m.fromOf !== undefined || !!m.edge)),
   );
 
 /**

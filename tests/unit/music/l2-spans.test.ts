@@ -10,6 +10,8 @@ import {
   addRhythm,
   barIndexAt,
   barStartAt,
+  channelEdges,
+  edgeTime,
   clearRange,
   copyRange,
   deleteRange,
@@ -29,6 +31,7 @@ import {
   setKeyChange,
   setLength,
   setTempo,
+  setChannelEdge,
   spell,
   steps7,
   tonicName,
@@ -236,6 +239,60 @@ describe('L2: one rule for spans', () => {
     const mu = step(clearRange(mu0, 16 * BAR, 32 * BAR));
     expect(keys(mu)).toEqual(keys(mu0));
     expect(names(mu)).toEqual(names(mu0));
+  });
+});
+
+describe('L2: a channel’s entry and exit (L1) belong to the channel, not its bars', () => {
+  /** The Bass enters at bar 5 and leaves at bar 13. */
+  const withEdges = () => {
+    let mu = lantern();
+    mu = step(setChannelEdge(mu, 'Bass', 'enter', 4 * BAR));
+    return step(setChannelEdge(mu, 'Bass', 'leave', 12 * BAR));
+  };
+  const edges = (mu: Music) => {
+    const e = channelEdges(mu.piece, 'Bass');
+    return [e.enter, e.leave].map((m) => (m ? +(edgeTime(m) / BAR + 1).toFixed(3) : null));
+  };
+  const edgeCount = (mu: Music) =>
+    mu.piece.moments.filter((m) => m.type === 'level' && m.edge && m.fromOf === undefined).length;
+  /** The hidden silent jump at 0:00 an entry writes. */
+  const zeroJumps = (mu: Music) =>
+    mu.piece.moments.filter((m) => m.type === 'level' && m.fromOf !== undefined && m.at === 0)
+      .length;
+
+  it('channel and Song copies, pastes and repeats never carry or remove them', () => {
+    const mu0 = withEdges();
+    expect(edges(mu0)).toEqual([5, 13]);
+    expect(zeroJumps(mu0)).toBe(1);
+    for (const part of ['Bass', null]) {
+      const clip = copyRange(mu0, 0, 16 * BAR, part);
+      expect(clip.moments.some((c) => c.m.type === 'level' && (c.m.edge || c.m.fromOf))).toBe(
+        false,
+      );
+      for (const mu of [
+        step(repeatRange(mu0, 0, 16 * BAR, part)),
+        step(pasteRange(mu0, 16 * BAR, 32 * BAR, clip)),
+        step(pasteRange(mu0, 0, 16 * BAR, copyRange(mu0, 16 * BAR, 32 * BAR, part))),
+        step(clearRange(mu0, 0, 16 * BAR, part)),
+      ]) {
+        expect(edges(mu)).toEqual([5, 13]);
+        expect(edgeCount(mu)).toBe(2);
+        expect(zeroJumps(mu)).toBe(1);
+      }
+    }
+  });
+
+  it('Shift-⌘D and Delete move them with time; one inside a deleted span stays at its start', () => {
+    const mu0 = withEdges();
+    expect(edges(step(insertRange(mu0, 0, 2 * BAR)))).toEqual([7, 15]);
+    expect(edges(step(insertRange(mu0, 4 * BAR, 6 * BAR, 'Keys')))).toEqual([5, 15]);
+    expect(edges(step(deleteRange(mu0, 0, 2 * BAR)))).toEqual([3, 11]);
+    // an exit at a deleted span's start stays there; one after it moves back by its silent time
+    expect(edges(step(deleteRange(mu0, 12 * BAR, 14 * BAR)))).toEqual([5, 13]);
+    expect(edges(step(deleteRange(mu0, 10 * BAR, 12 * BAR)))).toEqual([5, 11]);
+    const mu = step(deleteRange(mu0, 3 * BAR, 6 * BAR));
+    expect(edges(mu)).toEqual([4, 10]);
+    expect(zeroJumps(mu)).toBe(1);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   setMood,
   setTempo,
   setTempoOn,
+  setTitle,
   setTonic,
   songEnd,
   tonicName,
@@ -34,6 +35,7 @@ import {
   ChannelPanel,
   KeyPanel,
   LevelPanel,
+  NameField,
   OtherPanel,
   RhythmPanel,
   SectionPanel,
@@ -165,7 +167,14 @@ function SongPanel() {
     <>
       <Head
         kind="Song"
-        title={piece.meta.title}
+        title={
+          <NameField
+            value={piece.meta.title}
+            label="Song title"
+            testId="song-title"
+            onCommit={(v) => musicEdit('Title', (x) => setTitle(x, v))}
+          />
+        }
         kv={[
           ['Key', keyName(k)],
           ['Tempo', bpm ? `${bpm} bpm · ${meter}/4` : 'none · seconds'],
@@ -230,7 +239,18 @@ function SongPanel() {
             >
               −
             </button>
-            <span>{bpm} bpm</span>
+            <Exact
+              label="Tempo in bpm"
+              slider={false}
+              value={bpm}
+              min={30}
+              max={240}
+              step={1}
+              digits={0}
+              unit="bpm"
+              testId="song-tempo-exact"
+              onChange={(v) => musicEdit('Tempo', (x) => setTempo(x, v))}
+            />
             <button
               type="button"
               aria-label="Faster"
