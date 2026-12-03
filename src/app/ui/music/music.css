@@ -166,10 +166,16 @@
   min-width: 48px;
   color: var(--ink-2);
 }
-.m-at input {
+.m-at-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 11px var(--f-mono);
+}
+.m-at-in input {
   width: 9ch;
 }
-.m-at small {
+.m-at-in small {
   color: var(--ink-2);
 }
 .m-trk {
