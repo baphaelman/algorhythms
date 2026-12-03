@@ -838,3 +838,21 @@ F3's N11–N14, moving a melody by a bar, Shift-extend past the view. Product ca
 - **Help:** Song chords, ruler/bar Shift-click, Import MIDI's bar rule, Alt+arrows on a melody.
 - **Not fixed:** a piece already saved in N11's state (a Song chord excluding every channel, Pad then on Song strip, e.g. F3's `bug-song-strip-no-retarget`) stays silent until Chords from is switched away and back.
 - **Tests:** unit `tests/unit/music/k1-fixes.test.ts` (7: roles, + Song on a bare piece, fallback order and notice, N12 joins, no doubles, bar moves), `i1-import.test.ts` (bar rule, `midiStartAt`, notice). e2e `music-k1.spec.ts` (7). Full `pnpm test` 3576 pass; lint, typecheck clean. chromium-dev and firefox-dev: music-k1, i1, i2, h3, j1, edit, access (71 pass). webkit-dev (muted, no Play): music-k1 passes.
+## Phase 2 G1: an original piece (2026-12-03, branch `p2-g1`)
+The second benchmark next to 90210: an original piece made through the UI only (New → Empty, `scripts/agent-drive.cjs`) on e6cdef0 (J1). Full report (local, gitignored): `gallery/notes/editor/runs/2026-12-03-original-agent-1/report.md`, with `log.md`, the steps, the shots, `final.algorhythms.json`, the offline render and its analysis, and `share-link.txt`.
+- **The piece:** Lantern Tide. F major, 72 bpm, 44 bars, 2:27: Intro · A · B (D♭, back through G♭ → C) · A′ · Outro. 9 channels: Pad, Bass, Keys (Rhythm-grid pulse), Lead, Bells, Counter, Drift (Wander), Halo (its own strip) and Echo (Plays on 8va from bar 33). Mix peak −11.9 dBFS; no cut exits after the fixes.
+- **About 43 min of person time.** About 14 min of it went on fades (50 Volume points) and about 10 min on bugs and span semantics.
+- **Top blockers:**
+  1. Every entry, phrase end and bell needs Volume points by hand. A melody's rests cut the line in ~20 ms, and a bell is cut at the melody's end and doesn't decay. Fix: melody release and entry fades, struck sounds that ring out, and channel enter/leave.
+  2. Song ⌘D inserts, but channel ⌘D overwrites. Song ⌘V truncates regions crossing into the span and deletes markers inside it.
+  3. Section names are labels on chords, so span copies duplicate them (B ×3, A′ ×3). A click on a section shows no panel.
+  4. A key change takes the unsnapped playhead and can't be moved (no At field, the ▼ doesn't drag). A ruler drag from a ▼ selects the key change instead of starting a span.
+  5. The title is editable only through the leave-the-piece name prompt.
+  6. Tempo has only a ±1 stepper.
+- **Bugs:**
+  - Span Delete leaves moments 1 ms early, so Plays on's "from" reads 28 for 29:1 and a later paste removed the Outro marker.
+  - Flat-key spelling: E♭♭, F♭, B♭♭, C♭ in D♭ major.
+  - Empty's readout says "0 S".
+  - The "Chords from" note doesn't follow None.
+- **Worked:** sections (and a click seeks exactly), the chord matrix through the key change, phrase strokes (39/39 notes), Plays on ranges, channel ⌘D, the Rhythm grid, Fade in, J1's window (ladder, overview, FIT return, page turns), the share link on the live site.
+- **Committed:** this entry only. The existing hooks were enough (`hits('key')`, `hits('levelPt')`, `hits('tuneLen')`, `pulseBar`, `pulseCell`, `overview`).
