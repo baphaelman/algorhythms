@@ -4,7 +4,8 @@
 import { S, $, esc, num, clamp, hasTempo } from './state';
 import { tokens } from './board';
 import { P, editForm, editDoc, formNow, posterLayoutNow, drawPoster, drawVideo, videoPx, clockNow, setSection, setCamera, addKeyAt, cameraKeys, videoFrame, sectionItems, sectionNow, posterSvg, posterPng, snap, type SecKind } from './present';
-import { drawStrip, stripDown, stripDbl, sections, nameSection, type SHit, type Axis, type Section } from './strip';
+import { drawStrip, stripDown, stripDbl, sections, nameSection, HOV, STRIP_G, type SHit, type Axis, type Section } from './strip';
+import { setHints, showTip, hideTip, fitText } from './ui';
 import { POSTER_SIZES, VIDEO_SIZES, VIDEO_CAMERAS, HUD_CHOICES } from '../../../src/app/export-options';
 import { BUILTIN_SCHEMES } from '../../../src/app/export-colours';
 import { LABEL_GROUPS, LINE_GROUPS, MARK_GROUPS } from '../../../src/render/poster-layout';
@@ -67,7 +68,7 @@ function layersHtml(which: 'poster' | 'video'): string {
   for (const c of S.model.channels) {
     const id = 'part:' + c.part, lay = doc?.layers?.find((l) => l.id === id);
     const on = part === c.part;
-    h += `<div class="ch${on ? ' on' : ''}"><div class="chh"><button class="cname-b" data-pv="lsel" data-v="${esc(c.part)}"><i class="sw" style="background:${esc(c.color)}"></i><b>${esc(c.name)}</b></button>${which === 'poster' ? `<button class="ico eye" data-pv="leye" data-v="${esc(id)}" aria-pressed="${!lay?.hidden}" title="Show on the poster">${lay?.hidden ? '–' : '●'}</button>` : ''}</div><small class="sub">${c.voices.length} line${c.voices.length === 1 ? '' : 's'}${c.drum ? ' · drums' : ''}</small></div>`;
+    h += `<div class="trk${on ? ' on' : ''}" style="--c:${esc(c.color)}"><button class="cname-b" data-pv="lsel" data-v="${esc(c.part)}" title="${esc(c.name)} · ${c.voices.length} line${c.voices.length === 1 ? '' : 's'}${c.drum ? ' · drums' : ''}"><b>${esc(c.name)}</b><small>${c.voices.length}</small></button>${which === 'poster' ? `<button class="ico eye" data-pv="leye" data-v="${esc(id)}" aria-pressed="${!lay?.hidden}" title="Show on the poster">${lay?.hidden ? '–' : '●'}</button>` : ''}</div>`;
   }
   if (which === 'video') return h;
   h += `<h2>Groups</h2>`;
@@ -118,12 +119,13 @@ export function renderPoster() {
     if (sl) { g.fillStyle = k.accent; g.globalAlpha = 0.9; g.fillRect(Math.round(v.ox + sl.x * v.s), v.oy + sl.y0 * v.s, 1, (sl.y1 - sl.y0) * v.s); g.globalAlpha = 1; }
   }
   $('p-zoom').textContent = `${Math.round(v.s * 100)}%`;
-  const r = drawStrip($('p-strip') as HTMLCanvasElement, 'poster', k, 92, sel);
+  const r = drawStrip($('p-strip') as HTMLCanvasElement, 'poster', k, STRIP_G, sel);
   pHits = r.hits; pAx = r.ax;
 }
 export function renderPosterPanels() {
   if (P.screen !== 'poster') return;
   $('p-layers').innerHTML = layersHtml('poster');
+  for (const b of $('p-layers').querySelectorAll<HTMLElement>('.trk b, .lname')) fitText(b);
   const f = formNow(), doc = S.piece.poster, L = posterLayoutNow(), sel = posterSel();
   let h = head('Poster', S.piece.meta.title || 'Untitled', `${f.posterWidth} × ${f.posterHeight} px · ${L.rows.length} row${L.rows.length === 1 ? '' : 's'}${S.piece.poster ? '' : ' · defaults (no poster in the piece yet)'}`);
   h += selectionPanel(sel, L);
@@ -151,7 +153,7 @@ export function renderPosterPanels() {
   h += sec('Save point', `<div class="acts"><button class="btn" data-pv="save"${atSave ? ' disabled' : ''}>Save</button><button class="btn" data-pv="revert"${SP.saved === null || atSave ? ' disabled' : ''}>Revert</button><button class="btn" data-pv="reset"${doc ? '' : ' disabled'}>Reset</button></div>`);
   h += sec('Export', `<div class="acts"><button class="btn" data-pv="png">Export PNG</button><button class="btn" data-pv="svg">Export SVG</button></div><p class="note">Opens a preview here; the app saves the file with the piece inside.</p>`);
   $('p-panel').innerHTML = h;
-  $('p-hints').innerHTML = `<b>POSTER</b>  click a layer to select it (its channel too) · drag to move · handles resize · <kbd>⌘</kbd>wheel zoom · wheel or drag the pasteboard to pan · double-click the Sections row to name a section`;
+  setHints('p-hints', '<b>POSTER</b>', ['click a layer to select it', 'drag to move', 'handles resize', '<kbd>⌘</kbd>wheel zoom', 'wheel to pan', 'double-click Sections to name one']);
 }
 function selectionPanel(sel: PosterSelection | null, L: PosterLayout): string {
   if (!sel) return '';
@@ -275,13 +277,14 @@ export function renderVideo() {
   const c = clockNow();
   $('v-time').textContent = `${fmt(videoTime() - c.from)} / ${fmt(c.to - c.from)} · ${formNow().videoAspect} · ${videoFrame() === 'poster' ? 'over the poster' : 'one row'} · camera ${(formNow().videoCamera).toUpperCase()}`;
   const k = tokens();
-  const rr = drawStrip($('v-strip') as HTMLCanvasElement, 'video', k, 92, null);
+  const rr = drawStrip($('v-strip') as HTMLCanvasElement, 'video', k, STRIP_G, null);
   vHits = rr.hits; vAx = rr.ax;
 }
 const fmt = (s: number) => { const m = Math.floor(Math.max(0, s) / 60); return `${String(m).padStart(2, '0')}:${(Math.max(0, s) - m * 60).toFixed(1).padStart(4, '0')}`; };
 export function renderVideoPanels() {
   if (P.screen !== 'video') return;
   $('v-layers').innerHTML = layersHtml('video');
+  for (const b of $('v-layers').querySelectorAll<HTMLElement>('.trk b')) fitText(b);
   const f = formNow(), rec: any = S.piece.video ?? {}, cam = S.piece.camera, mode = f.videoCamera;
   let h = head('Video', S.piece.meta.title || 'Untitled', `${f.videoAspect} · ${f.videoSize}p · ${f.videoFps} fps${S.piece.video ? '' : ' · defaults (no video in the piece yet)'}`);
   h += sec('Preset', seg('preset', [['youtube', 'YouTube'], ['shorts', 'Shorts'], ['custom', 'Custom']], P.preset)
@@ -301,7 +304,7 @@ export function renderVideoPanels() {
   h += sec('Export', `<div class="acts"><button class="btn" data-pv="mp4" title="Runs in the app">Export MP4 · in the app</button></div><p class="note">MP4 export (H.264 + AAC, frames rendered offline) runs in the app, from this same piece.</p>`);
   $('v-panel').innerHTML = h;
   void rec; void cam;
-  $('v-hints').innerHTML = `<b>VIDEO</b>  the app's frame renderer on the shared transport · select a channel to highlight it · Camera row: keys (Keys mode) · drag the section's ends · cards: opening and ending`;
+  setHints('v-hints', '<b>VIDEO</b>', ['select a channel to light it up', "drag the video's ends", 'click OPEN or END for the cards', 'Keys mode: drag camera keys']);
 }
 function wireVideo() {
   wireStrip($('v-strip') as HTMLCanvasElement, () => vHits, () => vAx, () => false);
@@ -325,7 +328,14 @@ function wireStrip(cv: HTMLCanvasElement, hits: () => SHit[], ax: () => Axis | n
     stripDown(h, e, a, cap, () => (P.screen === 'poster' ? renderPoster() : renderVideo()), (t, s) => askName(cv, a.X(t), t, s), H.seek);
     H.renderAll();
   });
-  cv.addEventListener('pointermove', (e) => { if (!e.buttons) cv.style.cursor = at(e.offsetX, e.offsetY)?.cursor ?? ''; });
+  cv.addEventListener('pointermove', (e) => {
+    if (e.buttons) { hideTip(); return; }
+    const h = at(e.offsetX, e.offsetY);
+    cv.style.cursor = h?.cursor ?? '';
+    if (h?.tip) showTip(h.tip, e.clientX, e.clientY); else hideTip();
+    if ((h?.hk ?? null) !== HOV.key) { HOV.key = h?.hk ?? null; if (P.screen === 'poster') renderPoster(); else renderVideo(); }
+  });
+  cv.addEventListener('pointerleave', () => { hideTip(); if (HOV.key) { HOV.key = null; if (P.screen === 'poster') renderPoster(); else renderVideo(); } });
   cv.addEventListener('dblclick', (e) => { const h = at(e.offsetX, e.offsetY), a = ax(); if (h && a) stripDbl(h, e.offsetX, a, e.altKey, (t, s) => askName(cv, a.X(t), t, s)); });
 }
 /** The inline name field for a section (on any strip, or the board). */

@@ -11,7 +11,7 @@ module.exports = async (page, ed) => {
   const bar = 60 / 108 * 4;
   // 1. time and selection survive screen switches
   await ed.click(await ed.where('ruler', '13:1'));
-  await ed.click('button.cname-b[data-part="Box"]');
+  await ed.click(await ed.where('channel', 'Box'));
   const t0 = await E('time');
   assert(Math.abs(t0 - 12 * bar) < 0.3, 'seek ' + t0);
   for (const x of ['poster', 'video', 'music', 'video']) {
@@ -19,7 +19,7 @@ module.exports = async (page, ed) => {
     assert.equal(await E('time'), t0, 'time kept on ' + x);
     assert.deepEqual(await E('selection'), { kind: 'channel', part: 'Box' }, 'selection kept on ' + x);
   }
-  assert(await page.$eval('#v-layers', (e) => e.querySelector('.ch.on')?.innerText.includes('BOX') || e.querySelector('.ch.on')?.innerText.includes('Box')), 'video channels show Box');
+  assert(await page.$eval('#v-layers', (e) => e.querySelector('.trk.on')?.innerText.includes('BOX') || e.querySelector('.trk.on')?.innerText.includes('Box')), 'video channels show Box');
   await ed.shot('video-box-selected');
   await scr('poster');
   assert.deepEqual(await E('posterSelection'), { kind: 'layer', id: 'part:Box' }, 'poster selects the Box layer');
@@ -34,7 +34,7 @@ module.exports = async (page, ed) => {
   console.log('artboard click selects', JSON.stringify(s2));
   assert.equal(s2.kind, 'channel', 'an artboard layer click selects a channel');
   await scr('music');
-  assert(await page.$eval('#parts', (e) => !!e.querySelector('.ch.on')), 'Music column shows the channel');
+  assert(await page.$eval('#parts', (e) => !!e.querySelector('.trk.on')), 'Music gutter shows the channel');
   // 3. name a section in Music (no moment at bar 20): a marker the engine ignores
   const hostAt = (await piece()).moments.find((m) => Math.abs(m.at - 12 * bar) < 1e-3 && !m.followsTune && !m.beatGen);
   await ed.dblclick(await E('sectionAt', '13:1'));

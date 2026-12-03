@@ -8,7 +8,8 @@ import * as M from './music';
 import { hear } from './sound';
 
 const panel = () => $('panel');
-const crumbs = (items: [string, string, string?][]) => `<nav class="crumbs" aria-label="Selection">${items.map(([l, act, ds], i) => `${i ? '<span aria-hidden="true">/</span>' : ''}<button data-act="${act}" ${ds ?? ''} aria-current="${i === items.length - 1}">${l}</button>`).join('')}</nav>`;
+/** The way back up: the selection's parents (the head below names the selection itself). */
+const crumbs = (items: [string, string, string?][]) => (items.length < 2 ? '' : `<nav class="crumbs" aria-label="Selection">${items.slice(0, -1).map(([l, act, ds]) => `<button data-act="${act}" ${ds ?? ''}>${l}</button><span aria-hidden="true">/</span>`).join('')}</nav>`);
 const head = (kind: string, title: string, kv: [string, string][], tag = '') => `<div class="ph"><div class="kind">${kind}${tag ? `<span>${tag}</span>` : ''}</div><div class="title">${title}</div><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`;
 const sec = (title: string, body: string, small = '') => `<section class="sec"><h3>${title}<i></i>${small ? `<small>${small}</small>` : ''}</h3>${body}</section>`;
 const seg = (act: string, opts: [any, string][], cur: any, ds = '') => `<div class="seg">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${esc(v)}" ${ds} aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('')}</div>`;

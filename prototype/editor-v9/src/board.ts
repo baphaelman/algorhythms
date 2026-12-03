@@ -7,15 +7,19 @@ import { levelAt, opacityAt } from '../../../src/render/level';
 import { pitchAt } from '../../../src/core/query';
 import { nameChord } from '../../../src/core/harmony';
 import type { View } from '../../../src/render/types';
-import { S, axisEnd, beatSec, barSec, hasTempo, keyName, momentById, pName, keyAtT, chordName, parsePick, pretty, ownerAt, stretchOf, songEnd, num, meter, pad2 } from './state';
+import { S, axisEnd, beatSec, barSec, hasTempo, momentById, pName, keyAtT, chordName, parsePick, pretty, ownerAt, stretchOf, songEnd, num, meter, type Strip, type Block } from './state';
 import type { Moment } from '../../../src/core/types';
 import { tuneNotes } from './music';
-import { drawRuler as stripRuler, drawSections } from './strip';
+import { drawRulerBand, BAND, HOV, barBeat } from './strip';
+import { MONO, fitLabel, fitRight, drawHeld, wordForms, groupForms, beginLabels } from './ui';
 
-export const G = 92; // gutter for row labels
-export interface Hit { x: number; y: number; w: number; h: number; kind: string; data?: any; cursor?: string }
+/** The left gutter: row names, and beside the score the channels (main.ts lays them out there). */
+export let G = 112;
+export interface Hit { x: number; y: number; w: number; h: number; kind: string; data?: any; cursor?: string; tip?: string; hk?: string }
+export interface StripRow { id: string; y: number; h: number; open: boolean }
 export const L = {
-  W: 0, H: 0, dpr: 1, rulerY: 0, rulerH: 18, secY: 0, secH: 16, keyY: 0, keyH: 14, stripY: 0, stripH: 22,
+  W: 0, H: 0, dpr: 1, rulerY: 0, rulerH: BAND.tickH, secY: BAND.tickH, secH: BAND.secH,
+  strips: [] as StripRow[],
   scoreY: 0, scoreH: 0, rowsY: 0, rows: [] as { id: string; label: string; y: number; h: number }[],
   view: null as View | null, start: 0, window: 30, pps: 1,
 };
@@ -34,12 +38,20 @@ export function tokens() {
 }
 export function initBoard(c: HTMLCanvasElement) { canvas = c; g = c.getContext('2d')!; }
 
-/** The focused channel: its rows show under the score. */
+/** The focused channel: its strip opens with labels, its rows show under the score. */
 export function focusPart(): string | null {
   const ch = S.model.channels;
   if (S.focusPart !== null && ch.some((c) => c.part === S.focusPart)) return S.focusPart;
   return ch[0]?.part ?? null;
 }
+/** The strips in board order: Song, then the channels' own strips in channel order. */
+function stripOrder(): Strip[] {
+  const by = new Map(S.model.strips.map((s) => [s.id, s]));
+  const out = [by.get('song')!];
+  for (const c of S.model.channels) { const s = by.get(c.part); if (s && s.id !== 'song') out.push(s); }
+  return out.filter(Boolean);
+}
+export const SONG_H = 18, OPEN_H = 18, THIN_H = 4;
 
 function layout() {
   const wrap = canvas.parentElement!;
@@ -50,23 +62,27 @@ function layout() {
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   }
   L.W = W; L.H = H;
-  L.rulerY = 0; L.secY = L.rulerH + 1; L.keyY = L.secY + L.secH + 1;
-  const ns = S.model.strips.length;
-  L.stripH = Math.max(15, Math.min(24, Math.floor((H * 0.22) / Math.max(1, ns))));
-  L.stripY = L.keyY + L.keyH + 2;
-  const top = L.stripY + ns * L.stripH + 6;
+  G = W < 640 ? 92 : 112;
   const fp = focusPart();
+  let y = BAND.h + 3;
+  L.strips = stripOrder().map((s) => {
+    const open = s.id === 'song' || s.id === fp, h = s.id === 'song' ? (s.blocks.length ? SONG_H : 14) : open ? OPEN_H : THIN_H;
+    const r = { id: s.id, y, h, open };
+    y += h + (open ? 2 : 1);
+    return r;
+  });
+  const top = y + 2;
   const ch = S.model.channels.find((c) => c.part === fp);
   const rows: { id: string; label: string; h: number }[] = [];
   if (ch) {
-    rows.push({ id: 'rhythm', label: 'Rhythm', h: 18 });
-    rows.push({ id: 'level', label: 'Volume', h: 34 });
+    rows.push({ id: 'rhythm', label: 'Rhythm', h: 14 });
+    rows.push({ id: 'level', label: 'Volume', h: 24 });
     if (ch.drum && hasTempo()) rows.push({ id: 'beat', label: 'Beat', h: 16 + ch.voices.length * 9 });
   }
-  if (S.model.other.length) rows.push({ id: 'other', label: 'Other', h: 16 });
+  if (S.model.other.length) rows.push({ id: 'other', label: 'Other', h: 14 });
   const rowsH = rows.reduce((a, r) => a + r.h + 2, 0);
-  L.scoreY = top; L.scoreH = Math.max(120, H - top - rowsH - 4);
-  let y = L.scoreY + L.scoreH + 4;
+  L.scoreY = top; L.scoreH = Math.max(120, H - top - rowsH - 2);
+  y = L.scoreY + L.scoreH + 2;
   L.rows = rows.map((r) => { const o = { ...r, y }; y += r.h + 2; return o; });
   const D = Math.max(axisEnd(), 1e-6);
   const win = S.cam.fit ? D : clampWindow(S.cam.window, D);
@@ -79,6 +95,9 @@ export function render() {
   if (!canvas || !S.compiled) return;
   layout();
   HITS = [];
+  beginLabels('board');
+  const parts = document.getElementById('parts');
+  if (parts) { parts.style.top = L.scoreY + 'px'; parts.style.height = L.scoreH + 'px'; parts.style.width = G - 8 + 'px'; }
   const k = tokens();
   const { W, H, dpr } = L;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -87,7 +106,6 @@ export function render() {
   drawTheScore(k);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawRuler(k);
-  drawKeyBand(k);
   drawStrips(k);
   drawRows(k);
   drawOverlays(k);
@@ -171,47 +189,26 @@ export function hitLine(x: number, y: number): { voice: number; t: number; p: nu
   return { voice: best.voice, t: best.t, p: best.p, id: ownerAt(best.voice, best.t).id };
 }
 
-// ----------------------------------------------------------------------------- ruler, key band, strips
+// ----------------------------------------------------------------------------- ruler band, strips
 function label(text: string, x: number, y: number, color: string, font = '10px', align: CanvasTextAlign = 'left') {
-  g.font = `${font} ui-monospace, 'SF Mono', Menlo, Consolas, monospace`;
+  g.font = `${font} ${MONO}`;
   g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
   g.fillText(text, x, y);
 }
-function gutterLabel(text: string, y: number, h: number, color: string, sub?: string) {
-  label(text.toUpperCase(), G - 8, y + h / 2 - (sub ? 4 : 0), color, '9.5px', 'right');
-  if (sub) label(sub, G - 8, y + h / 2 + 6, color, '8.5px', 'right');
+function gutterLabel(text: string, y: number, h: number, color: string) {
+  fitRight(g, 'gutter', [text.toUpperCase(), text.toUpperCase().slice(0, 4)], 4, G - 8, y + h / 2, color);
 }
 export function timeLabel(t: number): string {
-  if (hasTempo()) {
-    const b = beatSec(), bar = Math.floor(t / barSec() + 1e-6), beat = (t - bar * barSec()) / b;
-    return `${bar + 1}:${num(beat + 1)}`;
-  }
+  if (hasTempo()) { const { bar, beat } = barBeat(t); return `${bar}:${num(beat)}`; }
   return `${num(t, 1)}s`;
 }
 function drawRuler(k: ReturnType<typeof tokens>) {
-  // the shared timeline strip's rows (strip.ts): the ruler with the range, then the sections
+  // the shared ruler band (strip.ts): bar numbers with key-change markers, then the sections
   const ax = { X, T, x0: G, x1: L.W };
-  stripRuler(g, k, ax, L.rulerY, L.rulerH, HITS);
-  drawSections(g, k, ax, L.secY, L.secH, HITS);
+  drawRulerBand(g, k, ax, L.rulerY, HITS);
   const se = X(songEnd());
   g.fillStyle = k.accent; g.fillRect(se - 1, L.rulerY, 2, L.rulerH);
-  HITS.push({ x: se - 4, y: L.rulerY, w: 8, h: L.rulerH, kind: 'end', cursor: 'ew-resize' });
-}
-function drawKeyBand(k: ReturnType<typeof tokens>) {
-  const y = L.keyY, h = L.keyH;
-  gutterLabel('Key', y, h, k.ink2);
-  const ks = S.compiled.keys.length ? S.compiled.keys : [{ t: 0, key: S.piece.key }];
-  ks.forEach((kc, i) => {
-    const a = Math.max(G, X(kc.t)), b = Math.min(L.W, X(ks[i + 1]?.t ?? S.compiled.duration));
-    if (b <= a) return;
-    const km = S.model.keys.find((m) => Math.abs(m.at - kc.t) < 1e-6);
-    const on = (S.sel?.kind === 'moment' && km && S.sel.id === km.id) || (!S.sel && i === 0 && false);
-    g.strokeStyle = on ? k.accent : k.rule; g.strokeRect(a + 0.5, y + 0.5, b - a - 1, h - 1);
-    g.save(); g.beginPath(); g.rect(a, y, b - a - 2, h); g.clip();
-    label(keyName(kc.key), a + 4, y + h / 2, on ? k.accent : k.ink2, '9.5px');
-    g.restore();
-    HITS.push({ x: a, y, w: b - a, h, kind: 'key', data: km ? km.id : null });
-  });
+  HITS.push({ x: se - 4, y: L.rulerY, w: 8, h: L.rulerH, kind: 'end', cursor: 'ew-resize', tip: 'Song end · drag' });
 }
 export function blockLabel(m: Moment, t: number): string {
   const a = m as any, key = keyAtT(t);
@@ -232,33 +229,67 @@ export function blockLabel(m: Moment, t: number): string {
   }
   return m.type;
 }
+/** A block's label, then shorter forms: whole words, then the chord's root. */
+function blockForms(m: Moment, t: number): string[] {
+  const full = blockLabel(m, t), root = /^[A-G][♭♯#b]?/.exec(full)?.[0];
+  return [...new Set([...wordForms(full), ...(root ? [root] : [])])];
+}
+/** The glide (or, landing, the arrival) of a strip moment as a ramp at its block's left edge. */
+function rampOf(m: Moment): [number, number] | null {
+  const a = m as any;
+  const gl = { ...(S.piece.defaults as any)?.glide, ...(a.glide ?? {}) };
+  const len = (Number(gl.length) || 0) + (Number(gl.stagger) || 0);
+  if (!(len > 0)) return null;
+  // at the block's left edge; landing glides end on the block's start, the rest begin there
+  const x = X(m.at);
+  return [x, x + Math.max(2, len * L.pps)];
+}
+/** Moments that start together on a strip: one block with a count. */
+function groupsOf(s: Strip) {
+  const out: { at: number; end: number; blocks: Block[] }[] = [];
+  for (const b of s.blocks) {
+    const last = out[out.length - 1];
+    if (last && X(b.at) - X(last.at) < 4) { last.blocks.push(b); last.end = Math.max(last.end, b.end); }
+    else out.push({ at: b.at, end: b.end, blocks: [b] });
+  }
+  return out;
+}
+const isOn = (ids: string[]) => (S.sel?.kind === 'moment' || S.sel?.kind === 'note') && ids.includes(S.sel.id);
 function drawStrips(k: ReturnType<typeof tokens>) {
-  S.model.strips.forEach((s, si) => {
-    const y = L.stripY + si * L.stripH, h = L.stripH - 3;
-    gutterLabel(s.label, y, h, s.id === 'song' ? k.ink : k.ink2);
+  const byId = new Map(S.model.strips.map((s) => [s.id, s]));
+  for (const r of L.strips) {
+    const s = byId.get(r.id)!, y = r.y, h = r.h;
+    const ch = S.model.channels.find((c) => c.part === s.id);
+    const col = ch ? ch.color : k.ink2;
+    // gutter: SONG, the open channel's name with its colour, or a thin band's swatch
+    if (!ch) gutterLabel('Song', y, h, k.ink);
+    else if (r.open) { g.fillStyle = col; g.fillRect(G - 5, y, 2, h); fitRight(g, 'gutter', [ch.name.toUpperCase(), ch.name.toUpperCase().slice(0, 7)], 4, G - 10, y + h / 2, k.ink, '9.5px'); }
+    else { g.fillStyle = col; g.fillRect(G - 14, y, 9, h); }
+    if (ch) HITS.push({ x: 0, y, w: G, h, kind: 'stripHead', data: { part: ch.part }, cursor: 'pointer', tip: `${ch.name} · its own chords`, hk: 'head:' + ch.part });
     g.fillStyle = k.paper; g.fillRect(G, y, L.W - G, h);
-    for (const b of s.blocks) {
-      const a = X(b.at), z = X(b.end);
-      if (z < G || a > L.W) continue;
-      const on = (S.sel?.kind === 'moment' && b.ids.includes(S.sel.id)) || (S.sel?.kind === 'note' && b.ids.includes(S.sel.id));
-      const xa = Math.max(G, a);
-      if (on) { g.fillStyle = k.accent; g.globalAlpha = 0.12; g.fillRect(xa, y, z - xa, h); g.globalAlpha = 1; }
-      g.fillStyle = k.ink2; g.globalAlpha = 0.6; g.fillRect(Math.round(a), y, 1, h); g.globalAlpha = 1;
-      const muted = (b.m as any).muted;
-      g.save(); g.beginPath(); g.rect(xa, y, Math.max(0, z - xa - 2), h); g.clip();
-      label(blockLabel(b.m, b.at), xa + 4, y + h / 2, on ? k.accent : muted ? k.ink2 : k.ink, `500 ${L.stripH > 19 ? 12 : 10}px`);
-      g.restore();
-      if (on) { g.strokeStyle = k.accent; g.strokeRect(xa + 0.5, y + 0.5, z - xa - 1, h - 1); }
-      HITS.push({ x: xa, y, w: z - xa, h, kind: 'block', data: { strip: s.id, id: b.ids[0] } });
-      if (b !== s.blocks[0]) HITS.push({ x: a - 4, y, w: 8, h, kind: 'blockEdge', data: { strip: s.id, id: b.ids[0] }, cursor: 'ew-resize' });
-    }
-    // + adds a chord at the end of the strip
+    // + adds a chord at the end of an open strip
     const lastEnd = s.blocks.length ? s.blocks[s.blocks.length - 1].end : 0;
-    const ax = Math.min(L.W - 22, X(lastEnd) + 4);
-    g.strokeStyle = k.rule; g.strokeRect(ax + 0.5, y + 2.5, 16, h - 5);
-    label('+', ax + 8, y + h / 2, k.ink2, '12px', 'center');
-    HITS.push({ x: ax, y, w: 18, h, kind: 'addChord', data: { strip: s.id } });
-  });
+    const px = r.open ? Math.min(L.W - 22, X(lastEnd) + 4) : Infinity;
+    const grs = groupsOf(s);
+    for (const gr of grs) {
+      const a = X(gr.at), z = X(gr.end);
+      if (z < G || a > L.W) continue;
+      const ids = gr.blocks.flatMap((b) => b.ids), m = gr.blocks[0].m, on = isOn(ids), hk = 'blk:' + ids[0];
+      const muted = gr.blocks.every((b) => (b.m as any).muted);
+      drawHeld(g, k, G, L.W, y, h, { a, z, ramp: rampOf(m), on, hover: HOV.key === hk, color: col, alpha: ch ? (r.open ? 0.2 : 0.42) : 0.13, dim: muted });
+      const names = gr.blocks.map((b) => blockLabel(b.m, b.at));
+      if (r.open) fitLabel(g, 'strip:' + s.id, groupForms(blockForms(m, gr.at), names.join(' · '), gr.blocks.length), Math.max(G, a), Math.min(L.W, z, px - 2), y + h / 2, on ? k.accent : muted ? k.ink2 : k.ink, '500 10.5px');
+      const xa = Math.max(G, a);
+      HITS.push({ x: xa, y, w: Math.max(4, Math.min(L.W, z) - xa), h, kind: 'block', data: { strip: s.id, id: ids[0] }, tip: `${s.label} · ${names.join(' · ')} · ${timeLabel(gr.at)}`, hk });
+      if (gr !== grs[0] && r.open) HITS.push({ x: a - 4, y, w: 8, h, kind: 'blockEdge', data: { strip: s.id, id: ids[0] }, cursor: 'ew-resize' });
+    }
+    if (r.open) {
+      g.fillStyle = k.paper; g.fillRect(px, y + 1, 17, h - 2);
+      g.strokeStyle = k.rule; g.strokeRect(px + 0.5, y + 1.5, 16, h - 3);
+      label('+', px + 8.5, y + h / 2, k.ink2, '12px', 'center');
+      HITS.push({ x: px, y, w: 18, h, kind: 'addChord', data: { strip: s.id }, tip: 'Add a chord', cursor: 'pointer' });
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------- rows under the score
@@ -267,8 +298,8 @@ function drawRows(k: ReturnType<typeof tokens>) {
   const ch = S.model.channels.find((c) => c.part === fp);
   for (const r of L.rows) {
     g.fillStyle = k.paper; g.fillRect(G, r.y, L.W - G, r.h);
-    if (r.id === 'beat') label('BEAT', G - 8, r.y + 7, k.ink2, '9.5px', 'right');
-    else gutterLabel(r.label, r.y, r.h, k.ink2, r.id === 'other' ? undefined : ch?.name);
+    if (r.id === 'beat') fitRight(g, 'gutter', ['BEAT'], 4, G - 8, r.y + 7, k.ink2);
+    else gutterLabel(r.label, r.y, r.h, k.ink2);
     HITS.push({ x: G, y: r.y, w: L.W - G, h: r.h, kind: 'row', data: { row: r.id, part: fp } });
     if (r.id === 'rhythm' && ch) drawRhythmRow(k, r, ch.part);
     if (r.id === 'level' && ch) drawLevelRow(k, r, ch);
@@ -287,18 +318,16 @@ export function regionLabel(m: Moment): string {
 }
 function drawRhythmRow(k: ReturnType<typeof tokens>, r: { y: number; h: number }, part: string) {
   const list = S.model.rows.get(part)?.rhythm ?? [];
-  if (!list.length) label('Hold · click to add a rhythm', G + 6, r.y + r.h / 2, k.ink2, '9.5px');
+  if (!list.length) fitLabel(g, 'rhythm', ['Hold · click to add a rhythm', 'Hold'], G, L.W, r.y + r.h / 2, k.ink2, '9.5px');
   for (const m of list) {
     const a = X(m.at), z = X((m as any).until);
     if (z < G || a > L.W) continue;
     const on = S.sel?.kind === 'moment' && S.sel.id === m.id;
     const xa = Math.max(G, a);
-    g.fillStyle = on ? k.accent : k.ink2; g.globalAlpha = on ? 0.3 : 0.14; g.fillRect(xa, r.y + 2, z - xa, r.h - 4); g.globalAlpha = 1;
-    if (on) { g.strokeStyle = k.accent; g.strokeRect(xa + 0.5, r.y + 2.5, z - xa - 1, r.h - 5); }
-    g.save(); g.beginPath(); g.rect(xa, r.y, Math.max(0, z - xa), r.h); g.clip();
-    label(regionLabel(m) + ((m as any).beatGen ? '' : ''), xa + 4, r.y + r.h / 2, on ? k.accent : k.ink, '9.5px');
-    g.restore();
-    HITS.push({ x: xa, y: r.y, w: z - xa, h: r.h, kind: 'region', data: { id: m.id } });
+    const hk = 'reg:' + m.id;
+    drawHeld(g, k, G, L.W, r.y + 1, r.h - 2, { a, z: z + 1, on, hover: HOV.key === hk, alpha: 0.14 });
+    fitLabel(g, 'rhythm', wordForms(regionLabel(m)), xa, Math.min(L.W, z), r.y + r.h / 2, on ? k.accent : k.ink, '9.5px');
+    HITS.push({ x: xa, y: r.y, w: z - xa, h: r.h, kind: 'region', data: { id: m.id }, tip: `${regionLabel(m)} · ${timeLabel(m.at)}`, hk });
     HITS.push({ x: z - 4, y: r.y, w: 8, h: r.h, kind: 'regionEnd', data: { id: m.id }, cursor: 'ew-resize' });
   }
 }
@@ -324,13 +353,14 @@ function drawLevelRow(k: ReturnType<typeof tokens>, r: { y: number; h: number },
     g.globalAlpha = 0.5; g.fillRect(x0 - 0.5, y - 4, 1, 8); g.globalAlpha = 1;
     HITS.push({ x: x1 - 6, y: y - 6, w: 12, h: 12, kind: 'levelPt', data: { id: m.id }, cursor: 'move' });
   }
-  for (const m of rows?.sound ?? []) {
+  const snd = rows?.sound ?? [];
+  snd.forEach((m, i) => {
     const x = X(m.at), on = S.sel?.kind === 'moment' && S.sel.id === m.id;
     g.fillStyle = on ? k.accent : k.ink2;
     g.beginPath(); g.moveTo(x, r.y + 2); g.lineTo(x + 4, r.y + 6); g.lineTo(x, r.y + 10); g.lineTo(x - 4, r.y + 6); g.fill();
-    label((m as any).preset, x + 6, r.y + 7, on ? k.accent : k.ink2, '9px');
-    HITS.push({ x: x - 6, y: r.y, w: 60, h: 12, kind: 'sound', data: { id: m.id } });
-  }
+    const t = fitLabel(g, 'sound', [(m as any).preset], x + 4, Math.min(L.W, snd[i + 1] ? X(snd[i + 1].at) - 4 : L.W), r.y + 7, on ? k.accent : k.ink2, '9px', 2);
+    HITS.push({ x: x - 6, y: r.y, w: t ? g.measureText(t).width + 14 : 12, h: 12, kind: 'sound', data: { id: m.id }, tip: `Sound · ${(m as any).preset} · ${timeLabel(m.at)}` });
+  });
 }
 function drawBeatRow(k: ReturnType<typeof tokens>, r: { y: number; h: number }, ch: { part: string; voices: number[] }) {
   const d = (S.piece as any).drums?.[ch.part];
@@ -344,8 +374,8 @@ function drawBeatRow(k: ReturnType<typeof tokens>, r: { y: number; h: number }, 
     const on = selBars && i >= selBars.a && i <= selBars.b;
     g.strokeStyle = on ? k.accent : k.rule; g.strokeRect(a + 1.5, r.y + 1.5, z - a - 3, 12);
     if (pid) { g.fillStyle = css('--c-drums'); g.globalAlpha = 0.18; g.fillRect(a + 2, r.y + 2, z - a - 4, 11); g.globalAlpha = 1; }
-    label(pid ? (z - a > 50 ? `${pid} · ${d.patterns[pid]?.name ?? ''}` : pid) : '–', a + 5, r.y + 8, pid ? k.ink : k.ink2, '9px');
-    HITS.push({ x: a, y: r.y, w: z - a, h: 14, kind: 'beatBar', data: { part: ch.part, bar: i } });
+    fitLabel(g, 'beat', pid ? [`${pid} · ${d.patterns[pid]?.name ?? ''}`, pid] : ['–'], a + 1, z - 1, r.y + 8, pid ? k.ink : k.ink2, '9px', 3);
+    HITS.push({ x: a, y: r.y, w: z - a, h: 14, kind: 'beatBar', data: { part: ch.part, bar: i }, tip: pid ? `Bar ${i + 1} · ${pid} · ${d.patterns[pid]?.name ?? ''}` : `Bar ${i + 1} · no beat` });
     if (!pid) continue;
     const pat = d.patterns[pid];
     ch.voices.forEach((vi, j) => {
@@ -360,16 +390,17 @@ function drawBeatRow(k: ReturnType<typeof tokens>, r: { y: number; h: number }, 
       HITS.push({ x: a, y, w: z - a, h: 9, kind: 'drumCell', data: { part: ch.part, bar: i, voice: vid } });
     });
   }
-  ch.voices.forEach((vi, j) => label(S.piece.voices[vi].name ?? 'drum', G - 8, r.y + 19 + j * 9, k.ink2, '8.5px', 'right'));
+  ch.voices.forEach((vi, j) => { const n = S.piece.voices[vi].name ?? 'drum'; fitRight(g, 'gutter', [n, n.slice(0, 5)], 4, G - 8, r.y + 19 + j * 9, k.ink2, '8.5px'); });
 }
 function drawOtherRow(k: ReturnType<typeof tokens>, r: { y: number; h: number }) {
-  for (const m of S.model.other) {
+  const os = S.model.other;
+  os.forEach((m, i) => {
     const x = X(m.at), on = S.sel?.kind === 'moment' && S.sel.id === m.id;
-    if (x < G - 40 || x > L.W) continue;
+    if (x < G - 40 || x > L.W) return;
     g.fillStyle = on ? k.accent : k.ink2; g.fillRect(x, r.y + 2, 1.5, r.h - 4);
-    label(m.type, x + 3, r.y + r.h / 2, on ? k.accent : k.ink2, '9px');
-    HITS.push({ x: x - 3, y: r.y, w: 44, h: r.h, kind: 'other', data: { id: m.id } });
-  }
+    fitLabel(g, 'other', [m.type], x, Math.min(L.W, os[i + 1] ? X(os[i + 1].at) : L.W), r.y + r.h / 2, on ? k.accent : k.ink2, '9px', 3);
+    HITS.push({ x: x - 3, y: r.y, w: 44, h: r.h, kind: 'other', data: { id: m.id }, tip: `${m.type} · ${timeLabel(m.at)} · this editor can't edit it yet` });
+  });
 }
 
 // ----------------------------------------------------------------------------- overlays

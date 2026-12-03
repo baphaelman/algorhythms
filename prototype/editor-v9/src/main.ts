@@ -3,9 +3,11 @@
 import { compile } from '../../../src/core/compiler/compile';
 import { parsePiece, jsonEqual } from '../../../src/core/schema';
 import { pitchAt } from '../../../src/core/query';
-import { S, axisEnd, $, esc, num, pad2, clamp, change, undoRedo, recompile, momentById, singlePart, keyAtT, pName, hasTempo, beatSec, barSec, songEnd, ownerAt, CHORD_ROW } from './state';
+import { S, axisEnd, $, esc, num, pad2, clamp, change, undoRedo, recompile, momentById, singlePart, keyAtT, keyName, pName, hasTempo, beatSec, barSec, songEnd, ownerAt, CHORD_ROW } from './state';
 import type { Sel } from './state';
 import { initBoard, render, hitAt, hitLine, X, T, Yp, Py, L, G, overlay, focusPart, levelY, LEVEL_MAX, timeLabel } from './board';
+import { DRAWN, setHints, notice, showTip, hideTip, fitText } from './ui';
+import { HOV, BAND } from './strip';
 import { renderPanel, onAct, select, spanAct, editTuneNote } from './panel';
 import * as M from './music';
 import { LIBRARY, RAW, importV7 } from './songs';
@@ -56,7 +58,7 @@ function renderAll() {
 /** The current screen (Music, Poster or Video); the others stay hidden and are drawn when shown. */
 function renderScreen() {
   for (const x of ['music', 'poster', 'video']) $('w-' + x).hidden = P.screen !== x;
-  if (P.screen === 'music') { renderParts(); render(); renderPanel(); renderHints(); }
+  if (P.screen === 'music') { render(); renderParts(); renderPanel(); renderHints(); }
   else if (P.screen === 'poster') { renderPosterPanels(); renderPoster(); }
   else { renderVideoPanels(); renderVideo(); }
 }
@@ -69,8 +71,10 @@ function fmtTime(s: number) { const m = Math.floor(s / 60); return `${pad2(m)}:$
 function renderClock() {
   $('clock-time').textContent = `${fmtTime(S.t)} / ${fmtTime(songEnd())}`;
   ($('clock-meter') as HTMLElement).style.width = `${clamp((S.t / songEnd()) * 100, 0, 100)}%`;
-  if (hasTempo()) { const bar = Math.floor(S.t / barSec() + 1e-6); $('clock-bar').textContent = `bar ${pad2(bar + 1)} · beat ${Math.floor((S.t - bar * barSec()) / beatSec() + 1e-6) + 1}`; }
-  else $('clock-bar').textContent = 'no tempo · seconds';
+  // the bar and the key at the playhead (key changes are markers on the ruler)
+  const kn = keyName(keyAtT(S.t));
+  if (hasTempo()) { const bar = Math.floor(S.t / barSec() + 1e-6); $('clock-bar').textContent = `${pad2(bar + 1)}:${Math.floor((S.t - bar * barSec()) / beatSec() + 1e-6) + 1} · ${kn}`; }
+  else $('clock-bar').textContent = kn;
 }
 function renderTop() {
   $('play').textContent = S.playing ? 'Pause' : 'Play';
@@ -94,46 +98,41 @@ function renderTop() {
   renderClock();
 }
 let addOpen = false;
+/** The channels, in the board's gutter beside the score: name, lines, mute, solo; + Channel at the foot. */
 function renderParts() {
   const fp = focusPart();
-  let h = '<h2>Channels</h2>';
+  let h = '';
   for (const c of S.model.channels) {
     const vs = c.voices.map((i) => S.piece.voices[i]);
     const on = (S.sel?.kind === 'channel' && S.sel.part === c.part) || c.part === fp;
     const mute = vs.every((v) => v.mute), solo = vs.some((v) => v.solo);
     const ds = `data-part="${esc(c.part)}"`;
-    h += `<div class="ch${on ? ' on' : ''}"><div class="chh"><button class="cname-b" data-act="sel.channel" ${ds}><i class="sw" style="background:${esc(c.color)}"></i><b>${esc(c.name)}</b></button><button class="ico" data-pact="mute" ${ds} aria-pressed="${mute}" title="Mute">M</button><button class="ico solo" data-pact="solo" ${ds} aria-pressed="${solo}" title="Solo">S</button></div>`;
-    h += `<div class="prow">${vs.map((v, j) => `<button class="lchip" data-pact="line" ${ds} data-voice="${c.voices[j]}" aria-pressed="${S.sel?.kind === 'note' && S.sel.voice === c.voices[j]}" title="${esc(v.name ?? '')} ${esc(v.timbre)}">${c.drum ? esc((v.name ?? 'D').slice(0, 4)) : 'L' + (j + 1)}</button>`).join('')}</div></div>`;
+    h += `<div class="trk${on ? ' on' : ''}" style="--c:${esc(c.color)}"><button class="cname-b" data-act="sel.channel" ${ds} title="${esc(c.name)} · ${c.voices.length} line${c.voices.length === 1 ? '' : 's'}${c.drum ? ' · drums' : ''}"><b>${esc(c.name)}</b><small>${c.voices.length}</small></button><button class="ico" data-pact="mute" ${ds} aria-pressed="${mute}" title="Mute ${esc(c.name)}">M</button><button class="ico solo" data-pact="solo" ${ds} aria-pressed="${solo}" title="Solo ${esc(c.name)}">S</button></div>`;
   }
-  h += `<button class="addpart" data-pact="add">+ Channel</button>`;
+  h += `<button class="addpart" data-pact="add" aria-expanded="${addOpen}">+ Channel</button>`;
   if (addOpen) h += `<div class="addmenu">${Object.entries(M.CHANNEL_KINDS).map(([k, d]) => `<button data-pact="addkind" data-v="${k}">${d.name}<small>${d.melody ? 'melodies' : d.lines > 1 ? 'chords, ' + d.lines + ' lines' : 'one line'} · ${d.timbre}</small></button>`).join('')}${hasTempo() ? '<button data-pact="addkind" data-v="drums">Drums<small>kick, snare, hats · BEAT row</small></button>' : ''}</div>`;
   $('parts').innerHTML = h;
+  for (const b of $('parts').querySelectorAll<HTMLElement>('.trk b')) fitText(b);
 }
 function renderHints() {
   const k = (s: string) => s.split(' ').map((x) => `<kbd>${x}</kbd>`).join('');
   const s = S.sel;
-  let t: string;
-  if (S.tool === 'draw') t = `<b>DRAW · ${esc((S.drawPart ?? '—').toUpperCase())}</b>  drag to write notes · snaps to the key and the chord · ${k('⇧')}any note · ${k('⌥')}erase · ${k('1 5')}length · ${k('Esc')}done`;
-  else if (s?.kind === 'note') t = `<b>NOTE</b>  the stretch one moment owns · ${k('↑ ↓')}step (melody) · ${k('⌫')}${momentById(s.id)?.type === 'chord' ? 'one line fewer' : 'remove'} · ${k('Esc')}moment`;
+  let lead: string, items: string[];
+  if (S.tool === 'draw') { lead = '<b>DRAW</b>'; items = ['drag to write notes', `${k('⇧')}any note`, `${k('⌥')}erase`, `${k('1–5')}length`, `${k('Esc')}done`]; }
+  else if (s?.kind === 'note') { lead = '<b>NOTE</b>'; items = [`${k('⌫')}${momentById(s.id)?.type === 'chord' ? 'one line fewer' : 'remove'}`, `${k('↑ ↓')}step`, `${k('Esc')}its moment`]; }
   else if (s?.kind === 'moment') {
     const m = momentById(s.id);
-    t = m && CHORD_ROW.has(m.type) ? `<b>CHORD</b>  pick in the matrix · ${k('← →')}other chords on this strip · drag a left edge to move the change · ${k('⌫')}remove · ${k('Esc')}back`
-      : m?.type === 'tune' ? `<b>MELODY</b>  drag the first handle to move it · drag a handle up or down · ${k('← →')}notes · ${k('↑ ↓')}step · ${k('⌫')}remove · ${k('Esc')}back`
-      : `<b>${esc((m?.type ?? '').toUpperCase())}</b>  settings on the right · ${k('⌫')}remove · ${k('Esc')}back`;
-  } else if (s?.kind === 'span') t = `<b>SPAN</b>  ${k('⌘D')}repeat · ${k('⌘C')}copy · ${k('⌘V')}paste here · ${k('⌫')}delete · ${k('Esc')}song`;
-  else if (s?.kind === 'channel') t = `<b>CHANNEL</b>  its rows show under the score · click a line to pick a note · ${k('Esc')}song`;
-  else if (s?.kind === 'block') t = `<b>BEAT</b>  click cells to add or remove hits · drag across the row for several bars · ${k('Esc')}back`;
-  else t = `<b>READY</b>  click a line to pick a note · click a chord above the lines · drag the ruler to select a span · ${k('⌘=')}zoom · ${k('D')}draw a melody · ${k('Space')}play`;
-  $('hints').innerHTML = t;
+    if (m && CHORD_ROW.has(m.type)) { lead = '<b>CHORD</b>'; items = ['pick one in the panel', `${k('← →')}next chord`, 'drag its left edge to move it', `${k('⌫')}remove`, `${k('Esc')}back`]; }
+    else if (m?.type === 'tune') { lead = '<b>MELODY</b>'; items = ['drag the first handle to move it', 'drag handles up or down', `${k('← →')}notes`, `${k('↑ ↓')}step`, `${k('⌫')}remove`]; }
+    else { lead = `<b>${esc((m?.type ?? '').toUpperCase())}</b>`; items = ['settings in the panel', `${k('⌫')}remove`, `${k('Esc')}back`]; }
+  } else if (s?.kind === 'span') { lead = '<b>SPAN</b>'; items = [`${k('⌘D')}repeat`, `${k('⌘C')}copy`, `${k('⌘V')}paste`, `${k('⌫')}delete`, `${k('Esc')}song`]; }
+  else if (s?.kind === 'channel') { lead = '<b>CHANNEL</b>'; items = ['click a line to pick a note', 'its rows are under the score', `${k('Esc')}song`]; }
+  else if (s?.kind === 'block') { lead = '<b>BEAT</b>'; items = ['click cells to add hits', 'drag across bars', `${k('Esc')}back`]; }
+  else { lead = '<b>READY</b>'; items = ['click a line to pick a note', 'click a chord', 'drag the ruler for a span', `${k('D')}draw`, `${k('Space')}play`, `${k('\\')}panel`]; }
+  setHints('hints', lead, items);
 }
-let toastT = 0;
-function toast(msg: string) {
-  let el = document.querySelector('.toast') as HTMLElement | null;
-  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-  el.textContent = msg; el.hidden = false;
-  clearTimeout(toastT); toastT = window.setTimeout(() => (el!.hidden = true), 2200);
-  $('sr').textContent = msg;
-}
+const toast = (msg: string) => { notice(msg); $('sr').textContent = msg; };
+function togglePanel() { document.querySelector('.app')!.classList.toggle('nopanel'); for (const b of document.querySelectorAll('.paneltog')) b.setAttribute('aria-pressed', String(!document.querySelector('.app')!.classList.contains('nopanel'))); renderAll(); }
 
 // ===================================================================== transport
 function togglePlay() {
@@ -195,6 +194,7 @@ board.addEventListener('pointerdown', (e) => {
     }
     case 'end': capture(e, (q) => { overlay.span = null; (S.piece as any).end = { ...(S.piece as any).end, at: Math.max(0.5, M.snapT(T(q.x), alt)) }; render(); renderClock(); }, () => { const v = (S.piece as any).end.at; (S.piece as any).end.at = songEndBefore; change('Length', (pp: any) => (pp.end.at = v)); }); songEndBefore = songEnd(); return;
     case 'key': return select(h.data ? { kind: 'moment', id: h.data } : null);
+    case 'stripHead': return select({ kind: 'channel', part: h.data.part });
     case 'block': { select({ kind: 'moment', id: h.data.id }); hear.chord(h.data.id); return; }
     case 'blockEdge': {
       const id = h.data.id, ms = M.blockMoments(id), orig = ms.map((m) => m.at);
@@ -354,9 +354,14 @@ board.addEventListener('dblclick', (e) => {
   const p = pt(e), h = hitAt(p.x, p.y);
   if (h) stripDbl(h as any, p.x, { X, T, x0: G, x1: L.W }, e.altKey, (t, s) => askName(board, X(t), t, s));
 });
+board.addEventListener('pointerleave', () => { hideTip(); if (HOV.key) { HOV.key = null; render(); } });
 board.addEventListener('pointermove', (e) => {
-  if (e.buttons) return;
+  if (e.buttons) { hideTip(); return; }
   const p = pt(e), h = hitAt(p.x, p.y);
+  // hover: the block under the pointer lights up; its full label shows in a tip
+  if (h?.tip) showTip(h.tip, e.clientX, e.clientY); else hideTip();
+  const hk = h?.hk ?? null;
+  if (hk !== HOV.key) { HOV.key = hk; render(); }
   board.classList.toggle('drawing', S.tool === 'draw' && h?.kind === 'score');
   let cur = h?.cursor ?? '';
   if (h?.kind === 'score' && S.tool === 'select' && hitLine(p.x, p.y)) cur = 'pointer';
@@ -433,13 +438,14 @@ $('hear').onclick = () => { S.hear = !S.hear; renderTop(); };
 $('draw-part').onchange = (e) => { S.drawPart = (e.target as HTMLSelectElement).value; renderHints(); };
 $('lens').onclick = (e) => { const b = (e.target as HTMLElement).closest('[data-len]') as HTMLElement | null; if (b) { S.drawLen = Number(b.dataset.len); renderTop(); } };
 $('song-pick').onchange = (e) => openSong(Number((e.target as HTMLSelectElement).value));
-$('songchip').onclick = () => select(null);
 $('song-file').onchange = async (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) { const r = importText(await f.text()); toast(r === true ? `Loaded “${S.piece.meta.title}”` : 'Could not load: ' + r); } };
 $('about-btn').onclick = () => ($('about') as HTMLDialogElement).showModal();
 $('about-close').onclick = () => ($('about') as HTMLDialogElement).close();
 $('z-in').onclick = () => zoom(1.6);
 $('z-out').onclick = () => zoom(1 / 1.6);
 $('z-fit').onclick = () => { S.cam.fit = true; render(); };
+for (const b of document.querySelectorAll<HTMLElement>('.paneltog')) b.onclick = togglePanel;
+document.addEventListener('pointerdown', (e) => { if (addOpen && !(e.target as HTMLElement).closest('#parts')) { addOpen = false; renderParts(); } });
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) { const r = importText(await f.text()); toast(r === true ? `Loaded “${S.piece.meta.title}”` : 'Could not load: ' + r); } });
 window.addEventListener('resize', () => renderFrame());
@@ -454,6 +460,7 @@ document.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   const meta = e.metaKey || e.ctrlKey, s = S.sel;
   if (e.key === ' ') { e.preventDefault(); togglePlay(); return; }
+  if (e.key === '\\' && !meta) { e.preventDefault(); togglePanel(); return; }
   if (meta && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) undoRedo(S.redo, S.undo); else undoRedo(S.undo, S.redo); return; }
   if (P.sec !== null && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); removeSection(P.sec); renderAll(); return; }
   if (P.screen !== 'music') {
@@ -540,6 +547,7 @@ function reveal(a: number, b = a) {
 }
 const client = (x: number, y: number) => { const r = board.getBoundingClientRect(); return { x: Math.round(r.left + x), y: Math.round(r.top + y) }; };
 const findChannel = (name: string) => S.model.channels.find((c) => c.part.toLowerCase() === String(name).toLowerCase() || c.name.toLowerCase() === String(name).toLowerCase());
+const stripRow = (id: string) => L.strips.find((r) => r.id === id)!;
 const findStrip = (name: string) => S.model.strips.find((s) => s.id.toLowerCase() === String(name).toLowerCase() || s.label.toLowerCase() === String(name).toLowerCase());
 function placements() {
   const out: Record<string, string> = {};
@@ -569,6 +577,10 @@ function describe(): string {
   section: () => ({ kind: P.secKind, poster: S.piece.poster?.section ?? null, video: S.piece.video?.section ?? null }),
   setTime: (t: number) => { S.t = t; renderAll(); },
   sectionAt: (t: number | string) => { const tt = toT(t); reveal(tt); return client(X(tt), L.secY + L.secH / 2); },
+  /** Every label drawn on a canvas ('board', 'p-strip', 'v-strip') with the box it fits in. */
+  labels: (c = 'board') => DRAWN[c] ?? [],
+  /** A channel's name in the gutter (click: select it). */
+  channel(name: string) { const c = findChannel(name); if (!c) throw new Error('No channel ' + name); const el = document.querySelector(`#parts button.cname-b[data-part="${CSS.escape(c.part)}"]`)!; const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; },
   ...screenHooks,
   state: describe,
   piece: () => JSON.parse(JSON.stringify(S.piece)),
@@ -606,9 +618,9 @@ function describe(): string {
     if (p === null) throw new Error(`${channel} L${line} is silent at ${t}`);
     reveal(tt); return client(X(tt), Yp(p));
   },
-  chordAt(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at, b.end); const si = S.model.strips.indexOf(s!); return client(Math.max(G + 4, X(b.at)) + Math.min(24, (X(b.end) - X(b.at)) / 2), L.stripY + si * L.stripH + L.stripH / 2 - 1); },
-  chordEdge(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at); const si = S.model.strips.indexOf(s!); return client(X(b.at), L.stripY + si * L.stripH + L.stripH / 2); },
-  addChord(strip: string) { const s = findStrip(strip); if (!s) throw new Error('No strip ' + strip); const si = S.model.strips.indexOf(s); const last = s.blocks[s.blocks.length - 1]; reveal(last ? last.end : 0); return client(Math.min(L.W - 22, X(last ? last.end : 0) + 4) + 8, L.stripY + si * L.stripH + L.stripH / 2); },
+  chordAt(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at, b.end); const r = stripRow(s!.id); return client(Math.max(G + 4, X(b.at)) + Math.min(24, Math.max(2, (X(b.end) - X(b.at)) / 2)), r.y + r.h / 2); },
+  chordEdge(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at); const r = stripRow(s!.id); return client(X(b.at), r.y + r.h / 2); },
+  addChord(strip: string) { const s = findStrip(strip); if (!s) throw new Error('No strip ' + strip); const r = stripRow(s.id); if (!r.open) throw new Error(`${strip}'s strip is closed: select the channel first`); const last = s.blocks[s.blocks.length - 1]; reveal(last ? last.end : 0); return client(Math.min(L.W - 22, X(last ? last.end : 0) + 4) + 8, r.y + r.h / 2); },
   tuneNote(n: number) { const s = S.sel as any; const m = s && momentById(s.id); if (m?.type !== 'tune') throw new Error('Select a melody first'); const nn = M.tuneNotes(m).filter((x) => !x.rest)[n - 1]; if (!nn) throw new Error('No note ' + n); reveal(nn.t0); return client(X(nn.t0), Yp(nn.p)); },
   row(row: string, t: number | string, level?: number) { const r = L.rows.find((x) => x.id === row); if (!r) throw new Error('No row ' + row + ' (select a channel)'); const tt = toT(t); reveal(tt); return client(X(tt), level !== undefined ? levelY(r, level) : r.y + r.h / 2); },
   beatRow(bar: number) { const r = L.rows.find((x) => x.id === 'beat'); if (!r) throw new Error('No BEAT row: select a drum channel'); const t = (bar - 1) * barSec(); reveal(t, t + barSec()); return client(X(t) + 10, r.y + 7); },
@@ -619,10 +631,11 @@ function describe(): string {
     const t = (bar - 1) * barSec() + ((step - 1 + 0.5) * barSec()) / 16; reveal(t); return client(X(t), r.y + 16 + j * 9 + 3);
   },
   ruler: (t: number | string) => { const tt = toT(t); reveal(tt); return client(X(tt), L.rulerY + L.rulerH / 2); },
-  key: (t: number | string) => { const tt = toT(t); reveal(tt); return client(X(tt) + 3, L.keyY + L.keyH / 2); },
+  /** A key change's marker on the ruler. */
+  key: (t: number | string) => { const tt = toT(t); reveal(tt); return client(X(tt), L.rulerY + L.rulerH - 3); },
   other: (n: number) => { const m = S.model.other[n - 1]; if (!m) throw new Error('No other moment ' + n); const r = L.rows.find((x) => x.id === 'other')!; reveal(m.at); return client(X(m.at) + 6, r.y + r.h / 2); },
-  view: () => ({ start: L.start, window: L.window, fit: S.cam.fit, pps: L.pps, scoreTop: L.scoreY, scoreHeight: L.scoreH }),
-  layout: () => ({ rows: L.rows, strips: S.model.strips.map((s) => s.label), stripTop: L.stripY, stripH: L.stripH }),
+  view: () => ({ start: L.start, window: L.window, fit: S.cam.fit, pps: L.pps, scoreTop: L.scoreY, scoreHeight: L.scoreH, gutter: G, width: L.W }),
+  layout: () => ({ rows: L.rows, strips: L.strips.map((r) => ({ ...r, label: S.model.strips.find((s) => s.id === r.id)?.label })), band: BAND }),
   audio: audioState,
   time: () => S.t,
 };

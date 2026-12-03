@@ -28,7 +28,7 @@ module.exports = async (page, ed) => {
   await ed.click('button[data-act="sel.channel"][data-part="Choir"]');
   await ed.click('button[data-act="snd.add"]');
   assert((await piece()).moments.some(x => x.type === 'timbre' && x.target.part === 'Choir' && x.at === 0));
-  await ed.click('#songchip');
+  await ed.click('#panel .crumbs button[data-act="sel.song"]'); // back to the song (the Song crumb)
   await ed.click('button[data-act="key.add"]');
   s = await sel(); assert.equal((await piece()).moments.find(x => x.id === s.id).type, 'key');
   await ed.click('button[data-act="key.scale"][data-v="minor"]');

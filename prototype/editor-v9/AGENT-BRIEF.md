@@ -7,7 +7,7 @@ v9 is the line editor (v7's interactions and look) running on the app's real eng
 - Read the Manual (the `<dialog id="about">` in `template.html`, or the Manual button).
 - The model in short:
   - A **channel** is a part: its lines are the part's voices. Its settings (sound, lines, level, pan, range) are the voices' fields.
-  - **Chord strips** sit above the score: the Song strip (chords every chord channel follows) and channels' own strips. Click a chord: the matrix (HOME, AWAY, PULL, NEXT), the Any chord grid with its Bass row, **Lines** (how many lines sound it: 1 is one note), **Shape** (step up or down, wider, closer, upside down) and **Arrive** (Land, Float, Custom).
+  - **Chord strips** sit above the score: the Song strip (chords every chord channel follows) and channels' own strips. Each chord is a block held until the next; its glide is the ramp at its left edge. The selected channel's strip opens with labels; the others are thin colour bands (hover for names). The channels themselves (name, lines, M, S, + Channel) are in the gutter beside the score; key changes are markers on the ruler. Click a chord: the matrix (HOME, AWAY, PULL, NEXT), the Any chord grid with its Bass row, **Lines** (how many lines sound it: 1 is one note), **Shape** (step up or down, wider, closer, upside down) and **Arrive** (Land, Float, Custom).
   - **Melodies** are drawn (D) on a channel. Selected, they show note handles; the first moves the whole melody. **Plays on** copies a melody to other channels (same, octave, harmony on the chord's notes); **+ Line** makes a new line for a harmony.
   - Under the score, the selected channel's **rows**: Rhythm (Hold, Pulse, Arpeggio, Wander), the volume line with sound changes, the **BEAT** row for drums (a pattern per bar), and **Other** (moments this editor can't edit yet).
   - The look is an instrument panel (monospace, hairlines). A rounded look was rejected as "kiddy".
@@ -53,10 +53,12 @@ module.exports = async (page, ed) => {
 `ed.where(name, ...)` returns a page point. Times are seconds or `'bar:beat'`; pitches are MIDI numbers or names like `'F#5'`; counts start at 1.
 
 - `at(t, p)`, `empty(t, p)`: a point on the score. `line('Pad', 2, '3:1')`: line 2 of a channel where it sounds at that time.
-- `chordAt('Song', 2)`, `chordEdge('Song', 2)` (drag it to move the change), `addChord('Choir')`.
+- `channel('Choir')`: the channel's name in the gutter (click to select it, which opens its strip).
+- `chordAt('Song', 2)`, `chordEdge('Song', 2)` (drag it to move the change), `addChord('Choir')` (its strip must be open: select the channel first).
 - `tuneNote(n)`: note n of the selected melody (drag the first sideways to move the melody, others up or down).
-- `row('rhythm' | 'level', t, level?)`: the selected channel's rows. `beatRow(bar)`, `drumCell('Snare', bar, step)` with a drum channel selected. `other(n)`, `key(t)`, `ruler(t)` (click: playhead; drag: a span, then ⌘D ⌘C ⌘V ⌫).
-- `view()`, `layout()`, `placements()` (where each moment is shown), `piece()`.
+- `row('rhythm' | 'level', t, level?)`: the selected channel's rows. `beatRow(bar)`, `drumCell('Snare', bar, step)` with a drum channel selected. `other(n)`, `key(t)` (a key change's marker on the ruler), `ruler(t)` (click: playhead; drag: a span, then ⌘D ⌘C ⌘V ⌫).
+- `view()`, `layout()`, `labels()` (every label drawn on the board, with its box), `placements()` (where each moment is shown), `piece()`.
+- `\` hides or shows the panel. The hint line under the score names the keys for the selection, and holds Draw's options (channel, note length).
 
 Panel controls are buttons with `data-act` (for example `button[data-act="chord.countv"][data-v="1"]`). The hint line under the score lists the keys for the selection.
 
