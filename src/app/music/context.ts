@@ -79,6 +79,33 @@ export const meter = (p: Piece): number => p.view.meter ?? 4;
 /** Seconds per bar, or 0 without a tempo. */
 export const barSec = (p: Piece): Seconds => beatSec(p) * meter(p);
 export const hasTempo = (p: Piece): boolean => !!p.view.gridBpm;
+/**
+ * Stored times are rounded to the ms, so a time read as a bar or beat count takes this tolerance
+ * (93.333 s is bar 29's start at 72 bpm, not inside bar 28).
+ */
+export const T_TOL = 0.002;
+/** The 0-based bar holding t (0 without a tempo). */
+export const barIndexAt = (p: Piece, t: Seconds): number => {
+  const bs = barSec(p);
+  return bs > 0 ? Math.floor((t + T_TOL) / bs) : 0;
+};
+/** The start of the bar holding t (t itself without a tempo). */
+export const barStartAt = (p: Piece, t: Seconds): Seconds => {
+  const bs = barSec(p);
+  return bs > 0 ? barIndexAt(p, t) * bs : t;
+};
+/** t rounded to the nearest beat (to 0.001 s without a tempo); never below 0. */
+export function snapBeat(p: Piece, t: Seconds): Seconds {
+  const beat = beatSec(p);
+  return Math.max(0, beat ? Math.round(t / beat) * beat : Math.round(t * 1000) / 1000);
+}
+/** t on the beat grid when it lies within T_TOL of a beat (unchanged otherwise or without a tempo). */
+export function onGrid(p: Piece, t: Seconds): Seconds {
+  const beat = beatSec(p);
+  if (!beat) return t;
+  const g = Math.round(t / beat) * beat;
+  return Math.abs(g - t) <= T_TOL ? g : t;
+}
 /** The song's end: `end.at`, else the score's sound minus the 4 s tail. */
 export function songEnd(p: Piece, score: CompiledScore): Seconds {
   const e = p.end.at;

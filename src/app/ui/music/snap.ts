@@ -43,3 +43,20 @@ export function snapT(
   if (typeof end === 'number' && Math.abs(end - t) < bd) best = end;
   return Math.max(0, best);
 }
+
+/**
+ * Where a key change's ▼ lands when dragged (L2): on a bar line (Alt: a beat), never at 0 (the
+ * piece's key). Without a tempo: `free` (Alt: unsnapped).
+ */
+export function snapKeyChange(
+  piece: Piece,
+  t: number,
+  alt: boolean,
+  free: (t: number) => number,
+): number {
+  const bpm = piece.view.gridBpm;
+  if (!bpm) return Math.max(0.05, alt ? t : free(t));
+  const beat = 60 / bpm;
+  const u = alt ? beat : beat * (piece.view.meter ?? 4);
+  return Math.max(u, Math.round(t / u) * u);
+}

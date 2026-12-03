@@ -11,7 +11,7 @@
 import { create } from 'zustand';
 import type { MomentId } from '../core/types';
 import { select as selectIds, useEditor } from './editor/history';
-import { selectChannel, useScreenSync } from './screen-sync';
+import { selectChannel, selectSection, useScreenSync } from './screen-sync';
 import { openWindow } from './music-window';
 import { currentTime, onLoadPiece, storeWindow, usePlayer } from './store';
 
@@ -28,7 +28,9 @@ export type MusicSel =
    * Bars `a`…`b` (0-based) on a drum channel's BEAT row, or (`pulse`) of a grid pulse's bars on
    * the Rhythm row, counted from the pulse's start.
    */
-  | { kind: 'beat'; part: string; a: number; b: number; pulse?: MomentId };
+  | { kind: 'beat'; part: string; a: number; b: number; pulse?: MomentId }
+  /** A section on the Sections band, by its time (L2). */
+  | { kind: 'section'; at: number };
 
 /** The board's tool: Select, or Draw (melodies, D). */
 export type MusicTool = 'select' | 'draw';
@@ -102,10 +104,14 @@ export function selectMusic(sel: MusicSel): void {
   let focus = useMusic.getState().focus;
   if (sel?.kind === 'channel' || sel?.kind === 'beat') focus = sel.part;
   if (sel?.kind === 'moment' || sel?.kind === 'note') focus = partOf(sel.id) ?? focus;
+  const prev = useMusic.getState().sel;
   useMusic.setState({ sel, focus });
   // the shared selected channel (Poster's layer, Video's highlight)
   syncing = true;
-  selectChannel(sel?.kind === 'channel' ? sel.part : sel ? focus : null);
+  selectChannel(sel?.kind === 'channel' ? sel.part : sel && sel.kind !== 'section' ? focus : null);
+  // a section picked on the band is the shared selected section; picking anything else clears it
+  if (sel?.kind === 'section') selectSection(sel.at);
+  else if (prev?.kind === 'section') selectSection(null);
   syncing = false;
   const ids = sel?.kind === 'moment' || sel?.kind === 'note' ? [sel.id] : [];
   mirroring = true;

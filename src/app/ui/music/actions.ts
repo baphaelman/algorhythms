@@ -29,6 +29,8 @@ import {
   removeNote,
   removeTune,
   repeatRange,
+  insertRange,
+  removeSection,
   singlePart,
   stepNote,
   stripOf,
@@ -157,11 +159,12 @@ function told(text: string): void {
 
 export const musicActions = {
   /**
-   * Span actions on the song or one channel (`part`): Repeat (⌘D), Copy (⌘C), Paste (⌘V), Delete
+   * Span actions on the song or one channel (`part`): Repeat (⌘D, writes over the bars after it),
+   * Insert (Shift-⌘D, later moments move on), Copy (⌘C), Paste (⌘V, writes over the span), Delete
    * (later moments move back; on a channel it clears), Clear.
    */
   span(
-    op: 'repeat' | 'copy' | 'paste' | 'delete' | 'clear',
+    op: 'repeat' | 'insert' | 'copy' | 'paste' | 'delete' | 'clear',
     a: number,
     b: number,
     part: string | null = null,
@@ -186,10 +189,16 @@ export const musicActions = {
       }
       return;
     }
-    if (op === 'repeat') {
-      if (musicEdit('Repeat', (x) => repeatRange(x, a, b, part)) !== null) {
+    if (op === 'repeat' || op === 'insert') {
+      const ins = op === 'insert';
+      const f = ins ? insertRange : repeatRange;
+      if (musicEdit(ins ? 'Insert repeat' : 'Repeat', (x) => f(x, a, b, part)) !== null) {
         selectMusic({ kind: 'span', a: b, b: b + (b - a), part });
-        told(`Repeated ${spanWords(a, b, part)}`);
+        told(
+          ins
+            ? `Inserted ${spanWords(a, b, part)}; later bars moved on`
+            : `Repeated ${spanWords(a, b, part)} over the bars after it`,
+        );
       }
       return;
     }
@@ -296,6 +305,10 @@ export const musicActions = {
    */
   deleteSel(s: MusicSel): void {
     if (!s) return;
+    if (s.kind === 'section') {
+      if (musicEdit('Remove section', (x) => removeSection(x, s.at)) !== null) selectMusic(null);
+      return;
+    }
     const mu = currentMusic();
     if (s.kind === 'span') {
       musicActions.span('delete', s.a, s.b, s.part ?? null);

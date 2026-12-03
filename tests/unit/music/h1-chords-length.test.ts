@@ -25,6 +25,7 @@ import {
   pasteRange,
   pickChord,
   repeatRange,
+  insertRange,
   setChannelLines,
   setChordsFrom,
   setLength,
@@ -172,12 +173,14 @@ describe("the song's length (B4)", () => {
     const same = (mu: Music) => expect(mu.piece.end.at).toBeCloseTo(end, 3);
     // Delete span removes time from the song (integrator, 2026-12-03)
     expect(edit(mu0, (x) => deleteRange(x, bar, 2 * bar)).piece.end.at).toBeCloseTo(3 * bar, 2);
-    // delete the last two bars, then repeat bar 1 twice: chords on bars 1–4 again, 4 bars long
+    // delete the last two bars, then insert a repeat of bar 1 twice: chords on bars 1–4 again
     let mu = edit(mu0, (x) => deleteRange(x, 2 * bar, 4 * bar));
     expect(mu.piece.end.at).toBeCloseTo(2 * bar, 2);
-    mu = edit(mu, (x) => repeatRange(x, 0, bar));
-    mu = edit(mu, (x) => repeatRange(x, 0, bar));
+    mu = edit(mu, (x) => insertRange(x, 0, bar));
+    mu = edit(mu, (x) => insertRange(x, 0, bar));
     same(mu);
+    // a repeat writes over the bar after it: nothing moves
+    expect(edit(mu0, (x) => repeatRange(x, 0, bar)).piece.end.at).toBeCloseTo(end, 3);
     same(edit(mu0, (x) => pasteRange(x, 2 * bar, 3 * bar, copyRange(mu0, 0, bar))));
     same(edit(mu0, (x) => addDrums(x)));
     let r = edit(mu0, (x) => addRhythm(x, 'Pad', 0, bar));

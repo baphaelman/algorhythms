@@ -320,7 +320,7 @@ function keyMarks(): KeyMark[] {
     out.push({
       t,
       id: m?.id ?? null,
-      tip: `Key ${keyLabel(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
+      tip: `Key ${keyLabel(keyAt(compiled, t))} · ${timeLabel(t, tp)} · click to pick; drag it once picked`,
     });
   }
   return out;

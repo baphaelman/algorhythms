@@ -307,18 +307,31 @@ export const setSound = (
   });
 
 // ------------------------------------------------------------------ Key
-/** A key change at `at` (default: up a fourth, the same scale). */
+/**
+ * A key change at `at` (default: the key in effect there, to change in its panel; L2). A key
+ * change already there is returned instead of a second one.
+ */
 export const addKeyChange = (mu: Music, at: Seconds, key?: Key): Made =>
   applyMade(mu, (d) => {
+    const there = d.p.moments.find((m) => m.type === 'key' && Math.abs(m.at - at) < 1e-3);
+    if (there) return there.id;
     const k = keyAtT(d.score, at);
     const m: KeyMoment = {
       id: d.id(),
       type: 'key',
       at,
-      key: key ?? { tonic: tonicName(tonicPc(k) + 5, k.scale), scale: k.scale },
+      key: key ?? { tonic: k.tonic, scale: k.scale },
     };
     d.p.moments.push(m);
     return m.id;
+  });
+/** Move a key change to `at` (never to 0: the piece's key is there; nor onto another one). */
+export const moveKeyChange = (mu: Music, id: string, at: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = momentById(d.p, id);
+    if (m?.type !== 'key' || at < 1e-3) return;
+    if (d.p.moments.some((x) => x !== m && x.type === 'key' && Math.abs(x.at - at) < 1e-3)) return;
+    m.at = at;
   });
 /** A key change's tonic (pitch class) or scale. */
 export const setKeyChange = (

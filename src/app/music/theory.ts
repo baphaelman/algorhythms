@@ -48,16 +48,30 @@ const LETTERS = 'CDEFGAB';
 const NAT = [0, 2, 4, 5, 7, 9, 11];
 const DEG = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 /**
- * A pitch class spelled from the tonic's letter plus the interval's scale degree, so ♭VI in D
- * major is B♭ and ♯IV is G♯ (core's spellPc falls back to the key signature's sharps or flats).
+ * A pitch class spelled in the key. A scale note takes its degree's letter (the key's own
+ * spelling: C♭ in G♭ major). A chromatic note takes the simplest name of the letters either side
+ * of its interval's degree, so ♭VI in D major is B♭, ♯IV is G♯, and in D♭ major D, E, A and B stay
+ * plain (not E♭♭, F♭, B♭♭, C♭); on a tie the interval's degree wins (♭II, ♭III, ♯IV, ♭VI, ♭VII).
+ * Never a double accidental.
  */
 export function spell(pc: number, k: Key): string {
   const tp = tonicPc(k);
   const tl = LETTERS.indexOf(String(k.tonic).charAt(0).toUpperCase());
   if (tl < 0) return spellPc(mod(pc, 12), k);
-  const L = (tl + DEG[mod(pc - tp, 12)]) % 7;
-  const acc = mod(pc - NAT[L] + 6, 12) - 6;
-  return LETTERS[L] + (acc > 0 ? '♯'.repeat(acc) : '♭'.repeat(-acc));
+  const iv = mod(pc - tp, 12);
+  const named = (deg: number): { L: number; acc: number } => {
+    const L = mod(tl + deg, 7);
+    return { L, acc: mod(pc - NAT[L] + 6, 12) - 6 };
+  };
+  const deg = steps7(k).indexOf(iv);
+  let best = named(deg >= 0 ? deg : DEG[iv]);
+  // a chromatic note, or a scale note of a key spelled only in theory (D♭ minor's B♭♭)
+  if (deg < 0 || Math.abs(best.acc) > 1)
+    for (const d of [DEG[iv] - 1, DEG[iv] + 1]) {
+      const c = named(d);
+      if (Math.abs(c.acc) < Math.abs(best.acc)) best = c;
+    }
+  return LETTERS[best.L] + (best.acc > 0 ? '♯'.repeat(best.acc) : '♭'.repeat(-best.acc));
 }
 export const keyName = (k: Key): string => `${spell(tonicPc(k), k)} ${scaleLabel(k)}`;
 /** The key for a readout: spelled with ♭ / ♯ (uppercase CSS leaves them alone), "E♭ lydian". */
@@ -80,8 +94,8 @@ export function pName(p: number, k: Key): string {
 export const ascii = (s: string): string => s.replace(/♯/g, '#').replace(/♭/g, 'b');
 export const pretty = (s: string): string =>
   s
-    .replace(/([A-G])#/g, '$1♯')
-    .replace(/([A-G])b/g, '$1♭')
+    .replace(/([A-G])(#+)/g, (_, l: string, a: string) => l + '♯'.repeat(a.length))
+    .replace(/([A-G])(b+)/g, (_, l: string, a: string) => l + '♭'.repeat(a.length))
     .replace(/m7b5/g, 'm7♭5');
 
 // ------------------------------------------------------------------ chord picks

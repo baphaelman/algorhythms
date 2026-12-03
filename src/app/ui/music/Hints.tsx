@@ -76,6 +76,18 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
         ],
       ];
     }
+    if (kind === 'key') {
+      return [
+        'KEY CHANGE',
+        [
+          [[], 'drag its ▼ to move it: bars'],
+          [['Alt'], 'beats'],
+          [[], 'At in the panel'],
+          [['⌫'], 'remove'],
+          [['Esc'], 'back'],
+        ],
+      ];
+    }
     return [
       (kind ?? '').toUpperCase(),
       [
@@ -85,14 +97,26 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
       ],
     ];
   }
+  if (sel?.kind === 'section') {
+    return [
+      'SECTION',
+      [
+        [[], 'name and At in the panel'],
+        [[], 'drag a marker to move it'],
+        [['⌫'], 'remove'],
+        [['Esc'], 'song'],
+      ],
+    ];
+  }
   if (sel?.kind === 'span') {
     const chan = typeof sel.part === 'string';
     return [
       'SPAN',
       [
         [['⌘C'], `copy ${spanWords(sel.a, sel.b, sel.part)}`],
-        [['⌘D'], 'repeat'],
-        [['⌘V'], 'paste'],
+        [['⌘D'], 'repeat over the next bars'],
+        [['⌘V'], 'paste over'],
+        [['⇧⌘D'], 'insert'],
         [['⌫'], chan ? 'clear' : 'delete'],
         [['Esc'], chan ? 'channel' : 'song'],
       ],

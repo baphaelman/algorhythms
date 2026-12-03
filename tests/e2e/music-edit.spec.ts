@@ -315,7 +315,9 @@ test('tempo-free: + steps by 2 s, the ruler reads seconds, and a dragged chord s
   for (const t of ruler) expect(t).toMatch(/^\d+:\d\d$/);
 });
 
-test('a bar-range Repeat copies the span after it and moves the rest on', async ({ page }) => {
+test('a bar-range Repeat writes over the bars after it; Insert moves the rest on', async ({
+  page,
+}) => {
   await newSong(page, true, ['pad']);
   for (let i = 0; i < 3; i++) await plus(page);
   const before = await blocks(page);
@@ -334,8 +336,21 @@ test('a bar-range Repeat copies the span after it and moves the rest on', async 
   await page.getByTestId('span-repeat').click();
   await settle(page);
   expect(await undoLabel(page)).toBe('Repeat');
+  const l = before.map((x) => x.label);
+  const over = await blocks(page);
+  expect(over.map((x) => +(x.at / BAR).toFixed(3))).toEqual([0, 1, 2, 3]);
+  expect(over.map((x) => x.label)).toEqual([l[0], l[1], l[0], l[1]]);
+  await page.evaluate(() => (window as unknown as Win).__algorhythms.editor.undo());
+  await settle(page);
+  await page.mouse.move(a.x + 1, r.y + 26);
+  await page.mouse.down();
+  await page.mouse.move(b.x, r.y + 26, { steps: 10 });
+  await page.mouse.up();
+  await settle(page);
+  await page.getByTestId('span-insert').click();
+  await settle(page);
+  expect(await undoLabel(page)).toBe('Insert repeat');
   const after = await blocks(page);
   expect(after.map((x) => +(x.at / BAR).toFixed(3))).toEqual([0, 1, 2, 3, 4]);
-  const l = before.map((x) => x.label);
   expect(after.map((x) => x.label)).toEqual([l[0], l[1], l[0], l[1], l[2]]);
 });

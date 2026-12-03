@@ -20,6 +20,7 @@ import {
   partVoices,
   partsOf,
   songEnd,
+  T_TOL,
   type Made,
   type Music,
 } from './context';
@@ -277,7 +278,7 @@ export function gridOf(p: Piece, g: GridArg): DrumPart | undefined {
 /** A grid pulse's bars: how many bars it spans (the last may be cut short). */
 export function pulseBars(p: Piece, m: PulseMoment): number {
   const bs = barSec(p);
-  return bs > 0 ? Math.max(1, Math.ceil((m.until - m.at) / bs - 1e-6)) : 0;
+  return bs > 0 ? Math.max(1, Math.ceil((m.until - m.at - T_TOL) / bs)) : 0;
 }
 /** The pattern bar `i` plays: a pulse's bars cycle, a drum part's end. */
 export function barPattern(dp: DrumPart, i: number, cycle: boolean): string | null {

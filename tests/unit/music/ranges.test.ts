@@ -13,7 +13,7 @@ import {
   layStroke,
   music,
   pasteRange,
-  repeatRange,
+  insertRange,
   setLength,
   setPlaysOn,
   timelineOf,
@@ -45,10 +45,10 @@ function base(): Music {
 const starts = (mu: Music) => mu.model.strips[0].blocks.map((b) => Math.round(b.at / BAR));
 
 describe('bar ranges', () => {
-  it('repeat bar 2: a copy after it, later bars move on', () => {
+  it('insert a repeat of bar 2 (Shift-⌘D): a copy after it, later bars move on', () => {
     const mu0 = base();
     expect(starts(mu0)).toEqual([0, 1, 2, 3]);
-    const mu = step(fitEnd(mu0.piece, repeatRange(mu0, BAR, 2 * BAR)));
+    const mu = step(fitEnd(mu0.piece, insertRange(mu0, BAR, 2 * BAR)));
     expect(starts(mu)).toEqual([0, 1, 2, 3, 4]);
     const sym = (i: number) => mu.model.strips[0].blocks[i].m;
     expect([1, 2].map((i) => JSON.stringify((sym(i) as { notes: unknown }).notes))).toEqual([

@@ -17,6 +17,7 @@ import {
   pasteRange,
   pastedSpan,
   repeatRange,
+  insertRange,
   setLength,
   setPlaysOn,
   timelineOf,
@@ -182,7 +183,10 @@ describe('B3: a paste over a rhythm that started earlier', () => {
     check(mu1);
     const mu2 = step(repeatRange(mu0, BAR, 3 * BAR));
     check(mu2);
-    expect(rhythms(mu2).at(-1)!.until).toBeCloseTo(10 * BAR, 2);
+    expect(rhythms(mu2).at(-1)!.until).toBeCloseTo(8 * BAR, 2);
+    const mu3 = step(insertRange(mu0, BAR, 3 * BAR));
+    check(mu3);
+    expect(rhythms(mu3).at(-1)!.until).toBeCloseTo(10 * BAR, 2);
   });
 });
 

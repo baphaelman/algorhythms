@@ -45,6 +45,11 @@ import {
   setChordsFrom,
   setCopyShift,
   setKeyChange,
+  moveKeyChange,
+  moveSection,
+  renameSection,
+  sectionsOf,
+  snapBeat,
   setLevel,
   setNoteLength,
   setPlaysOn,
@@ -982,6 +987,15 @@ export function KeyPanel({ mo }: { mo: Extract<Moment, { type: 'key' }> }) {
     <>
       <Crumbs items={[['Song', null]]} />
       <Head kind="Key change" title={keyName(k)} kv={[['At', atWords(piece, mo.at)]]} />
+      <Section title="Where" extra="or drag its ▼ on the ruler" testId="key-change-where">
+        <AtField
+          t={mo.at}
+          testId="key-at"
+          onCommit={(t) =>
+            musicEdit('Move key change', (x) => moveKeyChange(x, mo.id, snapBeat(x.piece, t)))
+          }
+        />
+      </Section>
       <Section title="Key note" testId="key-change-tonic">
         <div className="m-keys">
           {Array.from({ length: 12 }, (_, i) => (
@@ -1019,6 +1033,54 @@ export function KeyPanel({ mo }: { mo: Extract<Moment, { type: 'key' }> }) {
       <Remove
         label="Remove"
         onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+
+/** A section picked on the Sections band (L2): its name, where it starts, Remove. */
+export function SectionPanel({ at }: { at: number }) {
+  const piece = usePlayer((s) => s.piece);
+  const compiled = usePlayer((s) => s.compiled);
+  const sec = sectionsOf(piece, compiled).find((x) => Math.abs(x.at - at) < 1e-3);
+  if (!sec) return null;
+  return (
+    <>
+      <Crumbs items={[['Song', null]]} />
+      <Head
+        kind="Section"
+        title={sec.text}
+        kv={[
+          ['At', atWords(piece, sec.at)],
+          ['Until', atWords(piece, sec.z)],
+        ]}
+      />
+      <Section
+        title="Section"
+        extra={sec.marker ? 'a marker' : 'the name sits on a chord'}
+        testId="section-panel"
+      >
+        <Row label="Name">
+          <NameField
+            value={sec.labels[0] ?? ''}
+            label="Section name"
+            testId="section-panel-name"
+            onCommit={(v) => musicEdit('Rename section', (x) => renameSection(x, sec.at, v))}
+          />
+        </Row>
+        <AtField
+          t={sec.at}
+          testId="section-at"
+          onCommit={(t) => {
+            const to = snapBeat(piece, t);
+            if (musicEdit('Move section', (x) => moveSection(x, sec.at, to)) !== null)
+              selectMusic({ kind: 'section', at: to });
+          }}
+        />
+      </Section>
+      <Remove
+        label={sec.marker ? 'Remove section' : 'Remove the name'}
+        onClick={() => musicActions.deleteSel({ kind: 'section', at: sec.at })}
       />
     </>
   );
@@ -1108,8 +1170,19 @@ export function SpanPanel({ a, b, part }: { a: number; b: number; part: string |
         </Row>
       )}
       <div className="m-acts" data-testid="span-acts">
-        <Btn testId="span-repeat" onClick={() => musicActions.span('repeat', a, b, part)}>
+        <Btn
+          testId="span-repeat"
+          title="Writes over the bars after the span"
+          onClick={() => musicActions.span('repeat', a, b, part)}
+        >
           Repeat <kbd>⌘D</kbd>
+        </Btn>
+        <Btn
+          testId="span-insert"
+          title="Moves everything after the span on, key changes and sections too, and fills the gap"
+          onClick={() => musicActions.span('insert', a, b, part)}
+        >
+          Insert <kbd>⇧⌘D</kbd>
         </Btn>
         <Btn testId="span-copy" onClick={() => musicActions.span('copy', a, b, part)}>
           Copy <kbd>⌘C</kbd>
@@ -1128,8 +1201,8 @@ export function SpanPanel({ a, b, part }: { a: number; b: number; part: string |
       </div>
       <p className="m-note">
         {part === null
-          ? 'A span on the Song carries every moment that starts in it: chords on every strip, melodies, rhythm, volume and drum bars. Delete closes the gap; Clear leaves it empty.'
-          : `A span on ${ch?.name ?? part} carries only its chords, melodies, rhythm, volume, sound and drum bars. Repeat writes over the bars after it; Paste replaces what it held there (a shorter copy fills it as many times as fit).`}
+          ? 'A span on the Song carries every moment that starts in it: chords on every strip, melodies, rhythm, volume and drum bars, never key changes or sections. Repeat and Paste write over the bars there, replacing only what the copy brings (a part that started earlier keeps playing unless the copy has its kind); Insert moves the rest on. Delete closes the gap; Clear leaves it empty.'
+          : `A span on ${ch?.name ?? part} carries only its chords, melodies, rhythm, volume, sound and drum bars. Repeat writes over the bars after it and Paste over the span (a shorter copy fills it as many times as fit), replacing only what the copy brings; Insert moves the whole song on.`}
       </p>
     </>
   );

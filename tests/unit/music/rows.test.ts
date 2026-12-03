@@ -83,8 +83,9 @@ describe('rows', () => {
     expect(mu.model.rows.get('Pad')!.sound).toHaveLength(1);
     const k = addKeyChange(mu, 6);
     mu = step(k);
-    expect(keyAt(mu.score, 7)).toEqual({ tonic: 'G', scale: 'major' });
-    mu = step(setKeyChange(mu, k.id, { scale: 'minor' }));
+    // a new key change starts in the key there (L2), to be changed in its panel
+    expect(keyAt(mu.score, 7)).toEqual({ tonic: 'D', scale: 'major' });
+    mu = step(setKeyChange(mu, k.id, { tonic: 7, scale: 'minor' }));
     expect(keyAt(mu.score, 7)).toEqual({ tonic: 'G', scale: 'minor' });
     expect(mu.model.keys.map((x) => x.id)).toEqual([k.id]);
   });

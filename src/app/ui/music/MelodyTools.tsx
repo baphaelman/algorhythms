@@ -8,6 +8,7 @@ import type { TuneCopy, TuneMoment } from '../../../core/types';
 import { announce } from '../../announce';
 import {
   barSec,
+  T_TOL,
   beatSec,
   hasTempo,
   setPlaysOnRange,
@@ -84,8 +85,9 @@ export function CopyRange({ src, part, copy }: { src: TuneMoment; part: string; 
   const set = (from: number | null, until: number | null) =>
     musicEdit('Plays on range', (x) => setPlaysOnRange(x, src.id, part, from, until));
   // bars: from = the bar it starts in, to = the bar its end falls in (last included)
-  const fromBar = bar ? Math.floor(a / bar + 1e-6) + 1 : r3(a);
-  const toBar = bar ? Math.max(fromBar, Math.ceil(b / bar - 1e-6)) : r3(b);
+  // (L2) stored times are ms-rounded: read bars with T_TOL, so 93.333 s is bar 29, not 28
+  const fromBar = bar ? Math.floor((a + T_TOL) / bar) + 1 : r3(a);
+  const toBar = bar ? Math.max(fromBar, Math.ceil((b - T_TOL) / bar)) : r3(b);
   const span = loopRegion();
   return (
     <div className="m-plrange" data-testid={`plays-range-${part}`}>

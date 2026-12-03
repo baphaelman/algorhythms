@@ -27,14 +27,15 @@ function base(): Music {
 }
 
 describe('sections', () => {
-  it('a name where a moment starts labels it; elsewhere a marker that changes no line', () => {
+  it('a new name is a marker of its own that changes no line, even where a moment starts (L2)', () => {
     const mu0 = base();
     let mu = step(nameSection(mu0, 0, 'Intro'));
-    expect(mu.piece.moments[0].label).toBe('Intro');
+    expect(mu.piece.moments[0].label).toBeUndefined();
     mu = step(nameSection(mu, 8 * BAR, 'Verse'));
     mu = step(nameSection(mu, 16 * BAR, 'Chorus'));
     const markers = mu.piece.moments.filter((m): m is ShiftMoment => m.type === 'shift');
     expect(markers.map((m) => [m.label, m.by, m.section])).toEqual([
+      ['Intro', 0, true],
       ['Verse', 0, true],
       ['Chorus', 0, true],
     ]);
@@ -45,7 +46,7 @@ describe('sections', () => {
         expect(pitchAt(mu.score.voices[i], t)).toBe(pitchAt(v, t)),
       );
     expect(sections(mu).map((s) => [s.text, s.marker])).toEqual([
-      ['Intro', false],
+      ['Intro', true],
       ['Verse', true],
       ['Chorus', true],
     ]);

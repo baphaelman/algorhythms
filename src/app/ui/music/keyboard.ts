@@ -8,7 +8,7 @@
 import { pitchAt } from '../../../core/query';
 import type { Moment, MomentId } from '../../../core/types';
 import { announce } from '../../announce';
-import { barSec, hasTempo, keyAtT, pName } from '../../music';
+import { barIndexAt, hasTempo, keyAtT, pName } from '../../music';
 import { selectMusic, setCam, useMusic, type MusicSel } from '../../music-selection';
 import { currentTime, usePlayer } from '../../store';
 import { B, X, redraw, stripOrder } from './board';
@@ -38,7 +38,7 @@ export function navStrips(m: MusicModel): NavStrip[] {
 /** Where `t` is, in words: a bar with a tempo, else seconds. */
 export function whereAt(t: number): string {
   const p = usePlayer.getState().piece;
-  if (hasTempo(p)) return `bar ${Math.floor(t / barSec(p) + 1e-6) + 1}`;
+  if (hasTempo(p)) return `bar ${barIndexAt(p, t) + 1}`;
   return `${(Math.round(t * 10) / 10).toFixed(1)} s`;
 }
 

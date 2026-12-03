@@ -5,6 +5,8 @@ import {
   addKeyChange,
   addLength,
   barSec,
+  barStartAt,
+  sectionsOf,
   hasTempo,
   keyAtT,
   keyName,
@@ -34,6 +36,7 @@ import {
   LevelPanel,
   OtherPanel,
   RhythmPanel,
+  SectionPanel,
   SoundPanel,
   SpanPanel,
   TunePanel,
@@ -117,6 +120,9 @@ export const holds = (s: number): string => `holds ${num(s, 1)} s`;
 // The panel
 // ---------------------------------------------------------------------------------------------
 
+const sectionHere = (piece: Piece, compiled: Parameters<typeof sectionsOf>[1], at: number) =>
+  sectionsOf(piece, compiled).some((x) => Math.abs(x.at - at) < 1e-3);
+
 /** The panel: note → moment → song, by the selection. */
 export function MusicPanel() {
   const sel = useMusic((s) => s.sel);
@@ -130,6 +136,8 @@ export function MusicPanel() {
   else if (sel?.kind === 'span') body = <SpanPanel a={sel.a} b={sel.b} part={sel.part ?? null} />;
   else if (sel?.kind === 'beat')
     body = <BeatPanel part={sel.part} a={sel.a} b={sel.b} pulse={sel.pulse} />;
+  else if (sel?.kind === 'section' && sectionHere(piece, compiled, sel.at))
+    body = <SectionPanel at={sel.at} />;
   else body = <SongPanel />;
   body ??= <SongPanel />;
   return <div className="m-panel-body">{body}</div>;
@@ -200,11 +208,12 @@ function SongPanel() {
         <Btn
           testId="song-add-key"
           onClick={() => {
-            const id = musicEdit('Key change', (x) => addKeyChange(x, currentTime()));
+            const at = barStartAt(piece, currentTime());
+            const id = musicEdit('Key change', (x) => addKeyChange(x, at));
             if (id) selectMusic({ kind: 'moment', id });
           }}
         >
-          + Key change at {atWords(piece, currentTime())}
+          + Key change at {atWords(piece, barStartAt(piece, currentTime()))}
         </Btn>
       </div>
       <Section

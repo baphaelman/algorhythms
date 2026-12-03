@@ -351,7 +351,19 @@ function MusicHelp() {
             'Click or drag the ruler',
             'Move the playhead, or select a span (Shift-click: extend it, also past the view). With a channel, or its note or chord, selected, the span acts on that channel only',
           ],
-          ['Double-click the sections band', 'Name a section'],
+          ['Double-click the sections band', 'Name a section (a marker of its own)'],
+          [
+            'Click a section',
+            'Its panel: rename it, At (bar:beat) to move it, Remove. Drag a marker to move it (bars)',
+          ],
+          [
+            '+ Key change',
+            'In the Song panel: at the start of the playhead’s bar, in the key there; pick its key in its panel (At: bar:beat)',
+          ],
+          [
+            'Click a ▼ on the ruler',
+            'Pick the key change; then drag its ▼ to move it (bars; Alt: beats). A drag starting on a ▼ you haven’t picked selects a span',
+          ],
           ['Click the Rhythm row', 'Add a rhythm (with a tempo: a grid of 16 cells a bar)'],
           ['Click a grid cell', 'BEAT row or a Pulse grid: on (loud) or off'],
           ['Shift-click a grid cell', 'Soft (again: off)'],
@@ -394,7 +406,11 @@ function MusicHelp() {
           ],
           [
             [MOD, 'D'],
-            'Repeat the selected span (C copy, V paste: replaces what the span held; a shorter copy fills it)',
+            'Repeat the selected span over the bars after it (C copy, V paste over the span; a shorter copy fills it). Only what the copy brings is replaced: a part that started earlier keeps playing unless the copy has the same kind on that channel. Key changes and sections are never copied or removed',
+          ],
+          [
+            ['Shift', MOD, 'D'],
+            'Insert a repeat after the span: everything later moves on, key changes and sections too',
           ],
           [
             [MOD, 'C'],

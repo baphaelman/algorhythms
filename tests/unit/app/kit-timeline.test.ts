@@ -200,7 +200,7 @@ describe('timeline: sections are labelled moments', () => {
     ).toBe('Verse');
     expect(ed((mu) => nameSection(mu, t, '')).moments.some((m) => m.id === added.id)).toBe(false);
   });
-  it('labels a moment starting there, and an empty name keeps the moment', () => {
+  it('names a section with a marker even where a moment starts; an empty name removes it (L2)', () => {
     const p = piece();
     const host = p.moments.find(
       (m) => !m.muted && !p.moments.some((o) => o.label && Math.abs(o.at - m.at) < 1e-3),
@@ -209,10 +209,11 @@ describe('timeline: sections are labelled moments', () => {
     const q = sectionEdit(p, sc, (mu) => nameSection(mu, host.at, 'Here'));
     const labelled = q.moments.filter((m) => m.label === 'Here');
     expect(labelled).toHaveLength(1);
-    expect(q.moments).toHaveLength(p.moments.length);
+    expect(labelled[0]).toMatchObject({ type: 'shift', by: 0, section: true, at: host.at });
+    expect(q.moments).toHaveLength(p.moments.length + 1);
+    expect(q.moments.find((m) => m.id === host.id)?.label).toBeUndefined();
     const r = sectionEdit(q, compile(q), (mu) => nameSection(mu, host.at, '', labelled[0].id));
     expect(r.moments).toHaveLength(p.moments.length);
-    expect(r.moments.find((m) => m.id === labelled[0].id)?.label).toBeUndefined();
     expect(sectionEdit(p, sc, (mu) => nameSection(mu, host.at, ''))).toBe(p);
   });
   it('reads the tempo grid', () => {

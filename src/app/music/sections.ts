@@ -1,9 +1,9 @@
 // Sections (prototype v9 `strip.ts`): labelled moments, as poster rows by sections, row labels and
-// video chapters read them. Naming where no moment starts adds a section marker (a shift by 0
-// with `section: true`) that changes no line.
+// video chapters read them. A new name goes on a section marker (a shift by 0 with
+// `section: true`) that changes no line (L2: sections are their own thing; older pieces' names on
+// musical moments still read as sections, and spans never copy either).
 import type { CompiledScore, Moment, Piece, Seconds, ShiftMoment } from '../../core/types';
 import { apply, barSec, hasTempo, type Music } from './context';
-import { isTune } from './melody';
 import { changeStart } from './model';
 
 /** One section: the labelled moments at one time ("A · B" when several labels). */
@@ -66,7 +66,7 @@ export const snapSection = (p: Piece, t: Seconds): Seconds =>
 
 /**
  * Name the section at t (`id`: the labelled moment to rename): the labelled moment there, else a
- * moment starting there, else a new marker. An empty name removes the section.
+ * new marker. An empty name removes the section.
  */
 export const nameSection = (mu: Music, t: Seconds, name: string, id?: string): Piece =>
   apply(mu, (d) => {
@@ -83,11 +83,6 @@ export const nameSection = (mu: Music, t: Seconds, name: string, id?: string): P
       return;
     }
     if (!nm) return;
-    const host = p.moments.find((m) => at(m) && !(isTune(m) && m.copy) && m.drums === undefined);
-    if (host) {
-      host.label = nm;
-      return;
-    }
     const marker: ShiftMoment = {
       id: d.id(),
       type: 'shift',
@@ -108,9 +103,47 @@ export const removeSection = (mu: Music, t: Seconds): Piece =>
       else delete m.label;
     }
   });
-/** Move a section's markers to `at` (labels on musical moments stay with their moment). */
+/**
+ * Move the section at t to `at`: its markers move; a name on a musical moment leaves it for a
+ * marker at `at` (the moment stays where it is).
+ */
 export const moveSection = (mu: Music, t: Seconds, at: Seconds): Piece =>
   apply(mu, (d) => {
-    for (const m of d.p.moments)
-      if (isMarker(m) && Math.abs(m.at - t) < TOL) m.at = Math.max(0, at);
+    const p = d.p;
+    const to = Math.max(0, at);
+    const names: string[] = [];
+    for (const m of p.moments.filter((x) => Math.abs(x.at - t) < TOL && x.label?.trim())) {
+      if (isMarker(m)) {
+        m.at = to;
+        names.push(m.label!.trim());
+      } else if (!names.includes(m.label!.trim())) {
+        names.push(m.label!.trim());
+        p.moments.push({
+          id: d.id(),
+          type: 'shift',
+          at: to,
+          by: 0,
+          unit: 'semitones',
+          label: m.label!.trim(),
+          section: true,
+        });
+        delete m.label;
+      } else delete m.label;
+    }
   });
+/** Rename the section at t: its first name becomes `name`, other names at t go. */
+export const renameSection = (mu: Music, t: Seconds, name: string): Piece =>
+  apply(mu, (d) => {
+    const p = d.p;
+    const nm = name.trim();
+    if (!nm) return;
+    const ms = p.moments.filter((x) => Math.abs(x.at - t) < TOL && x.label?.trim());
+    ms.forEach((m, i) => {
+      if (i === 0) m.label = nm;
+      else if (isMarker(m)) p.moments.splice(p.moments.indexOf(m), 1);
+      else delete m.label;
+    });
+  });
+/** The section starting at t (within 1 ms), or undefined. */
+export const sectionAt = (mu: Music, t: Seconds): Section | undefined =>
+  sections(mu).find((s) => Math.abs(s.at - t) < TOL);

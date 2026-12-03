@@ -21,6 +21,7 @@ import {
   moveMoment,
   moveNoteTime,
   moveSection,
+  moveKeyChange,
   moveTune,
   moveTuneTo,
   tuneStep,
@@ -74,7 +75,7 @@ import { hear, musicActions, musicDrag, musicEdit } from './actions';
 import { musicNotice } from './Hints';
 import type { Block } from './model';
 import { DRAW_LENS, drawChannel } from './draw';
-import { snapT } from './snap';
+import { snapKeyChange, snapT } from './snap';
 import { splitAtPlayhead } from './MelodyTools';
 import { strokeNotes } from './stroke';
 import { ovT } from './overview';
@@ -240,7 +241,11 @@ function askSectionName(host: HTMLElement, x: number, t: number, s?: Section): v
     const changed = musicEdit(v.trim() ? 'Name section' : 'Remove section', (mu) =>
       nameSection(mu, t, v, s?.ids[0]),
     );
-    if (changed !== null || s) selectSection(v.trim() ? t : null);
+    if (changed !== null || s) {
+      if (v.trim()) selectMusic({ kind: 'section', at: t });
+      else if (useMusic.getState().sel?.kind === 'section') selectMusic(null);
+      else selectSection(null);
+    }
   };
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -376,49 +381,9 @@ export function attachBoardInput(
         }
         scoreDown(e, p);
         return;
-      case 'ruler': {
-        const a = snapAt(T(p.x), alt);
-        const s0 = useMusic.getState().sel;
-        // a span acts on the channel the selection was on (a channel, or its note or moment)
-        const part = spanScope(s0);
-        if (e.shiftKey && s0?.kind === 'span') {
-          const span = {
-            kind: 'span' as const,
-            a: Math.min(s0.a, a),
-            b: Math.max(s0.b, a),
-            part,
-          };
-          selectMusic(span);
-          setRange(span.a, span.b);
-          return;
-        }
-        let moved = false;
-        capture(
-          e,
-          (q) => {
-            if (Math.abs(q.x - p.x) > 4) {
-              moved = true;
-              const b = snapAt(T(q.x), alt);
-              selectMusic({
-                kind: 'span',
-                a: Math.max(0, Math.min(a, b)),
-                b: Math.max(a, b),
-                part,
-              });
-            }
-          },
-          (q) => {
-            if (!moved) {
-              seekTo(clamp(T(q.x), 0, usePlayer.getState().compiled.duration));
-              return;
-            }
-            const s = useMusic.getState().sel;
-            if (s?.kind === 'span' && s.b - s.a < 0.05) selectMusic(null);
-            else if (s?.kind === 'span') setRange(s.a, s.b);
-          },
-        );
+      case 'ruler':
+        rulerDown(e, p, null);
         return;
-      }
       case 'end': {
         const drag = musicDrag('Length');
         AXIS.hold = axisEnd();
@@ -443,11 +408,9 @@ export function attachBoardInput(
       case 'stripHead':
         if (typeof h.data === 'string') selectMusic({ kind: 'channel', part: h.data });
         return;
-      case 'key': {
-        const id = (h.data as KeyMark | undefined)?.id;
-        if (id) selectMusic({ kind: 'moment', id });
+      case 'key':
+        rulerDown(e, p, (h.data as KeyMark | undefined)?.id ?? null);
         return;
-      }
       case 'section':
       case 'sections':
         sectionDown(e, p, h);
@@ -966,15 +929,96 @@ export function attachBoardInput(
     );
   };
 
-  /** Sections: click selects and seeks, a marker drags, double-click names (see `dbl`). */
+  /**
+   * The ruler: a click seeks (on a key change's ▼: picks it); a drag selects a span (Shift
+   * extends it), also from a ▼ (L2). A drag from the ▼ of the picked key change moves it.
+   */
+  const rulerDown = (
+    e: PointerEvent,
+    p: { x: number; y: number },
+    keyId: MomentId | null,
+  ): void => {
+    const alt = e.altKey;
+    const s0 = useMusic.getState().sel;
+    if (keyId && !e.shiftKey && s0?.kind === 'moment' && s0.id === keyId) {
+      keyDrag(e, p, keyId);
+      return;
+    }
+    const a = snapAt(T(p.x), alt);
+    // a span acts on the channel the selection was on (a channel, or its note or moment)
+    const part = spanScope(s0);
+    if (e.shiftKey && s0?.kind === 'span') {
+      const span = {
+        kind: 'span' as const,
+        a: Math.min(s0.a, a),
+        b: Math.max(s0.b, a),
+        part,
+      };
+      selectMusic(span);
+      setRange(span.a, span.b);
+      return;
+    }
+    let moved = false;
+    capture(
+      e,
+      (q) => {
+        if (Math.abs(q.x - p.x) > 4) {
+          moved = true;
+          const b = snapAt(T(q.x), alt);
+          selectMusic({
+            kind: 'span',
+            a: Math.max(0, Math.min(a, b)),
+            b: Math.max(a, b),
+            part,
+          });
+        }
+      },
+      (q) => {
+        if (!moved) {
+          if (keyId) selectMusic({ kind: 'moment', id: keyId });
+          else seekTo(clamp(T(q.x), 0, usePlayer.getState().compiled.duration));
+          return;
+        }
+        const s = useMusic.getState().sel;
+        if (s?.kind === 'span' && s.b - s.a < 0.05) selectMusic(null);
+        else if (s?.kind === 'span') setRange(s.a, s.b);
+      },
+    );
+  };
+  /** Dragging a picked key change's ▼: to bars (Alt: beats; without a tempo, change points). */
+  const keyDrag = (e: PointerEvent, p: { x: number; y: number }, id: MomentId): void => {
+    if (momentOf(id)?.type !== 'key') return;
+    const drag = musicDrag('Move key change');
+    let moved = false;
+    capture(
+      e,
+      (q, ev) => {
+        if (!moved && Math.abs(q.x - p.x) <= 4) return;
+        moved = true;
+        const t = snapKeyChange(usePlayer.getState().piece, T(q.x), ev.altKey, (x) =>
+          snapAt(x, false, [id]),
+        );
+        drag.update((mu) => moveKeyChange(mu, id, t));
+      },
+      () => (moved ? drag.end() : drag.cancel()),
+      () => drag.cancel(),
+    );
+  };
+
+  /**
+   * Sections: a click picks the section (its panel) and seeks to it, a marker drags, double-click
+   * names (see `dbl`). A click on the empty band clears the pick and seeks.
+   */
   const sectionDown = (e: PointerEvent, p: { x: number; y: number }, h: Hit): void => {
     if (h.kind === 'sections') {
+      if (useMusic.getState().sel?.kind === 'section') selectMusic(null);
       selectSection(null);
       seekTo(clamp(T(p.x), 0, usePlayer.getState().compiled.duration));
       return;
     }
     const s = h.data as Section;
-    selectSection(s.at);
+    const pick = (at: number): void => selectMusic({ kind: 'section', at });
+    pick(s.at);
     if (!s.marker) {
       seekTo(s.at);
       return;
@@ -991,11 +1035,12 @@ export function attachBoardInput(
       },
       () => {
         if (!moved || Math.abs(to - s.at) < 1e-3) {
-          selectSection(s.at);
+          pick(s.at);
           seekTo(s.at);
           return;
         }
-        musicEdit('Move section', (x) => moveSection(x, s.at, to));
+        if (musicEdit('Move section', (x) => moveSection(x, s.at, to)) !== null) pick(to);
+        else pick(s.at);
       },
     );
   };
@@ -1159,7 +1204,7 @@ export function attachMusicKeys(): () => void {
       e.preventDefault();
       const k = e.key.toLowerCase();
       musicActions.span(
-        k === 'd' ? 'repeat' : k === 'c' ? 'copy' : 'paste',
+        k === 'd' ? (e.shiftKey ? 'insert' : 'repeat') : k === 'c' ? 'copy' : 'paste',
         s.a,
         s.b,
         s.part ?? null,
@@ -1303,6 +1348,7 @@ function escapeTo(s: MusicSel): MusicSel {
   if (s.kind === 'beat' && s.pulse !== undefined) return { kind: 'moment', id: s.pulse };
   if (s.kind === 'beat') return { kind: 'channel', part: s.part };
   if (s.kind === 'moment' && s.note !== undefined) return { kind: 'moment', id: s.id };
+  if (s.kind === 'section') return null;
   if (s.kind === 'moment') {
     const part = musicActions.partOf(s.id);
     return part !== null ? { kind: 'channel', part } : null;
