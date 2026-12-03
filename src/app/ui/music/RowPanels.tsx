@@ -1097,7 +1097,7 @@ export function BeatPanel({
         kind={pulse !== undefined ? 'Rhythm bars' : 'Beat'}
         title={pat ? `${pid} · ${pat.name}` : 'Nothing'}
         kv={[
-          [pulse !== undefined ? 'Bars of the rhythm' : 'Bars', bars],
+          ['Bars', bars],
           ['Shared by', pid !== null ? `bars ${same.join(', ')}` : '—'],
         ]}
       />

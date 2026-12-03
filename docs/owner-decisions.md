@@ -93,6 +93,12 @@ Music editor:
 - 2026-11-22: Sunday Lane ships in Compositions whole, although its link is about 2,530 characters, over the 2,000 limit; Share offers a file instead. The alternatives were dropping the second whistle, the pad and the colours, or cutting sections.
 
 ## Decided by the integrator (veto if wrong)
+- **A Pulse is a grid (H3, 2026-12-03):** with a tempo, a new Pulse starts as a grid (eighths, loud on the beats); Rate → Grid turns an older Pulse's hits into cells; picking a Rate (1, ½, ⅓, ¼) leaves the grid. A Pulse longer than its bars plays them again from the first.
+- **Grid clicks (H3, 2026-12-03):** a click cycles loud → soft → off on BEAT cells too (they were on/off); Alt-click splits a cell into 2 hits (32nds), then 3 (a triplet), then back to 1.
+- **Melody-only channels (H3, 2026-12-03):** derived, not stored: an unmarked one-line channel that no chord touches reads as melody-only (older pieces sound the same); + Channel and Chords from now store the role. A Song chord with no channel to follow skips melody and drum lines (it used to land on every line).
+- **Make drums (H3, 2026-12-03):** + Channel → Drums from channels… picks the channels; their hits become the beat (a hit between cells a roll), their chords and rhythms go, their volume moments stay; a second line is named "Clap 2"; the kit piece is guessed from the sound and name.
+- **Fade in (H3, 2026-12-03):** a Volume point's "Starts from": Where it is, Fade in (from silence) or From… (a level); one point, the jump is written for it. At is typed as bar:beat.
+- **Re-strike (H3, 2026-12-03):** repeated notes already re-struck by default (F's "no re-strike" was a misreading: 24 re-strikes on its 808); the switch shows it and offers Hold (`strike: false`).
 - **Delete span keeps the song's length (H1, 2026-12-03):** later moments still move back, but the end stays (the rule: only the user's Length, or a moment placed at the end, changes it).
 - **Growing without a tempo (H1, 2026-12-03):** a moment placed at or past the end grows the song to 2 s after its start (with a tempo: to the next whole bar).
 - **A channel joining Song chords (H1, 2026-12-03):** + Channel and Chords from → Song give the new channel's moments each Song block's own glide (one block arrives one way), not Land; brand-new chords land.
