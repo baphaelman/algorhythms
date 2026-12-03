@@ -813,3 +813,15 @@ The owner's "Music editor window" plan. Product calls: `docs/owner-decisions.md`
 - **Specs changed:** board y of the ruler 6 → 26 (loop, music-draw, music-edit, music-i1, music-screen, open-canvas); press ⌘0 / FIT first where a spec assumed the whole song (music-access, music-screen, open-canvas, audition); compose's finish expects the open rule; app-perf's comment (⌘= steps 20 → 10 → 5 s).
 - **Tests:** unit `tests/unit/app/music-window.test.ts` (12: open rule, ladder, readout, FIT return, held window, undo, Level). e2e `music-j1.spec.ts` (7). Full `pnpm test` 3568 pass; lint, typecheck clean. chromium-dev and firefox-dev: music-*, export-workspace, loop, compose, space-key, app, audition, open-canvas, score-min, silent-lines, pinch-zoom all pass. app-perf (chromium): 16.7 ms median interval, 1 ms work, view paged 8 s. webkit-dev (muted, no Play): music-j1 passes.
 - **Trap:** the score's share test at 1440×900 (≥ 50 %) failed with a 24 px strip; 18 px + 2 px gap passes.
+
+## Phase 2 F3: the 90210 third run (2026-12-03, branch `p2-f3`)
+F's 90210 verse made again on main e6cdef0 (I1, I2, J1), through the UI only, from F's start file; the lead comes in from a `.mid` made once from the gallery piece (setup). Full report (local, gitignored): `gallery/notes/editor/runs/2026-12-03-90210-agent-3/report.md`, with `log.md`, `actions.log`, the shots, the steps, the bug pieces, the final piece and `compare.ts`.
+- **Result: about 12.2 min of estimated person time, so the ≤ 15 min bar is met** (F ~25, F2 ~19.5). Per step (target / F / F2 / F3): 1 / 3 / 1 / 1.5; 3 / – / 3 / 2.7; 2 / 7 / 4 / 1.75; 2 / 7 / 4.5 / 1; 1 / 1 / 1 / 0.5; 4 / 4 / 5 / 4; 2 / 1.5 / 0.75 / 0.75.
+- **Matches the gallery's part 1 on every check:** chords 18/18, tones 18/18, lead 100/100, 808 64/64, sine 50/50 (no silent extras), pad rhythm 72/72, kick 28/28, clap 10/10 per layer, hats 166/166 (+12 roll hits), all lines in range.
+- **New bugs:**
+  - N11 (blocker): in a piece with no chords, every channel reads "melodies only" (I2's N8 change to `melodyOnly`), so the first Song chord targets `exceptParts` of every channel and plays on nothing.
+  - N12: Chords from → Song strip doesn't retarget the Song chords already there.
+  - N13: Import MIDI drops the file's leading bars, so a lead whose `.mid` starts in bar 2 lands a bar early at the playhead 1:1.
+  - N14: three BEAT rows are 9 px tall and their gutter labels overlap.
+- **Other blockers:** Later → moves a melody a beat (no bar step); bar-name and ruler selections stop at the window's edge; rolls can't spread hits across cells.
+- **Committed:** this entry only. The existing hooks were enough.
