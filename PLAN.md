@@ -46,7 +46,7 @@ Product calls belong to the owner (`docs/owner-decisions.md`); technical calls t
 ## 3. Direction
 
 - **Phase 1, One app** (built 2026-12-02, `docs/phase1/map.md`; it closes when the owner has made a piece, poster and video in it): one transport across Music, Poster and Video; a short menu and a Library; one naming; controls cut (target: a third fewer; final count pending). Cuts were UI only: the file format, engine and share links keep every field.
-- **Phase 2, writing a song is fast** (in progress: the editor conversion, `docs/phase2/map.md`).
+- **Phase 2, writing a song is fast** (in progress: the new editor replaced the old on 2026-12-03; next, the 90210 run, `docs/phase2/map.md`).
 - **Phase 3:** decide whether to announce it.
 - **Presentation is frozen** (poster, video, watch view, QR, exports) until phase 2 is done. The engine (compiler, sound, renderer, audio exports, live, composer) is the asset; the editor is the weak point.
 - **One focus at a time.** New ideas go to `docs/owner-decisions.md` "Ideas waiting", not into this plan. Each milestone also deletes something. Each phase ends with the owner making something in the app.
@@ -124,7 +124,7 @@ A fresh piece is one chord moment at 0:00 with one note (there is no separate st
 | `walk` (**Wander**) | Region: lines step through the key or the chord tones (`over`), never crossing or touching; the bass leaps. Moving a step freezes it into `fixed` notes. |
 | `pulse` | Region: a repeating accent pattern on the lines' level: all together (**Pulse**) or one line per step (**Arpeggio**: up, down, up-down, random, custom order). Optional per-hit `syllables`. |
 | `tune` (**Melody**) | Notes and rests on one line of its target (`F#5 2, E5 1, r 1`); may cross other lines; follows the key by default (`writtenIn`). |
-| `note`, `pin` | Hand edits on one line (a note point; an exact pitch). Not in the palette: double-click a line or drag a dot. |
+| `note`, `pin` | Hand edits on one line (a note point; an exact pitch). Older pieces' hand edits; they compile as before, and the phase 2 editor makes none. |
 | `key` | Changes key from `at`; everything key-relative reads the key in effect at its own time. |
 | `level` | Ramps the targeted lines' level over `over`. |
 | `timbre` (**Sound**) | Crossfades the targeted lines to another sound. |
@@ -132,11 +132,21 @@ A fresh piece is one chord moment at 0:00 with one note (there is no separate st
 ### 6.3 Sounds
 A **sound** (`Timbre`): harmonics (with phases), stretch (inharmonic partials), 2-operator FM, band-passed noise (or noise only), brightness tilt, articulation (strike), vibrato, accent, detune spread. Built-ins: sine, glass, organ, reed, choir, pluck, wobble, bell, epiano, flute, marimba, brass (`core/timbres.ts`). A piece may override or add sounds; preset files are `*.algorhythms-timbre.json`.
 
-### 6.4 Rows
-The editor shows moments as **blocks on rows**; a block lasts until the next block on its row (a texture or melody ends at its own end). Blocks are stored as the moments above; no separate format.
+### 6.4 Strips and rows
+The editor shows moments as **held blocks** (§11.2): a block lasts from its change's start to the next block's on its strip. Blocks are stored as the moments above; no separate format.
 
-| Row | Blocks |
+| Where | What |
 |---|---|
+| Sections band | sections: labelled moments; with none at that time, a marker (`shift` by 0, `section: true`, compiler-ignored) |
+| Song strip | Song chords (`songChord`), played by every channel that follows the Song |
+| One strip per channel | that channel's own chords |
+| The score | melodies (drawn notes) and their copies (`copy`, Plays on) |
+| Rows under the score (the selected channel) | Rhythm (Hold, Wander, Arpeggio, Pulse: they play the chords under them and never set harmony), Volume (`level`), Sound (`timbre`), drums (BEAT patterns, `piece.drums`), Other (anything else) |
+| Ruler | key changes as ▼; the first is the piece's key |
+
+A chord block is voiced close in its channel's range. It **arrives** by *Land* (default: a quick glide that arrives on its time, `glide.land`), *Float* (slow and staggered from its time) or *Custom*. A land moment always arrives on its time: its lead-in is compressed rather than overtaken.
+
+---|---|
 | Key | key bands; the first is the piece's key (editable, not movable or deletable) |
 | Chords | chord blocks (and the older chord-row forms), shared by all parts |
 | Texture | Hold, Wander, Arpeggio, Pulse; they play the chords under them and never set harmony |
@@ -280,32 +290,36 @@ Garbage-collection pauses on the audio thread cause dropouts, especially on Safa
 ### 11.1 Structure
 - **First visit** (no saved state): Night Sleeper opens in the watch view, paused on its first frame. Otherwise Kite Day opens in the Music editor.
 - **The address bar is the share link:** an unedited bundled piece reads `#<id>` (e.g. `#kite-day`); anything else `#p=…`, kept current with `replaceState`. `?example=<id>` also opens a bundled piece. Watch links add a flag: `#w&p=…`, `#w&<id>`.
-- **Three screens, one transport:** Music (the editor), Poster and Video (Menu → Export). The player is the only clock: switching screens never pauses or moves the playhead. **Space** plays and pauses everywhere, dialogs included, except while typing in a text field.
-- **Menu** (actions only; fits 1280×720): New (Empty, Compose for me, Like the video), Library…, Open file…, Save as file…, Share link…, Export… (Poster, Video), Export audio…, Help (shortcuts, folded).
+- **Three screens, one transport:** Music (the editor), Poster and Video, switched in the top bar (also Menu → Export). One look on all three: the instrument panel (mono type, hairlines, square corners, LEDs). Time, playback, selection, the range and sections carry across: a Music channel selects its poster layer and lights its lines in the video. The player is the only clock: switching screens never pauses or moves the playhead. **Space** plays and pauses everywhere, dialogs included, except while typing in a text field.
+- **Menu** (actions only; fits 1280×720): New (Empty, Compose for me, Like the video), Library…, Open file…, Save as file…, Share link…, Export… (Poster, Video), Export audio…, View (theme, line colour, HUD), Help (keys and gestures, folded).
 - **Library:** Songs and Experiments as cards (a small picture of the lines, length, line count; a card opens the watch view), then **My pieces** (open, delete, Download all). The five original examples are not listed but open by link. Bundled pieces are CC0, in `examples/songs/`, `examples/experiments/` and `examples/`; five songs carry their gallery look (camera, video, poster).
 - Below 900 px wide the layout is player-only (score and scrubber); the watch view works on phones. Tablets get the editor with touch (§11.3b).
 
 ### 11.2 Music editor layout
-**Being replaced in phase 2** (owner's go 2026-12-02): the editor of prototype v9, per `docs/phase2/map.md`. §11.2–§11.3 below describe the old editor until the cut-over rewrites them.
-- **Top bar:** Play, Loop, time / length, the chord · key · lines sounding / all lines, the title, Undo/Redo, Menu.
-- **Timeline** on one time axis, under one playhead: the ruler (seek; loop band on its top strip; the end handle), the score canvas, then the lane rows (§6.4) with labels in a left gutter, scrolling inside themselves past a draggable divider.
-- **View bar:** **Add** (the row palette: Chord `C`, Texture `T`, Melody `M`, Level `L`, Sound `S`, Key `K`) and **Next** (chord cards) fill its first row; then the window and Fit, Follow, Snap to beats (with a tempo), **Lines**, **Sound**, **Live** (drawer toggles) and View ▾ (line colours, theme, HUD, Hover sound).
-- **Inspector** on the right: the selected moment's settings, or Compose's panel while it runs.
-- **Drawers:** **Lines** (per part: name, line count, sound, pan and auto pan, gain, sends, louder line, range; per line: colour, gain, mute, solo, part), **Sound** (Sounds tab: edit, Reset, Duplicate, Rename, Delete, load/save presets; Master tab: reverb, delay, tone, glue, width, Fades switch; rarer settings under More), **Live** (§9).
+The phase 2 editor (owner's go 2026-12-02; design: prototype v9, `docs/phase2/map.md`).
+- **Top bar (one line):** Play, Loop, time / length, the chord · key · lines sounding / all lines, the title, **Music · Poster · Video**, Undo/Redo, Menu.
+- **Board:** one canvas on one time axis under one playhead, top to bottom: the ruler (bar numbers, key changes, the range, the song end), the Sections band, the **Song** strip, one **strip per channel** (the selected one open with labels, the rest thin colour bands), the score (`drawScore`; octave guides name the note, **Hz** off by default), and the selected channel's rows (§6.4). Channel names, line counts, mute, solo and + Channel sit in the gutter beside the score. The axis ends at the song end.
+- **Blocks follow the sound:** a block is held from its change's start (before its time for a landing chord, which glides in) to the next block's on its strip; its glide is a ramp at its left edge and a tick marks a landing chord's time. Starts closer than 4 px join into one block with a count. Labels fit their box or are not drawn; hover shows the whole label.
+- **The selection lights its span** on the score: the lines it moves, over its held span, with the rest dimmed.
+- **Hint line** under the board: one line for the selection (drops items until it fits), Draw's options and notices (no toasts over the work).
+- **Panel** on the right (`\` hides it): crumbs (note → moment → channel → song), then the selection. Chord: the chord matrix (Often comes next, in the key), Any chord, Lines, Shape, Arrive, Re-roll. Melody: Whole melody, This line, Plays on. Rhythm: Plays, Rate, Order, Pattern. Volume, Sound, key change (key note, mood). Channel: name, colour, Lines, Sound, Mix. Song: Mood (the key at 0:00), Tempo (or none), Length. Compose's panel shows here while it runs.
+- **Foot:** zoom (−, +, the whole song), Hz, and the **Channels**, **Sound** and **Live** drawer toggles.
+- **Drawers:** **Channels** (per channel: name, line count, sound, pan and auto pan, gain, sends, louder line, range; per line: colour, gain, mute, solo, channel), **Sound** (Sounds tab: edit, Reset, Duplicate, Rename, Delete, load/save presets; Master tab: reverb, delay, tone, glue, width, Fades switch; rarer settings under More), **Live** (§9).
 
 ### 11.3 Interactions
-- **Add** inserts a block at the playhead (or, by shortcut, under the pointer), with a hover or drag preview on score and lane. Add → Chord picks the chord that best links its neighbours. **Next** appends after the last moment: up to four chord cards, one per job (Home, Near home, Lift, Tension, Surprise), ranked by common-practice transitions, known loops, phrase position and shared tones; written as Roman numerals so they follow key changes. **Hover sound** (on by default): hovering an Add or Next card plays the move and its result while stopped.
-- **Lane:** drag a marker to move; drag a span end for glide length (Shift: stagger); Alt-drag duplicates; arrows nudge; Delete deletes; marquee and ⌘/Ctrl-click select several; copy, cut and paste at the playhead.
-- **Score:** clicking a line selects the moment that owns it; dots (arrivals, wander steps, melody notes) drag in pitch (snapping to the key; Shift = octaves; Alt = free) and time; double-click (or `N`-click) a line adds a note point. A click on empty score seeks without panning; Space-drag, the wheel and the middle button pan.
-- **Snapping:** to beats when the piece has a tempo (on by default), otherwise to note-change points within 8 px; Alt is free everywhere.
-- **Inspector:** chord picker (From the key with fit dots, Root, Quality, Bass, Voicing), Notes: n, relative chords, Arrive (Land / Float / Custom with length, stagger, jitter, order, curve), Roll (struck sounds), Freeze/Unfreeze, Re-roll, target lines and parts (All but these), diagnostics inline; texture, melody (typed notes, Follow key, Re-strike), level, sound and key fields. A key change offers to move later fixed notes to the new key. Selecting a moment or picking a chord auditions it while stopped.
-- **Compose** (New → Compose for me): a setup screen (mood, length, shape, speed, parts; More: key, scale, tempo, start from a melody or progression), each with Surprise, plus **Surprise me** for all of it; it then composes in play order, watchable ("Watch the composer") and playable as it grows. One undo.
+- **Pick:** click a line to pick its note (stopped: hear it), a block to pick its moment; Esc goes up a level (note → moment → channel → song). Picking a moment or a chord auditions it while stopped.
+- **Chords:** + on a strip adds the next chord (a bar after the last chord's start; 2 s without a tempo); drag a block to move it; the chord matrix and Any chord change it; Delete on a chord's note sounds it on one line fewer.
+- **Melodies:** **D** draws (Shift: any semitone; Alt: erase; 1–5: note length; V or Esc: back to Select); ↑ ↓ step a picked note in the key (Shift: an octave); Plays on makes copies that follow the melody.
+- **Ruler:** click seeks; a drag selects the **range** (Shift extends it), shared by all three screens (Poster and Video's Section → Range); Loop plays it; ⌘D repeats it, ⌘C / ⌘V copy and paste it; drag the song end. Double-click the Sections band to name a section.
+- **Zoom and pan:** ⌘+ / ⌘− / ⌘0, pinch and ⌘-wheel zoom; scrolling pans.
+- **Snapping:** to beats when the piece has a tempo, otherwise to change points; Alt is free.
+- **Compose** (New → Compose for me): a setup screen (mood, length, shape, speed, channels; More: key, scale, tempo, start from a melody or progression), each with Surprise, plus **Surprise me** for all of it; it then composes in play order, watchable ("Watch the composer": the board follows its pen) and playable as it grows. One undo.
 
 ### 11.3a React and the canvas
-React never sits on the per-frame or per-pointer-move path. The score is one canvas drawn in a `requestAnimationFrame` loop that reads the store directly. Lane items are DOM (roving tabindex, labels) laid out in seconds inside a container the loop transforms. Playhead, time and meter are direct DOM writes. React renders panels, drawers, dialogs and menus.
+React never sits on the per-frame or per-pointer-move path. The Music board (ruler, strips, score, rows) is one canvas drawn in a `requestAnimationFrame` loop that reads the store directly; hit-testing reads the layout it drew. Playhead, time and meter are direct DOM writes. React renders the panel, drawers, dialogs and menus.
 
 ### 11.3b Touch
-Tap selects; a drag past 10 px moves; tap a palette item to add at the playhead; double-tap a line adds a note point; pinch zooms and two fingers pan; a long press opens Duplicate, Copy, Delete, Paste and sticky Snap / Ends set stagger / Select more. Dots have 44 px targets. Covered by CI only.
+On the board: tap picks; a drag past 10 px moves (a second finger or a cancel ends the press without an edit); two fingers pinch-zoom and pan. Covered by CI only.
 
 ### 11.4 State, undo and persistence
 - One Zustand store. Each piece change recompiles (coalesced per frame) and hot-swaps the worklet.
@@ -317,7 +331,7 @@ Tap selects; a drag past 10 px moves; tap a palette item to add at the playhead;
 - **Pictures that open:** poster PNG and SVG and MP4 exports carry the whole piece in their metadata; dropping one on the site (or Open file) opens it in the watch view. A poster can carry a QR code of the watch link.
 
 ### 11.5 Accessibility and theming
-Everything on the lane is reachable by keyboard and in the inspector; roving tabindex; an ARIA live region announces edits; focus always visible. `prefers-reduced-motion` is respected. Light and dark themes from tokens. On iOS, `navigator.audioSession.type = 'playback'` where supported, otherwise a silent-switch hint.
+The board is reachable by keyboard: Tab focuses it; arrows move a cursor over blocks and strips, then onto the score's lines; Enter picks; the panel follows in tab order. An ARIA live region announces cursor moves, edits and undo. Focus always visible. `prefers-reduced-motion` is respected. Light and dark themes from tokens. On iOS, `navigator.audioSession.type = 'playback'` where supported, otherwise a silent-switch hint.
 
 ---
 
@@ -427,7 +441,7 @@ Every milestone ends with a deployable site and deletes something.
 | M17 Pieces that travel (video in the piece, watch view, pictures and QR that open) | 2026-11-27 | `docs/m17-acceptance.md` |
 | Phase 1 One app (replaced M16) | built 2026-12-02 | `docs/phase1/map.md` "Done when"; the owner makes a piece, poster and video |
 
-**Phase 2, writing a song is fast (in progress: the editor conversion, `docs/phase2/map.md`, owner's go 2026-12-02; the text below is the original brief).** The editor becomes quick to write in: line-level selection (a click selects the moment and the line within it; Delete on a chord note removes that note), step entry (adding something moves the playhead ahead by its length), sane chord defaults (bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands about 4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody and import MIDI, multi-moment editing, sliders with numbers for times, horizontal pan as far as vertical at every zoom, and autoscroll while dragging. Sources: `docs/owner-decisions.md` "Owner notes for phases 1 and 2" and "Direction", and the 90210 editor notes. Bar: 90210's verse made in the editor without code.
+**Phase 2, writing a song is fast (in progress: the new editor (§11.2–§11.3) replaced the old on 2026-12-03; next, the 90210 run, `docs/phase2/map.md`; the text below is the original brief).** The editor becomes quick to write in: line-level selection (a click selects the moment and the line within it; Delete on a chord note removes that note), step entry (adding something moves the playhead ahead by its length), sane chord defaults (bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands about 4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody and import MIDI, multi-moment editing, sliders with numbers for times, horizontal pan as far as vertical at every zoom, and autoscroll while dragging. Sources: `docs/owner-decisions.md` "Owner notes for phases 1 and 2" and "Direction", and the 90210 editor notes. Bar: 90210's verse made in the editor without code.
 
 **Later, in no order:** the Drift texture; Scala tunings; MIDI CC learn; PWA and offline use; an npm package for `core`; localisation.
 
