@@ -1,23 +1,21 @@
 /**
  * Silent lines vanish (PLAN.md §10, revision 9; R9-5): a `level` moment to 0 takes a line's
  * pixels off the score, a level ramp up draws it with rising opacity, and selecting the level
- * moment (or hovering the silent line) shows a dotted trace. Chromium only.
+ * moment shows a dotted trace; on the Music board (phase 2). The old score's hover readout and
+ * hover trace went with the old editor. Chromium only.
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { seek } from './app-hook';
+import './app-hook';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium is enough here');
 
-interface V {
-  start: number;
-  pps: number;
-  pLo: number;
-  pHi: number;
-  padT: number;
-  padB: number;
-  height: number;
-}
+type Win = Window & {
+  __music: {
+    layout(): { score: { w: number } };
+    at(t: number, p: number): { x: number; y: number };
+  };
+};
 
 const frames = (page: Page) =>
   page.evaluate(
@@ -52,8 +50,8 @@ async function open(page: Page, moments: Record<string, unknown>[]): Promise<voi
     p.moments.unshift(opening);
     h.actions.loadPiece(p);
   }, moments);
-  await seek(page, 0);
-  await page.getByTestId('zoom-fit').click();
+  // Stopped (not paused), so the future is not dimmed; a loaded piece opens fitted on the board.
+  await page.waitForFunction(() => ((window as unknown as Win).__music?.layout().score.w ?? 0) > 0);
   await frames(page);
 }
 
@@ -65,14 +63,13 @@ async function contrast(page: Page, t: number, p: number, span = 1): Promise<num
   await frames(page);
   return page.evaluate(
     ({ t, p, span }) => {
-      const v = (window.__algorhythms!.frameStats as unknown as { view: V }).view;
-      const c = document.querySelector<HTMLCanvasElement>('#score')!;
+      const c = document.querySelector<HTMLCanvasElement>('[data-testid="music-board"]')!;
       const g = c.getContext('2d')!;
-      const dpr = c.width / c.getBoundingClientRect().width;
-      const x = Math.round((t - v.start) * v.pps * dpr);
-      const y = Math.round(
-        (v.padT + ((v.pHi - p) / (v.pHi - v.pLo)) * (v.height - v.padT - v.padB)) * dpr,
-      );
+      const box = c.getBoundingClientRect();
+      const dpr = c.width / box.width;
+      const pt = (window as unknown as Win).__music.at(t, p);
+      const x = Math.round((pt.x - box.left) * dpr);
+      const y = Math.round((pt.y - box.top) * dpr);
       const r = Math.round(2 * dpr);
       const paper = g.getImageData(x, y + Math.round(10 * dpr), 1, 1).data;
       const d = g.getImageData(x, y - r, Math.max(1, Math.round(span * dpr)), 2 * r + 1).data;
@@ -108,9 +105,7 @@ test('a level ramp up from 0 draws the line with rising opacity', async ({ page 
   expect(c[4]).toBeGreaterThan(30);
 });
 
-test('selecting the level moment, or hovering the silent line, shows a dotted trace', async ({
-  page,
-}) => {
+test('selecting the level moment shows a dotted trace', async ({ page }) => {
   await open(page, [{ id: 'lv', type: 'level', at: 2, gain: 0, over: 0 }]);
   expect(await contrast(page, 8.2, 64, 20)).toBeLessThan(8);
   await page.evaluate(() => window.__algorhythms!.actions.select(['lv']));
@@ -122,20 +117,6 @@ test('selecting the level moment, or hovering the silent line, shows a dotted tr
   expect(Math.min(...cols)).toBeLessThan(traced);
   await page.evaluate(() => window.__algorhythms!.actions.select([]));
   expect(await contrast(page, 8.2, 64, 20)).toBeLessThan(8);
-
-  // Hover finds the silent line, shows its readout and its trace.
-  const box = (await page.locator('#score').boundingBox())!;
-  const at = await page.evaluate(() => {
-    const v = (window.__algorhythms!.frameStats as unknown as { view: V }).view;
-    return {
-      x: (10.5 - v.start) * v.pps,
-      y: v.padT + ((v.pHi - 64) / (v.pHi - v.pLo)) * (v.height - v.padT - v.padB),
-    };
-  });
-  await page.mouse.move(box.x + at.x, box.y + at.y);
-  await expect(page.getByTestId('score-hover')).toBeVisible();
-  await expect(page.getByTestId('score-hover')).toContainText('E4');
-  await expect.poll(() => contrast(page, 8.2, 64, 20)).toBeGreaterThan(15);
 });
 
 test('a floor-0 pulse draws a faint line between hits and marks each hit (revision 10)', async ({
