@@ -204,7 +204,12 @@ export const momentById = (id: string) => S.piece.moments.find((m) => m.id === i
 // ===================================================================== the model
 export const CHORD_ROW = new Set(['chord', 'unison', 'split', 'merge', 'shift', 'spread', 'progression']);
 export interface Channel { part: string; name: string; voices: number[]; drum: boolean; color: string }
-export interface Block { strip: string; ids: string[]; at: number; end: number; m: Moment }
+/**
+ * A strip moment held until the next. `at`/`end`: its start time and the next's. `a`/`z`: the span it
+ * sounds (v9.3): from where its change really begins (a landing glide starts before `at`) to where
+ * the next block's change begins; the block is drawn, hit and lit over [a, z).
+ */
+export interface Block { strip: string; ids: string[]; at: number; end: number; a: number; z: number; m: Moment }
 export interface Strip { id: string; label: string; follows: string[]; blocks: Block[] }
 export type Place = 'section' | 'strip' | 'melody' | 'copy' | 'rhythm' | 'level' | 'sound' | 'key' | 'beat' | 'other';
 export interface Model {
@@ -281,7 +286,7 @@ export function buildModel(p: Piece): Model {
       const last = s.blocks[s.blocks.length - 1];
       if (gid && last && (last.m as any).songChord === gid) last.ids.push(m.id);
       else if (last && Math.abs(last.at - m.at) < 1e-6 && sid !== 'song' && false) last.ids.push(m.id);
-      else s.blocks.push({ strip: sid, ids: [m.id], at: m.at, end: 0, m });
+      else s.blocks.push({ strip: sid, ids: [m.id], at: m.at, end: 0, a: m.at, z: 0, m });
       place.set(m.id, 'strip');
       continue;
     }
@@ -303,6 +308,9 @@ export function buildModel(p: Piece): Model {
   const end = Math.max(songEndOf(p), ...p.moments.map((m) => m.at + 0.5));
   for (const s of stripMap.values()) {
     s.blocks.forEach((b, i) => (b.end = s.blocks[i + 1]?.at ?? Math.max(end, b.at + 0.5)));
+    // the sounding span (needs S.compiled for this piece: buildModel runs after compile)
+    for (const b of s.blocks) b.a = changeStart(b);
+    s.blocks.forEach((b, i, bs) => (b.z = bs[i + 1] ? Math.max(b.a, bs[i + 1].a) : Math.max(b.end, S.compiled.duration)));
   }
   // Which channels follow the song strip: chord channels without their own strip, not drums.
   const song = stripMap.get('song')!;
@@ -353,8 +361,8 @@ function ownedVoices(id: string): Set<number> {
   }
   return owned.get(id) ?? new Set();
 }
-/** Where a strip moment's change begins: its start, or its first glide when it lands (earlier). */
-function changeStart(b: Block): number {
+/** Where moments' change begins: their start, or their first glide when they land (earlier). */
+export function changeStart(b: { at: number; ids: string[] }): number {
   let a = b.at;
   for (const ms of S.compiled.momentSpans) if (b.ids.includes(ms.id)) a = Math.min(a, ms.start);
   return a;
@@ -377,10 +385,8 @@ export function heldOf(id: string): { a: number; b: number; voices: Set<number> 
   for (const s of S.model.strips) {
     const i = s.blocks.findIndex((b) => b.ids.includes(id));
     if (i < 0) continue;
-    const b = s.blocks[i], nx = s.blocks[i + 1];
-    const a = changeStart(b);
-    const z = nx ? Math.max(a, changeStart(nx)) : Math.max(b.end, S.compiled.duration);
-    return { a, b: z, voices: blockVoices(s, b) };
+    const b = s.blocks[i];
+    return { a: b.a, b: b.z, voices: blockVoices(s, b) };
   }
   return null;
 }

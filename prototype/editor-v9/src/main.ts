@@ -6,8 +6,8 @@ import { pitchAt } from '../../../src/core/query';
 import { opacityAt } from '../../../src/render/level';
 import { S, axisEnd, $, esc, num, pad2, clamp, change, undoRedo, recompile, momentById, singlePart, keyAtT, keyName, pName, hasTempo, beatSec, barSec, songEnd, noteOwner, heldOf, CHORD_ROW } from './state';
 import type { Sel } from './state';
-import { initBoard, render, hitAt, hitLine, X, T, Yp, Py, L, G, overlay, focusPart, levelY, LEVEL_MAX, timeLabel } from './board';
-import { DRAWN, setHints, notice, showTip, hideTip, fitText } from './ui';
+import { initBoard, render, hitAt, hitLine, X, T, Yp, Py, L, G, overlay, focusPart, levelY, LEVEL_MAX, timeLabel, blockLabel, LIT } from './board';
+import { DRAWN, HELD, setHints, notice, showTip, hideTip, fitText } from './ui';
 import { HOV, BAND } from './strip';
 import { renderPanel, onAct, select, spanAct, editTuneNote } from './panel';
 import * as M from './music';
@@ -198,8 +198,10 @@ board.addEventListener('pointerdown', (e) => {
     case 'stripHead': return select({ kind: 'channel', part: h.data.part });
     case 'block': { select({ kind: 'moment', id: h.data.id }); hear.chord(h.data.id); return; }
     case 'blockEdge': {
+      // the edge is where the change begins (a landing glide: before the start): keep that lead
       const id = h.data.id, ms = M.blockMoments(id), orig = ms.map((m) => m.at);
-      capture(e, (q) => { const t = M.snapT(T(q.x), alt, id); ms.forEach((m) => (m.at = t)); recompile(); render(); }, () => {
+      const blk = S.model.strips.flatMap((s) => s.blocks).find((b) => b.ids.includes(id)), lead = blk ? blk.at - blk.a : 0;
+      capture(e, (q) => { const t = M.snapT(T(q.x) + lead, alt, id); ms.forEach((m) => (m.at = t)); recompile(); render(); }, () => {
         const t = ms[0].at; ms.forEach((m, i) => (m.at = orig[i]));
         change('Move chord', () => M.moveBlock(id, t), { kind: 'moment', id });
       });
@@ -589,6 +591,14 @@ function describe(): string {
   sectionAt: (t: number | string) => { const tt = toT(t); reveal(tt); return client(X(tt), L.secY + L.secH / 2); },
   /** Every label drawn on a canvas ('board', 'p-strip', 'v-strip') with the box it fits in. */
   labels: (c = 'board') => DRAWN[c] ?? [],
+  /** A strip's blocks as drawn (board x: from, to, the land tick), with their times and label (checks). */
+  blocks: (strip: string) => {
+    const s = findStrip(strip); if (!s) throw new Error('No strip ' + strip);
+    const drawn = HELD.board ?? [];
+    return s.blocks.map((b, i) => { const d = drawn.find((x) => x.key === 'blk:' + b.ids[0]); return { n: i + 1, id: b.ids[0], at: b.at, a: b.a, z: b.z, label: blockLabel(b.m, b.at), x0: d?.a ?? null, x1: d?.z ?? null, tick: d?.tick ?? null, xAt: X(b.at) }; });
+  },
+  /** The x span the score lights for the selection (null: none). */
+  lit: () => LIT.span,
   /** A channel's name in the gutter (click: select it). */
   channel(name: string) { const c = findChannel(name); if (!c) throw new Error('No channel ' + name); const el = document.querySelector(`#parts button.cname-b[data-part="${CSS.escape(c.part)}"]`)!; const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; },
   ...screenHooks,
@@ -637,9 +647,9 @@ function describe(): string {
     if (p === null) throw new Error(`${channel} L${line} is silent at ${t}`);
     reveal(tt); return client(X(tt), Yp(p));
   },
-  chordAt(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at, b.end); const r = stripRow(s!.id); return client(Math.max(G + 4, X(b.at)) + Math.min(24, Math.max(2, (X(b.end) - X(b.at)) / 2)), r.y + r.h / 2); },
-  chordEdge(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.at); const r = stripRow(s!.id); return client(X(b.at), r.y + r.h / 2); },
-  addChord(strip: string) { const s = findStrip(strip); if (!s) throw new Error('No strip ' + strip); const r = stripRow(s.id); if (!r.open) throw new Error(`${strip}'s strip is closed: select the channel first`); const last = s.blocks[s.blocks.length - 1]; reveal(last ? last.end : 0); return client(Math.min(L.W - 22, X(last ? last.end : 0) + 4) + 8, r.y + r.h / 2); },
+  chordAt(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.a, b.z); const r = stripRow(s!.id); return client(Math.max(G + 4, X(b.a)) + Math.min(24, Math.max(2, (X(b.z) - X(b.a)) / 2)), r.y + r.h / 2); },
+  chordEdge(strip: string, n: number) { const s = findStrip(strip); const b = s?.blocks[n - 1]; if (!b) throw new Error(`No chord ${n} on ${strip}`); reveal(b.a); const r = stripRow(s!.id); return client(X(b.a), r.y + r.h / 2); },
+  addChord(strip: string) { const s = findStrip(strip); if (!s) throw new Error('No strip ' + strip); const r = stripRow(s.id); if (!r.open) throw new Error(`${strip}'s strip is closed: select the channel first`); const last = s.blocks[s.blocks.length - 1]; reveal(last ? last.z : 0); return client(Math.min(L.W - 22, X(last ? last.z : 0) + 4) + 8, r.y + r.h / 2); },
   tuneNote(n: number) { const s = S.sel as any; const m = s && momentById(s.id); if (m?.type !== 'tune') throw new Error('Select a melody first'); const nn = M.tuneNotes(m).filter((x) => !x.rest)[n - 1]; if (!nn) throw new Error('No note ' + n); reveal(nn.t0); return client(X(nn.t0), Yp(nn.p)); },
   row(row: string, t: number | string, level?: number) { const r = L.rows.find((x) => x.id === row); if (!r) throw new Error('No row ' + row + ' (select a channel)'); const tt = toT(t); reveal(tt); return client(X(tt), level !== undefined ? levelY(r, level) : r.y + r.h / 2); },
   beatRow(bar: number) { const r = L.rows.find((x) => x.id === 'beat'); if (!r) throw new Error('No BEAT row: select a drum channel'); const t = (bar - 1) * barSec(); reveal(t, t + barSec()); return client(X(t) + 10, r.y + 7); },

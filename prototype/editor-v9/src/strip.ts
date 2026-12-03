@@ -3,7 +3,7 @@
 // the poster covers (its rows) or the video's camera keys and opening / ending cards.
 // Sections are labelled moments (as the app's rows by sections, row labels and video chapters
 // read them); a name where no moment starts adds a `shift` by 0 (the compiler: "no effect").
-import { S, axisEnd, change, newId, hasTempo, barSec, beatSec, pad2, num, songEnd, keyName, type Sel } from './state';
+import { S, axisEnd, changeStart, change, newId, hasTempo, barSec, beatSec, pad2, num, songEnd, keyName, type Sel } from './state';
 import { fitLabel, fitRight, drawHeld, wordForms, groupForms, beginLabels } from './ui';
 import { P, sectionNow, clockNow, cameraKeys, posterLayoutNow, setCamera, videoFrame, rangeChanged, setSection } from './present';
 import type { Moment } from '../../../src/core/types';
@@ -17,7 +17,8 @@ function gutter(g: CanvasRenderingContext2D, text: string, x0: number, y: number
 }
 
 // ------------------------------------------------------------------ sections
-export interface Section { at: number; ids: string[]; text: string; labels: string[]; marker: boolean }
+/** `at`: the labelled moments' time; `a`: where their change really begins (a landing glide: earlier). */
+export interface Section { at: number; a: number; ids: string[]; text: string; labels: string[]; marker: boolean }
 /** Labelled moments, one section per time (several labels at one time read "A · B"). */
 export function sections(): Section[] {
   const out: Section[] = [];
@@ -25,8 +26,9 @@ export function sections(): Section[] {
   for (const m of ms) {
     const last = out[out.length - 1];
     if (last && Math.abs(last.at - m.at) < 1e-3) { last.ids.push(m.id); if (!last.labels.includes(m.label!)) { last.labels.push(m.label!); last.text = last.labels.join(' · '); } last.marker &&= !!(m as any).section; }
-    else out.push({ at: m.at, ids: [m.id], text: m.label!, labels: [m.label!], marker: !!(m as any).section });
+    else out.push({ at: m.at, a: m.at, ids: [m.id], text: m.label!, labels: [m.label!], marker: !!(m as any).section });
   }
+  for (const x of out) x.a = changeStart(x);
   return out;
 }
 export const snapSection = (t: number) => (hasTempo() ? Math.max(0, Math.round(t / barSec()) * barSec()) : Math.max(0, Math.round(t * 10) / 10));
@@ -126,14 +128,15 @@ export function drawSections(g: CanvasRenderingContext2D, k: K, ax: Axis, y: num
   const gs: Section[] = [];
   for (const s of ss) {
     const last = gs[gs.length - 1];
-    if (last && ax.X(s.at) - ax.X(last.at) < 4) { last.ids = [...last.ids, ...s.ids]; last.labels = [...last.labels, ...s.labels.filter((l) => !last.labels.includes(l))]; last.marker &&= s.marker; }
+    if (last && ax.X(s.a) - ax.X(last.a) < 4) { last.ids = [...last.ids, ...s.ids]; last.labels = [...last.labels, ...s.labels.filter((l) => !last.labels.includes(l))]; last.marker &&= s.marker; }
     else gs.push({ ...s, ids: [...s.ids], labels: [...s.labels] });
   }
   gs.forEach((s, i, ss) => {
-    const a = ax.X(s.at), z = i + 1 < ss.length ? ax.X(ss[i + 1].at) : Math.max(endX, a + 6);
+    // held, as the strips' blocks, from where its change begins to where the next one's begins
+    const a = ax.X(s.a), z = i + 1 < ss.length ? Math.max(a, ax.X(ss[i + 1].a)) : Math.max(endX, a + 6);
     if (z < ax.x0 || a > ax.x1) return;
     const on = P.sec !== null && Math.abs(P.sec - s.at) < 1e-3, hk = 'sec:' + s.at;
-    drawHeld(g, k, ax.x0, ax.x1, y + 1, h - 2, { a, z, on, hover: HOV.key === hk, color: k.ink, alpha: 0.07 });
+    drawHeld(g, k, ax.x0, ax.x1, y + 1, h - 2, { a, z, tick: s.a < s.at - 1e-6 ? ax.X(s.at) : null, on, hover: HOV.key === hk, key: hk, color: k.ink, alpha: 0.07 });
     const xa = Math.max(ax.x0, a), xz = Math.min(ax.x1, z);
     const lab = fitLabel(g, 'sections', groupForms(wordForms(s.labels[0]), s.labels.join(' · '), s.labels.length), xa, xz, y + h / 2, on ? k.accent : s.marker ? k.ink2 : k.ink, '500 10px');
     const lw = lab ? g.measureText(lab).width + 8 : 8;

@@ -173,7 +173,7 @@ function panelChord(m: any) {
   let h = crumbs([['Song', 'sel.song'], [`${esc(strip.label)} strip · ${at(m.at)}`, 'noop']]);
   h += head('Chord', esc(label), [
     ['Does', pk ? `<i class="sq f-${fam}"></i> ${fw.toUpperCase()}` : esc(m.type)], ['Numeral', pk ? roman(pk, key) : '—'],
-    ['At', `${at(m.at)} · ${num(blk.end - blk.at, 2)} s`], ['Plays on', strip.id === 'song' ? (blk.ids.map((x) => esc((momentById(x) as any)?.target?.part ?? 'all')).join(', ')) : esc(strip.label)],
+    ['At', `${at(m.at)} · ${num(blk.z - blk.a, 2)} s`], ['Plays on', strip.id === 'song' ? (blk.ids.map((x) => esc((momentById(x) as any)?.target?.part ?? 'all')).join(', ')) : esc(strip.label)],
     ['Voicing', `${esc(m.voicing ?? (m.type === 'chord' ? 'even' : '—'))}${m.register ? ' · ' + pName(m.register[0], key) + '–' + pName(m.register[1], key) : ''}`],
   ], `${strip.id === 'song' ? 'SONG' : esc(strip.label.toUpperCase())} ${String(ci + 1).padStart(2, '0')}/${String(strip.blocks.length).padStart(2, '0')}`);
   // the matrix

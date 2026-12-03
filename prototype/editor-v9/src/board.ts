@@ -148,6 +148,8 @@ function spanOf(): { a: number; b: number; full: Set<number>; half: Set<number> 
 }
 /** The other lines of a selected note's moment: this much of the way from dimmed to full. */
 export const HALF_STEP = 0.5;
+/** The x span the score lit for the selection this frame (unclipped; checks). */
+export const LIT: { span: [number, number] | null } = { span: null };
 const NOTHING = new Set(['\u0000']); // a highlight that matches nothing: the dimmed score
 let off: HTMLCanvasElement | null = null;
 function drawTheScore(k: ReturnType<typeof tokens>) {
@@ -173,6 +175,7 @@ function drawTheScore(k: ReturnType<typeof tokens>) {
     S.t, { width: L.W - G, height: L.scoreH }, L.dpr, { x: G, y: L.scoreY },
   );
   const sp = spanOf();
+  LIT.span = sp ? [X(sp.a), X(sp.b)] : null;
   g.save();
   g.beginPath(); g.rect(G, L.scoreY, L.W - G, L.scoreH); g.clip();
   let view: View;
@@ -284,23 +287,22 @@ function blockForms(m: Moment, t: number): string[] {
   const full = blockLabel(m, t), root = /^[A-G][♭♯#b]?/.exec(full)?.[0];
   return [...new Set([...wordForms(full), ...(root ? [root] : [])])];
 }
-/** The glide (or, landing, the arrival) of a strip moment as a ramp at its block's left edge. */
-function rampOf(m: Moment): [number, number] | null {
-  const a = m as any;
-  const gl = { ...(S.piece.defaults as any)?.glide, ...(a.glide ?? {}) };
+/** A strip moment's glide as a ramp at its block's left edge: from where the change begins to arrival. */
+function rampOf(m: Moment, a: number): [number, number] | null {
+  const gl = { ...(S.piece.defaults as any)?.glide, ...((m as any).glide ?? {}) };
   const len = (Number(gl.length) || 0) + (Number(gl.stagger) || 0);
   if (!(len > 0)) return null;
-  // at the block's left edge; landing glides end on the block's start, the rest begin there
-  const x = X(m.at);
-  return [x, x + Math.max(2, len * L.pps)];
+  // a landing glide arrives on the moment's time; the rest start there and take their length
+  const x = X(a), x1 = a < m.at - 1e-6 ? X(m.at) : X(a + len);
+  return [x, Math.max(x + 2, x1)];
 }
-/** Moments that start together on a strip: one block with a count. */
+/** Moments whose blocks start together on a strip: one block with a count. */
 function groupsOf(s: Strip) {
-  const out: { at: number; end: number; blocks: Block[] }[] = [];
+  const out: { at: number; a: number; z: number; blocks: Block[] }[] = [];
   for (const b of s.blocks) {
     const last = out[out.length - 1];
-    if (last && X(b.at) - X(last.at) < 4) { last.blocks.push(b); last.end = Math.max(last.end, b.end); }
-    else out.push({ at: b.at, end: b.end, blocks: [b] });
+    if (last && X(b.a) - X(last.a) < 4) { last.blocks.push(b); last.z = Math.max(last.z, b.z); }
+    else out.push({ at: b.at, a: b.a, z: b.z, blocks: [b] });
   }
   return out;
 }
@@ -318,15 +320,15 @@ function drawStrips(k: ReturnType<typeof tokens>) {
     if (ch) HITS.push({ x: 0, y, w: G, h, kind: 'stripHead', data: { part: ch.part }, cursor: 'pointer', tip: `${ch.name} · its own chords`, hk: 'head:' + ch.part });
     g.fillStyle = k.paper; g.fillRect(G, y, L.W - G, h);
     // + adds a chord at the end of an open strip
-    const lastEnd = s.blocks.length ? s.blocks[s.blocks.length - 1].end : 0;
+    const lastEnd = s.blocks.length ? s.blocks[s.blocks.length - 1].z : 0;
     const px = r.open ? Math.min(L.W - 22, X(lastEnd) + 4) : Infinity;
     const grs = groupsOf(s);
     for (const gr of grs) {
-      const a = X(gr.at), z = X(gr.end);
+      const a = X(gr.a), z = X(gr.z);
       if (z < G || a > L.W) continue;
       const ids = gr.blocks.flatMap((b) => b.ids), m = gr.blocks[0].m, on = isOn(ids), hk = 'blk:' + ids[0];
       const muted = gr.blocks.every((b) => (b.m as any).muted);
-      drawHeld(g, k, G, L.W, y, h, { a, z, ramp: rampOf(m), on, hover: HOV.key === hk, color: col, alpha: ch ? (r.open ? 0.2 : 0.42) : 0.13, dim: muted });
+      drawHeld(g, k, G, L.W, y, h, { a, z, ramp: rampOf(m, gr.a), tick: gr.a < gr.at - 1e-6 ? X(gr.at) : null, on, hover: HOV.key === hk, key: hk, color: col, alpha: ch ? (r.open ? 0.2 : 0.42) : 0.13, dim: muted });
       const names = gr.blocks.map((b) => blockLabel(b.m, b.at));
       if (r.open) fitLabel(g, 'strip:' + s.id, groupForms(blockForms(m, gr.at), names.join(' · '), gr.blocks.length), Math.max(G, a), Math.min(L.W, z, px - 2), y + h / 2, on ? k.accent : muted ? k.ink2 : k.ink, '500 10.5px');
       const xa = Math.max(G, a);

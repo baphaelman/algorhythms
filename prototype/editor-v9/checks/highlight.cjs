@@ -2,7 +2,8 @@
 // with the Hz toggle; (2) a selected strip moment lights its lines over its whole held span (glide
 // and flat part alike) and a note its own line, the moment's other lines a step dimmer, the rest dim.
 // Brightness = the line's contrast against the paper, as a ratio of the same point with the line's
-// whole channel selected (the renderer's own full highlight).
+// whole channel selected (the renderer's own full highlight). (3, v9.3) a block on its strip covers
+// exactly the span the score lights: a landing chord's block starts at its glide, with a tick at its time.
 module.exports = async (page, ed) => {
   const fails = [];
   const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fails.push(msg); };
@@ -108,6 +109,40 @@ module.exports = async (page, ed) => {
     if (await page.evaluate(() => window.__editor.selection())) await page.evaluate(() => window.__editor.setTime(0));
     const back = await probe();
     check(back.every((x, i) => Math.abs(x - c0[i]) <= 3), `${id}: unselected picture back as it was`);
+  }
+
+  // ---- v9.3: blocks follow the sound (block = lit span; land tick at the moment's time; Float from its time)
+  for (const [id, name] of [['night-sleeper', 'E♭ G A B♭ D'], ['crease', 'Em']]) {
+    await ed.song(id);
+    for (let i = 0; i < 3 && (await page.evaluate(() => window.__editor.selection())); i++) await page.keyboard.press('Escape');
+    await ed.click(await ed.where('channel', 'Choir'));
+    const n = (await page.evaluate(() => window.__editor.blocks('Choir'))).find((b) => b.label === name)?.n;
+    if (!n) { check(false, `${id}: no Choir block "${name}"`); continue; }
+    await ed.click(await ed.where('chordAt', 'Choir', n));
+    await page.mouse.move(2, 2);
+    const b = (await page.evaluate(() => window.__editor.blocks('Choir')))[n - 1];
+    const sel = await page.evaluate(() => window.__editor.selection());
+    const lit = await page.evaluate(() => window.__editor.lit());
+    check(sel?.kind === 'moment' && sel.id === b.id, `${id}: the "${name}" block selects it`);
+    console.log(`${id}: "${name}" at ${b.at.toFixed(2)} s, sounds ${b.a.toFixed(2)}–${b.z.toFixed(2)} s; block x ${b.x0.toFixed(1)}–${b.x1.toFixed(1)}, lit x ${lit?.map((x) => x.toFixed(1)).join('–')}, tick ${b.tick?.toFixed(1)} (time x ${b.xAt.toFixed(1)})`);
+    check(!!lit && Math.abs(b.x0 - lit[0]) <= 2 && Math.abs(b.x1 - lit[1]) <= 2, `${id}: "${name}" block = lit span within 2 px (${(b.x0 - lit[0]).toFixed(1)}, ${(b.x1 - lit[1]).toFixed(1)})`);
+    check(b.a < b.at - 0.1 && b.tick !== null && Math.abs(b.tick - b.xAt) <= 1 && b.tick > b.x0 + 4, `${id}: "${name}" lands: block starts before its time, tick at its time`);
+    // the drawn outline: on the strip's top border, the selected block's outline spans the block
+    const r = (await page.evaluate(() => window.__editor.layout())).strips.find((x) => x.label === 'Choir');
+    const row = () => page.evaluate((y) => { const cv = document.getElementById('board'), d = window.devicePixelRatio || 1; return Array.from(cv.getContext('2d').getImageData(0, Math.round(y * d), cv.width, 1).data); }, r.y + 0.5);
+    const on = await row();
+    await page.keyboard.press('Escape');
+    const off = await row(), d = await page.evaluate(() => window.devicePixelRatio || 1);
+    const xs = []; for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 30) xs.push(i / 4 / d);
+    const ox0 = Math.min(...xs), ox1 = Math.max(...xs);
+    check(xs.length > 0 && Math.abs(ox0 - lit[0]) <= 2 && Math.abs(ox1 + 1 - lit[1]) <= 2, `${id}: "${name}" drawn outline ${ox0.toFixed(1)}–${(ox1 + 1).toFixed(1)} = lit span`);
+    await ed.click(await ed.where('chordAt', 'Choir', n));
+    await page.mouse.move(2, 2);
+    await ed.shot(`${id}-block-follows-sound`);
+    // set it to Float: its block starts at its time again, no tick
+    await ed.click(`button[data-act="chord.arrive"][data-v="float"]`);
+    const f = (await page.evaluate(() => window.__editor.blocks('Choir')))[n - 1], fl = await page.evaluate(() => window.__editor.lit());
+    check(f.id === b.id && Math.abs(f.a - f.at) < 1e-6 && Math.abs(f.x0 - f.xAt) <= 1 && f.tick === null && !!fl && Math.abs(fl[0] - f.x0) <= 2 && Math.abs(fl[1] - f.x1) <= 2, `${id}: "${name}" on Float: block from its time (${f.x0.toFixed(1)} vs ${f.xAt.toFixed(1)}), no tick, = lit span`);
   }
   if (fails.length) throw new Error(fails.length + ' highlight check(s) failed');
 };

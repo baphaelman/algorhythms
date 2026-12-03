@@ -9,7 +9,9 @@ export const MONO = `ui-monospace, 'SF Mono', Menlo, Consolas, monospace`;
 export interface Drawn { row: string; x: number; y: number; w: number; x0: number; x1: number; text: string }
 export const DRAWN: Record<string, Drawn[]> = {};
 let cur = 'board';
-export function beginLabels(canvas: string) { cur = canvas; DRAWN[canvas] = []; }
+export function beginLabels(canvas: string) { cur = canvas; DRAWN[canvas] = []; HELD[canvas] = []; }
+/** Every held block drawn on a canvas this frame (unclipped x, the land tick's x), by its hover key (checks). */
+export const HELD: Record<string, { key: string; a: number; z: number; tick: number | null }[]> = {};
 
 /** Draws the first of `forms` that fits in [x0, x1] with padding; draws nothing when none fits. */
 export function fitLabel(g: CanvasRenderingContext2D, row: string, forms: (string | null | undefined)[], x0: number, x1: number, y: number, color: string, font = '10px', pad = 4): string | null {
@@ -59,9 +61,14 @@ export interface Held {
   /** the glide or arrival ramp, x from → to (the wedge rises towards `to`) */
   ramp?: [number, number] | null;
   on?: boolean; hover?: boolean; color?: string; alpha?: number; dim?: boolean;
+  /** x of the moment's own time when its block starts earlier (a landing glide): a small tick */
+  tick?: number | null;
+  /** its hover key, recorded in HELD */
+  key?: string;
 }
 /** A moment held from its start until the next one on its row; its glide a ramp at the left edge. */
 export function drawHeld(g: CanvasRenderingContext2D, k: K, x0: number, x1: number, y: number, h: number, b: Held) {
+  if (b.key) (HELD[cur] ??= []).push({ key: b.key, a: b.a, z: b.z, tick: b.tick ?? null });
   const a = Math.max(x0, b.a), z = Math.min(x1, b.z - 1);
   if (z <= a) return;
   const col = b.color ?? k.ink2, base = b.alpha ?? 0.12;
@@ -73,6 +80,10 @@ export function drawHeld(g: CanvasRenderingContext2D, k: K, x0: number, x1: numb
     g.restore();
   }
   if (b.a >= x0 - 0.5) { g.globalAlpha = b.dim ? 0.4 : 0.85; g.fillRect(Math.round(b.a), y, 1, h); }
+  if (b.tick != null && b.tick >= a && b.tick <= z) {
+    const t = Math.round(b.tick), th = Math.min(5, Math.round(h / 3));
+    g.globalAlpha = b.dim ? 0.4 : 0.85; g.fillRect(t, y, 1, th); g.fillRect(t, y + h - th, 1, th);
+  }
   g.globalAlpha = 1;
   if (b.on) { g.fillStyle = k.accent; g.globalAlpha = 0.16; g.fillRect(a, y, z - a, h); g.globalAlpha = 1; g.strokeStyle = k.accent; g.lineWidth = 1; g.strokeRect(a + 0.5, y + 0.5, z - a - 1, h - 1); }
   else if (b.hover) { g.strokeStyle = k.ink2; g.lineWidth = 1; g.strokeRect(a + 0.5, y + 0.5, z - a - 1, h - 1); }
