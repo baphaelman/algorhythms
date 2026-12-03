@@ -1,6 +1,8 @@
 /**
- * R9-6 parts UI (PLAN.md §11.3 revision 9): build parts in the Lines drawer, choose a part in the
- * inspector, rename it (targets follow, one undo entry) and set a whole-part sound.
+ * R9-6 parts UI (PLAN.md §11.3 revision 9): build parts in the Channels drawer, rename one (the
+ * moments targeting it follow, one undo entry), set a whole-part sound, and delete a targeted part.
+ * (Phase 2: the inspector's Part chooser and the lane's tooltips went with the old editor; on the
+ * Music screen a moment's channel is its strip.)
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -26,8 +28,21 @@ const targetOf = (page: Page, id: string): Promise<unknown> =>
         .piece.moments.find((m) => m.id === i)?.target ?? null,
     id,
   );
-const select = (page: Page, id: string) =>
-  page.evaluate((i) => (window.__algorhythms as unknown as Hook).editor.select([i]), id);
+/** Points moment `id` at `part` (null: every line), outside the history. */
+const target = (page: Page, id: string, part: string | null) =>
+  page.evaluate(
+    ([i, p]) => {
+      const h = window.__algorhythms!;
+      const piece = structuredClone(h.store.getState().piece) as unknown as {
+        moments: { id: string; target?: unknown }[];
+      };
+      const m = piece.moments.find((x) => x.id === i)!;
+      if (p === null) delete m.target;
+      else m.target = { part: p };
+      h.actions.setPiece(piece);
+    },
+    [id, part] as const,
+  );
 const undo = async (page: Page): Promise<void> => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('ControlOrMeta+z');
@@ -36,15 +51,12 @@ const undo = async (page: Page): Promise<void> => {
 /** "Drift", a degrees chord in Tidewater Hymn. */
 const CHORD = 'Zd0uQh';
 
-test('parts: build, choose in the inspector, rename, whole-part timbre', async ({ page }) => {
+test('parts: build, rename, whole-part timbre, delete', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
-  const insp = page.getByTestId('inspector');
 
-  // No parts: no Part chooser, no Part column; one group of all lines with no name field.
-  await select(page, CHORD);
-  await expect(insp.getByTestId('insp-part')).toHaveCount(0);
+  // No parts: no Part column; one group of all lines with no name field.
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
   await expect(drawer.getByTestId('part-group')).toHaveCount(1);
@@ -68,36 +80,9 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
     b,
   ]);
 
-  // Inspector: choose Channel 2; header and lane tooltip name it.
-  const chooser = insp.getByTestId('insp-part');
-  const chip = (part: string) => chooser.locator(`button[data-part="${part}"]`);
-  await expect(chip('')).toHaveAttribute('aria-pressed', 'true');
-  await chip('Channel 2').click();
+  // A moment targets Channel 2.
+  await target(page, CHORD, 'Channel 2');
   expect(await targetOf(page, CHORD)).toEqual({ part: 'Channel 2' });
-  await expect(insp.getByTestId('insp-head-part')).toHaveText(/Channel 2/);
-  await expect(page.locator(`.lane-item[data-moment="${CHORD}"]`)).toHaveAttribute(
-    'title',
-    /Part: Channel 2/,
-  );
-  // Core's diagnostics for the part-targeted moment (no-effect reasons included) reach the UI.
-  const diags = await page.evaluate(
-    (i) =>
-      (
-        window.__algorhythms as unknown as {
-          store: {
-            getState(): { compiled: { diagnostics: { momentId?: string; code: string }[] } };
-          };
-        }
-      ).store
-        .getState()
-        .compiled.diagnostics.filter((d) => d.momentId === i)
-        .map((d) => d.code),
-    CHORD,
-  );
-  await expect(insp.locator('[data-testid="insp-diags"] li')).toHaveCount(diags.length);
-  const lane = page.locator(`.lane-item[data-moment="${CHORD}"]`);
-  if (diags.includes('no-effect')) await expect(lane).toHaveAttribute('data-no-effect', 'true');
-  else await expect(lane).not.toHaveAttribute('data-no-effect');
 
   // Rename: the target follows, and one undo restores both.
   const name = p2.getByTestId('part-name');
@@ -105,8 +90,6 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
   await name.press('Enter');
   await expect(drawer.locator('[data-part="Bass"]').first()).toBeVisible();
   expect(await targetOf(page, CHORD)).toEqual({ part: 'Bass' });
-  await expect(chip('Bass')).toHaveAttribute('aria-pressed', 'true');
-  await expect(insp.getByTestId('insp-head-part')).toHaveText(/Bass/);
   await undo(page);
   expect(await targetOf(page, CHORD)).toEqual({ part: 'Channel 2' });
   expect((await voices(page)).filter((v) => v.part === 'Channel 2')).toHaveLength(2);
@@ -127,13 +110,7 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
   await undo(page);
   expect(await voices(page)).toEqual(before);
 
-  // "All" writes the default target.
-  await chip('').click();
-  expect(await targetOf(page, CHORD)).toBeNull();
-  await expect(insp.getByTestId('insp-head-part')).toHaveCount(0);
-
   // Deleting a targeted part asks inline, then retargets its moments by pick.
-  await chip('Bass').click();
   await bass.getByTestId('part-delete').click();
   await expect(drawer.getByRole('alert')).toContainText('1 moment targets Bass');
   await drawer.getByTestId('part-delete-confirm').click();
