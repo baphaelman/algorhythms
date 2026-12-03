@@ -1,7 +1,7 @@
 /**
- * M13 K4 "Sound" (PLAN.md "Composer's toolkit"): the inspector's Roll (struck timbres only, in
- * the Transition), per-hit syllables in the pulse fields with their mapping, one line louder in
- * the Voices drawer's part settings, and the fade options. Chromium only.
+ * M13 K4 "Sound" (PLAN.md "Composer's toolkit"): one line louder in the Channels drawer's part
+ * settings, and the fade options. (The old inspector's Roll and per-hit syllables went with the
+ * old editor; phase 2 build log.) Chromium only.
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -18,14 +18,6 @@ interface Hook {
     };
   };
 }
-const moment = (page: Page, id: string) =>
-  page.evaluate(
-    (i) =>
-      (window.__algorhythms as unknown as Hook).store
-        .getState()
-        .piece.moments.find((m) => m.id === i) ?? null,
-    id,
-  );
 const select = (page: Page, ids: string[]) =>
   page.evaluate((i) => (window.__algorhythms as unknown as Hook).editor.select(i), ids);
 const undo = (page: Page) =>
@@ -68,92 +60,6 @@ async function open(page: Page, timbre: string, more: object[] = []): Promise<vo
     { timbre, more },
   );
 }
-
-const insp = (page: Page) => page.getByTestId('inspector');
-const IV = { type: 'chord', at: 4, notes: { kind: 'chord', symbol: 'IV' }, voicing: 'nearest' };
-
-test('Roll: only for struck sounds; on, interval, strikes compiled, undo', async ({ page }) => {
-  await open(page, 'choir', [{ id: 'iv', assign: 'ordered', ...IV }]);
-  await select(page, ['iv']);
-  await expect(insp(page).getByTestId('insp-transition')).toBeVisible();
-  await expect(insp(page).getByTestId('insp-roll')).toHaveCount(0);
-
-  await open(page, 'marimba', [{ id: 'iv', assign: 'ordered', ...IV, glide: { length: 2 } }]);
-  await select(page, ['iv']);
-  const box = insp(page).getByTestId('insp-roll');
-  await expect(box).not.toBeChecked();
-  await box.check();
-  // An eighth of a beat at 60 bpm.
-  expect(((await moment(page, 'iv'))?.glide as Json).roll).toBe(0.125);
-  const every = insp(page).getByTestId('insp-roll-every');
-  await expect(every).toHaveValue('0.125');
-  await every.fill('0.25');
-  await every.press('Enter');
-  await expect.poll(async () => ((await moment(page, 'iv'))?.glide as Json).roll).toBe(0.25);
-  const strikes = await page.evaluate(
-    () =>
-      (window.__algorhythms as unknown as Hook).store
-        .getState()
-        .compiled.voices.flatMap((v) => v.pulse ?? [])
-        .filter((r) => r.hit && r.strike).length,
-  );
-  expect(strikes).toBeGreaterThan(0);
-  await box.uncheck();
-  expect(((await moment(page, 'iv'))?.glide as Json).roll).toBeUndefined();
-  await undo(page);
-  expect(((await moment(page, 'iv'))?.glide as Json).roll).toBe(0.25);
-});
-
-test('Syllables: typed per hit, the mapping shown, compiled into the timbre line', async ({
-  page,
-}) => {
-  const pulse = {
-    id: 'pu',
-    type: 'pulse',
-    at: 1,
-    until: 5,
-    step: 0.5,
-    pattern: [1, 0.6],
-    decay: 0.3,
-    floor: 0.4,
-    mode: 'together',
-  };
-  await open(page, 'choir', [pulse]);
-  await select(page, ['pu']);
-  await insp(page).getByTestId('insp-texture-more').locator('summary').click();
-  const field = insp(page).getByTestId('insp-pulse-syllables');
-  await expect(field).toHaveValue('');
-  await field.fill('dm-ba  dm,ba');
-  await expect(insp(page).getByTestId('insp-pulse-syllables-feedback')).toHaveText(
-    'dm → “mm” on choir · ba → “ah” on choir',
-  );
-  await field.press('Enter');
-  await expect
-    .poll(async () => (await moment(page, 'pu'))?.syllables)
-    .toEqual(['dm', 'ba', 'dm', 'ba']);
-  await expect(field).toHaveValue('dm-ba-dm-ba');
-  const presets = await page.evaluate(() =>
-    (
-      window.__algorhythms as unknown as {
-        store: { getState(): { compiled: { voices: { timbre: { preset: string }[] }[] } } };
-      }
-    ).store
-      .getState()
-      .compiled.voices[0].timbre.map((c) => c.preset),
-  );
-  expect(presets).toContain('choir~a');
-  expect(presets).toContain('choir~m');
-  // A timbre glass has no vowels; a syllable naming a timbre switches to it.
-  await open(page, 'glass', [{ ...pulse, syllables: ['organ', 'ba'] }]);
-  await select(page, ['pu']);
-  await insp(page).getByTestId('insp-texture-more').locator('summary').click();
-  await expect(insp(page).getByTestId('insp-pulse-syllables-feedback')).toHaveText(
-    'organ → organ · ba → nothing (glass has no vowels)',
-  );
-  await field.fill('');
-  await field.press('Enter');
-  await expect.poll(async () => (await moment(page, 'pu'))?.syllables).toBeUndefined();
-});
 
 test('One line louder: no parts and per part, dB, kept on rename, undo', async ({ page }) => {
   await open(page, 'organ');
@@ -231,6 +137,6 @@ test('Fades: one piece-wide switch in Sound → Master, on by default, off = cla
     () => (window.__algorhythms as unknown as Hook).store.getState().piece.moments[0]!.id,
   );
   await select(page, [first]);
-  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByTestId('music-panel')).toBeVisible();
   await expect(page.getByLabel(/fade in|rest out|rest in|shortest ramp/i)).toHaveCount(0);
 });
