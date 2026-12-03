@@ -18,15 +18,19 @@ import {
   workspace,
 } from './export-open';
 
-/** The editor's playhead (the time readout) and zoom (window, s). */
+/** The Music board's playhead (the time readout) and zoom (window, s; Infinity at Fit). */
 const view = (page: Page) =>
   page.evaluate(() => {
-    const h = window.__algorhythms!;
+    const cam = (
+      window as unknown as { __music: { cam(): { window: number; fit: boolean } } }
+    ).__music.cam();
     return {
-      window: h.store.getState().view.window,
+      window: cam.fit ? Infinity : cam.window,
       text: document.querySelector('[data-testid="time"]')?.textContent ?? '',
     };
   });
+/** The Music board's zoom key (⌘/Ctrl =). */
+const zoomIn = (page: Page) => page.locator('body').press('ControlOrMeta+=');
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./?example=kite-day');
@@ -38,14 +42,14 @@ test('Menu → Export opens the poster workspace; Back to music keeps the playhe
 }) => {
   await seek(page, 41.5);
   const zoom0 = (await view(page)).window;
-  await page.locator('body').press('=');
-  await page.locator('body').press('=');
+  await zoomIn(page);
+  await zoomIn(page);
   const before = await view(page);
   expect(before.text).toBe('00:41.5');
   expect(before.window).toBeLessThan(zoom0);
 
   await openPoster(page);
-  await expect(page.getByTestId('timeline')).toBeHidden();
+  await expect(page.getByTestId('music-board')).toBeHidden();
   await expect(workspace(page).getByTestId('poster-artboard')).toBeVisible();
   await expect(page.getByTestId('screen-poster')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('screen-poster')).toBeFocused();
@@ -68,19 +72,17 @@ test('Menu → Export opens the poster workspace; Back to music keeps the playhe
   }
   await expect(page.getByTestId('export-run')).toHaveText('Export PNG');
   await expect(workspace(page).getByTestId('layer-part')).toHaveCount(4);
-  // Editor keys stand down: = would zoom, C would add a chord.
-  const moments = await page.evaluate(
-    () => window.__algorhythms!.store.getState().piece.moments.length,
-  );
+  // The Music screen's keys stand down: D would pick Draw, \\ would close the panel, ⌘= zoom.
   await workspace(page).focus();
-  await page.keyboard.press('=');
-  await page.keyboard.press('c');
-  expect(
-    await page.evaluate(() => window.__algorhythms!.store.getState().piece.moments.length),
-  ).toBe(moments);
+  await page.keyboard.press('d');
+  await page.keyboard.press('\\');
+  await page.keyboard.press('ControlOrMeta+=');
+  await expect(page.getByTestId('music-tool-draw')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('music-panel')).toBeAttached();
+  expect((await view(page)).window).toBe(before.window);
 
   await backToMusic(page);
-  await expect(page.getByTestId('timeline')).toBeVisible();
+  await expect(page.getByTestId('music-board')).toBeVisible();
   // The top bar's MUSIC, pressed to leave, keeps focus (Escape returns it to Menu).
   await expect(page.getByTestId('screen-music')).toBeFocused();
   const after = await view(page);
@@ -100,7 +102,7 @@ test('Escape: a focused control first lets go, then Escape returns to the music'
   await expect(workspace(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(workspace(page)).toBeHidden();
-  await expect(page.getByTestId('timeline')).toBeVisible();
+  await expect(page.getByTestId('music-board')).toBeVisible();
   expect((await view(page)).window).toBe(before.window);
   expect((await view(page)).text).toBe('00:20.0');
 
@@ -137,7 +139,7 @@ test('Poster | Video is remembered; Video switches the workspace in place, video
   await v.focus();
   await page.keyboard.press('Escape');
   await expect(v).toBeHidden();
-  await expect(page.getByTestId('timeline')).toBeVisible();
+  await expect(page.getByTestId('music-board')).toBeVisible();
 
   // Menu → Export opens Video now, also after a reload.
   await page.getByTestId('menu-button').click();

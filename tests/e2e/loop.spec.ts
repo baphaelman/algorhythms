@@ -1,8 +1,9 @@
 /**
- * Loop region (PLAN.md §11.3 revision 6, §15 M4.5): dragging the ruler's loop band (or Shift-
- * dragging the ruler) sets a region shaded over the timeline; its edges drag; playback wraps
- * inside it; the transport toggle and `\` turn it off and on without losing it; double-clicking
- * the band clears it; it is saved with the piece.
+ * Loop region (PLAN.md §11.3 revision 6; phase 2): dragging the Music board's ruler selects a span
+ * and sets the shared range (the loop region) without seeking; Shift extends it; the transport's
+ * Loop toggle turns looping on and off without losing it; playback wraps inside it; it is saved
+ * with the piece and survives undo. (The old ruler's loop band, its edge drags, double-click clear
+ * and `\` went with the old editor; `\` now shows or hides the Music panel.)
  */
 
 import { readFileSync } from 'node:fs';
@@ -14,17 +15,21 @@ interface Region {
   end: number;
   on?: boolean;
 }
+interface MusicHook {
+  layout(): { score: { w: number } };
+  xy(t: number, y: number): { x: number; y: number };
+}
+type Win = Window & { __music: MusicHook };
 
 async function openApp(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('play')).toBeVisible();
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
-}
-
-const frames = (page: Page) =>
-  page.evaluate(
-    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+  await page.waitForFunction(
+    () => ((window as unknown as Partial<Win>).__music?.layout().score.w ?? 0) > 0,
   );
+}
 
 const region = (page: Page) =>
   page.evaluate(
@@ -36,35 +41,20 @@ const region = (page: Page) =>
       ).view.loop ?? null,
   );
 
-/** Screen x of piece time `t`, and the y of the loop band and of the ruler's middle. */
-async function axis(page: Page) {
-  await frames(page);
-  const f = await page.evaluate(() => ({
-    start: window.__algorhythms!.frameStats.start,
-    window: window.__algorhythms!.frameStats.window,
-  }));
-  const canvas = (await page.locator('#score').boundingBox())!;
-  const ruler = (await page.getByTestId('ruler').boundingBox())!;
-  return {
-    x: (t: number) => canvas.x + ((t - f.start) / f.window) * canvas.width,
-    band: ruler.y + 5,
-    middle: ruler.y + ruler.height - 6,
-  };
-}
+/** Client point of piece time `t` on the ruler (board y 6). */
+const onRuler = (page: Page, t: number) =>
+  page.evaluate((tt) => (window as unknown as Win).__music.xy(tt, 6), t);
 
-async function drag(page: Page, x0: number, x1: number, y: number, shift = false): Promise<void> {
-  await page.mouse.move(x0, y);
-  if (shift) await page.keyboard.down('Shift');
+/** Drags out [a, b] seconds on the ruler, Alt held (no snapping); Shift-clicks extend. */
+async function dragRegion(page: Page, a: number, b: number): Promise<void> {
+  const p0 = await onRuler(page, a);
+  const p1 = await onRuler(page, b);
+  await page.mouse.move(p0.x, p0.y);
+  await page.keyboard.down('Alt');
   await page.mouse.down();
-  await page.mouse.move(x1, y, { steps: 8 });
+  await page.mouse.move(p1.x, p1.y, { steps: 8 });
   await page.mouse.up();
-  if (shift) await page.keyboard.up('Shift');
-}
-
-/** Drags out [a, b] seconds on the band (the examples open with a 20 s window at 0). */
-async function dragRegion(page: Page, a: number, b: number, shift = false): Promise<void> {
-  const ax = await axis(page);
-  await drag(page, ax.x(a), ax.x(b), shift ? ax.middle : ax.band, shift);
+  await page.keyboard.up('Alt');
 }
 
 const near = (r: Region | null, start: number, end: number) => {
@@ -73,56 +63,52 @@ const near = (r: Region | null, start: number, end: number) => {
   expect(r!.end).toBeCloseTo(end, 0);
 };
 
-test('dragging the loop band sets a shaded region; its edges drag; double-click clears it', async ({
+test('dragging the ruler sets the range without seeking; Shift-click extends it; Loop turns it on', async ({
   page,
 }) => {
   await openApp(page);
   await expect(page.getByTestId('loop-toggle')).toBeDisabled();
-  await expect(page.getByTestId('loop-region')).toBeHidden();
-
+  await seek(page, 20);
   await dragRegion(page, 3, 8);
   const r = await region(page);
   near(r, 3, 8);
-  expect(r!.on).toBe(true);
-  // The band drag did not seek.
-  expect(await page.evaluate(() => window.__algorhythms!.store.getState().transport.status)).toBe(
-    'idle',
-  );
-  await expect(page.getByTestId('loop-toggle')).toHaveAttribute('aria-pressed', 'true');
+  // A new range does not start looping, and the drag did not seek.
+  expect(r!.on).toBe(false);
+  await expect(page.getByTestId('time')).toHaveText('00:20.0');
+  expect(
+    await page.evaluate(() => window.__algorhythms!.store.getState().transport.status),
+  ).not.toBe('playing');
+  const toggle = page.getByTestId('loop-toggle');
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
-  // Shaded across the ruler, the score and the rows, at the region's x.
-  const shade = page.getByTestId('loop-region');
-  await expect(shade).toBeVisible();
-  await expect(shade).toHaveAttribute('data-on', 'true');
-  const ax = await axis(page);
-  const box = (await shade.boundingBox())!;
-  const ruler = (await page.getByTestId('ruler').boundingBox())!;
-  const lane = (await page.getByTestId('lane').boundingBox())!;
-  expect(Math.abs(box.x - ax.x(r!.start))).toBeLessThan(2);
-  expect(Math.abs(box.x + box.width - ax.x(r!.end))).toBeLessThan(2);
-  expect(box.y).toBeLessThanOrEqual(ruler.y + 1);
-  expect(box.y + box.height).toBeGreaterThanOrEqual(lane.y + lane.height - 1);
-
-  // Drag the end edge from 8 s to 11 s, then the start edge from 3 s to 1 s.
-  await drag(page, ax.x(r!.end), ax.x(11), ax.band);
+  // Shift-click past the end extends the span and the range.
+  const p = await onRuler(page, 11);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(p.x, p.y);
+  await page.keyboard.up('Shift');
   near(await region(page), 3, 11);
-  await drag(page, ax.x((await region(page))!.start), ax.x(1), ax.band);
-  near(await region(page), 1, 11);
 
-  // A plain click on the band changes nothing; a double-click clears.
-  await page.mouse.click(ax.x(15), ax.band);
-  near(await region(page), 1, 11);
-  await page.mouse.dblclick(ax.x(5), ax.band);
-  expect(await region(page)).toBeNull();
-  await expect(shade).toBeHidden();
-  await expect(page.getByTestId('loop-toggle')).toBeDisabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect((await region(page))!.on).toBe(true);
+
+  // A plain click on the ruler moves the playhead and keeps the range.
+  const q = await onRuler(page, 15);
+  await page.mouse.click(q.x, q.y);
+  await expect.poll(async () => (await page.getByTestId('time').textContent()) ?? '').toMatch(
+    /^00:1[45]\.\d$/,
+  );
+  near(await region(page), 3, 11);
 });
 
-test('Shift-drag on the ruler sets a region; playback wraps inside it', async ({ page }) => {
+test('a looping range: playback wraps inside it', async ({ page }) => {
   await openApp(page);
-  await dragRegion(page, 4, 6, true);
+  await dragRegion(page, 4, 6);
+  await page.getByTestId('loop-toggle').click();
   const r = (await region(page))!;
   near(r, 4, 6);
+  expect(r.on).toBe(true);
   await seek(page, r.start);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForFunction(() => window.__algorhythms?.engine()?.isPlaying === true, null, {
@@ -153,25 +139,20 @@ test('Shift-drag on the ruler sets a region; playback wraps inside it', async ({
   );
 });
 
-test('the Loop toggle and \\ turn looping off and on, keeping the region', async ({ page }) => {
+test('the Loop toggle turns looping off and on, keeping the region', async ({ page }) => {
   await openApp(page);
   await dragRegion(page, 2, 5);
   const toggle = page.getByTestId('loop-toggle');
-  const shade = page.getByTestId('loop-region');
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(shade).toHaveAttribute('data-on', 'false');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   let r = await region(page);
   near(r, 2, 5);
-  expect(r!.on).toBe(false);
-
-  await page.keyboard.press('Backslash');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect(r!.on).toBe(true);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   r = await region(page);
   near(r, 2, 5);
-  expect(r!.on).toBe(true);
-  await page.keyboard.press('Backslash');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  expect(r!.on).toBe(false);
   // Off: playback runs past the region's end.
   await seek(page, 4);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -186,7 +167,6 @@ test('the region is saved with the piece and reopened', async ({ page, browserNa
   test.skip(browserName !== 'chromium', 'Chromium is enough here');
   await openApp(page);
   await dragRegion(page, 6, 9);
-  await page.getByTestId('loop-toggle').click();
   const saved = (await region(page))!;
   await page.getByTestId('menu-button').click();
   const [file] = await Promise.all([
@@ -210,7 +190,6 @@ test('the region is saved with the piece and reopened', async ({ page, browserNa
   });
   await expect.poll(() => region(page)).toEqual(saved);
   await expect(page.getByTestId('loop-toggle')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByTestId('loop-region')).toHaveAttribute('data-on', 'false');
 });
 
 test('undo of an edit keeps the loop region', async ({ page }) => {
@@ -218,9 +197,17 @@ test('undo of an edit keeps the loop region', async ({ page }) => {
   const count = () =>
     page.evaluate(() => window.__algorhythms!.store.getState().piece.moments.length);
   const before = await count();
-  await seek(page, 12);
-  await page.keyboard.press('l');
-  await expect.poll(count).toBe(before + 1);
+  // An edit: select a strip's second chord and delete it.
+  const pt = await page.evaluate(() => {
+    const m = (window as unknown as { __music: MusicHook & {
+      layout(): { strips: { id: string }[] };
+      chordAt(strip: string, n: number): { x: number; y: number };
+    } }).__music;
+    return m.chordAt(m.layout().strips[0]!.id, 2);
+  });
+  await page.mouse.click(pt.x, pt.y);
+  await page.keyboard.press('Delete');
+  await expect.poll(count).toBeLessThan(before);
   await dragRegion(page, 13, 15);
   near(await region(page), 13, 15);
   await page.keyboard.press('ControlOrMeta+z');

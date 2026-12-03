@@ -158,145 +158,153 @@ test('play makes sound and time advances; pause holds; seeking works', async ({ 
   expect((await getState(page)).status).toBe('playing');
 });
 
-test('Space plays and pauses; arrow keys seek', async ({ page }) => {
-  await openApp(page);
-  await page.keyboard.press('Space');
-  await waitForStatus(page, 'playing');
-  await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
-  await page.keyboard.press('Space');
-  await waitForStatus(page, 'paused');
-  const t = await shownTime(page);
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => shownTime(page)).toBeCloseTo(t + 5, 0);
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => shownTime(page)).toBeCloseTo(t, 0);
-});
+/**
+ * The player layout (< 900 px; phase 2): its score canvas, view bar and keys. The wide layout is
+ * the Music screen (music-screen, music-access, music-edit specs).
+ */
+test.describe('the player layout', () => {
+  test.use({ viewport: { width: 860, height: 720 } });
 
-test('the piece ends with the view parked at its end, and play restarts it', async ({ page }) => {
-  await openApp(page);
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await waitForStatus(page, 'playing');
-  const { duration, view } = await getState(page);
-  await seek(page, duration - 1.5);
-  await waitForStatus(page, 'ended', 15_000);
-  await expect
-    .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.start), {
-      timeout: 10_000,
-    })
-    .toBeCloseTo(duration - view.window, 3); // clamped at the end
-  expect(await page.evaluate(() => window.__algorhythms!.frameStats.head)).toBeCloseTo(1, 3);
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await waitForStatus(page, 'playing');
-  await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeLessThan(5);
-});
+  test('Space plays and pauses; arrow keys seek', async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press('Space');
+    await waitForStatus(page, 'playing');
+    await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+    await page.keyboard.press('Space');
+    await waitForStatus(page, 'paused');
+    const t = await shownTime(page);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => shownTime(page)).toBeCloseTo(t + 5, 0);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => shownTime(page)).toBeCloseTo(t, 0);
+  });
 
-test('the window runs from 2 s to the open canvas; = and − zoom; the readout shows it', async ({
-  page,
-}) => {
-  await openApp(page);
-  const out = page.getByTestId('window-out');
-  const { duration } = await getState(page);
-  await zoomTo(page, 0);
-  await expect(out).toHaveText('2.0 s');
-  expect((await getState(page)).view.window).toBeCloseTo(2, 5);
-  // The far end is the open canvas (§11.3 revision 7): max(4 × the piece, its end + 10 min).
-  const canvas = Math.max(duration * 4, duration + 600);
-  await zoomTo(page, 1000);
-  expect((await getState(page)).view.window).toBeCloseTo(canvas, 3);
+  test('the piece ends with the view parked at its end, and play restarts it', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await waitForStatus(page, 'playing');
+    const { duration, view } = await getState(page);
+    await seek(page, duration - 1.5);
+    await waitForStatus(page, 'ended', 15_000);
+    await expect
+      .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.start), {
+        timeout: 10_000,
+      })
+      .toBeCloseTo(duration - view.window, 3); // clamped at the end
+    expect(await page.evaluate(() => window.__algorhythms!.frameStats.head)).toBeCloseTo(1, 3);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await waitForStatus(page, 'playing');
+    await expect.poll(() => shownTime(page), { timeout: 10_000 }).toBeLessThan(5);
+  });
 
-  await zoomTo(page, 300);
-  const w = (await getState(page)).view.window;
-  await page.locator('body').click({ position: { x: 3, y: 3 } });
-  await page.keyboard.press('=');
-  expect((await getState(page)).view.window).toBeCloseTo(w * 0.8, 3);
-  await page.keyboard.press('-');
-  await page.keyboard.press('-');
-  expect((await getState(page)).view.window).toBeCloseTo(w * 1.25, 3);
+  test('the window runs from 2 s to the open canvas; = and − zoom; the readout shows it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const out = page.getByTestId('window-out');
+    const { duration } = await getState(page);
+    await zoomTo(page, 0);
+    await expect(out).toHaveText('2.0 s');
+    expect((await getState(page)).view.window).toBeCloseTo(2, 5);
+    // The far end is the open canvas (§11.3 revision 7): max(4 × the piece, its end + 10 min).
+    const canvas = Math.max(duration * 4, duration + 600);
+    await zoomTo(page, 1000);
+    expect((await getState(page)).view.window).toBeCloseTo(canvas, 3);
 
-  // Ctrl-scroll on the score zooms too.
-  const box = (await page.getByTestId('stage').boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const before = (await getState(page)).view.window;
-  await page.keyboard.down('Control');
-  await page.mouse.wheel(0, -50);
-  await page.keyboard.up('Control');
-  await expect.poll(async () => (await getState(page)).view.window).toBeLessThan(before);
-});
+    await zoomTo(page, 300);
+    const w = (await getState(page)).view.window;
+    await page.locator('body').click({ position: { x: 3, y: 3 } });
+    await page.keyboard.press('=');
+    expect((await getState(page)).view.window).toBeCloseTo(w * 0.8, 3);
+    await page.keyboard.press('-');
+    await page.keyboard.press('-');
+    expect((await getState(page)).view.window).toBeCloseTo(w * 1.25, 3);
 
-test('a middle-button drag pans the paused view', async ({ page }) => {
-  await openApp(page);
-  await seek(page, 60);
-  await expect(page.getByTestId('time')).toHaveText('01:00.0');
-  await zoomTo(page, 300);
-  await frames(page);
-  const box = (await page.getByTestId('stage').boundingBox())!;
-  const y = box.y + box.height / 2;
-  const start = () => page.evaluate(() => window.__algorhythms!.frameStats.start);
-  const before = await start();
-  await page.mouse.move(box.x + 300, y);
-  await page.mouse.down({ button: 'middle' });
-  await page.mouse.move(box.x + 500, y, { steps: 8 });
-  await page.mouse.up({ button: 'middle' });
-  await frames(page);
-  const { view, status } = await getState(page);
-  expect(status).toBe('paused'); // a drag is not a click
-  expect(view.follow).toBe('smooth'); // a paused pan keeps Follow
-  expect(await start()).toBeLessThan(before - 1); // dragged right: shows earlier time
-});
+    // Ctrl-scroll on the score zooms too.
+    const box = (await page.getByTestId('stage').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const before = (await getState(page)).view.window;
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -50);
+    await page.keyboard.up('Control');
+    await expect.poll(async () => (await getState(page)).view.window).toBeLessThan(before);
+  });
 
-test('line colours change the picture', async ({ page }) => {
-  await openApp(page);
-  await seek(page, 50);
-  await zoomTo(page, 300);
-  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
-  await page.getByRole('button', { name: 'Ink', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  expect((await getState(page)).view.colors).toBe('ink');
-  const ink = await canvasInfo(page);
-  await expect(page.getByRole('button', { name: 'Per voice' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'By pitch', exact: true }).click();
-  expect((await getState(page)).view.colors).toBe('pitch');
-  const pitch = await canvasInfo(page);
-  expect(ink.url).not.toBe(pitch.url);
-});
+  test('a middle-button drag pans the paused view', async ({ page }) => {
+    await openApp(page);
+    await seek(page, 60);
+    await expect(page.getByTestId('time')).toHaveText('01:00.0');
+    await zoomTo(page, 300);
+    await frames(page);
+    const box = (await page.getByTestId('stage').boundingBox())!;
+    const y = box.y + box.height / 2;
+    const start = () => page.evaluate(() => window.__algorhythms!.frameStats.start);
+    const before = await start();
+    await page.mouse.move(box.x + 300, y);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(box.x + 500, y, { steps: 8 });
+    await page.mouse.up({ button: 'middle' });
+    await frames(page);
+    const { view, status } = await getState(page);
+    expect(status).toBe('paused'); // a drag is not a click
+    expect(view.follow).toBe('smooth'); // a paused pan keeps Follow
+    expect(await start()).toBeLessThan(before - 1); // dragged right: shows earlier time
+  });
 
-test('themes: system default, light and dark toggle, and the choice is remembered', async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await openApp(page);
-  const bright = (rgb: number[]) => rgb[0] + rgb[1] + rgb[2];
-  expect(bright((await canvasInfo(page)).rgb), 'system dark').toBeLessThan(150);
-  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
-  await page.getByRole('button', { name: 'Light', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(bright((await canvasInfo(page)).rgb), 'forced light').toBeGreaterThan(600);
-  await page.reload();
-  await expect(page.getByTestId('play')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
-  await page.getByRole('button', { name: 'Auto', exact: true }).click();
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-  expect(bright((await canvasInfo(page)).rgb), 'auto follows the system again').toBeLessThan(150);
-  await page.emulateMedia({ colorScheme: 'light' });
-  expect(bright((await canvasInfo(page)).rgb), 'system light').toBeGreaterThan(600);
-  await page.getByRole('button', { name: 'Dark', exact: true }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(bright((await canvasInfo(page)).rgb), 'forced dark').toBeLessThan(150);
-});
+  test('line colours change the picture', async ({ page }) => {
+    await openApp(page);
+    await seek(page, 50);
+    await zoomTo(page, 300);
+    await page.getByTestId('view-options').click(); // the player's View ▾
+    await page.getByRole('button', { name: 'Ink', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect((await getState(page)).view.colors).toBe('ink');
+    const ink = await canvasInfo(page);
+    await expect(page.getByRole('button', { name: 'Per voice' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'By pitch', exact: true }).click();
+    expect((await getState(page)).view.colors).toBe('pitch');
+    const pitch = await canvasInfo(page);
+    expect(ink.url).not.toBe(pitch.url);
+  });
 
-test('prefers-reduced-motion skips the future-dimming tween', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page);
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await waitForStatus(page, 'playing');
-  await expect
-    .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.ghost), { timeout: 400 })
-    .toBe(0.35);
+  test('themes: system default, light and dark toggle, and the choice is remembered', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openApp(page);
+    const bright = (rgb: number[]) => rgb[0] + rgb[1] + rgb[2];
+    expect(bright((await canvasInfo(page)).rgb), 'system dark').toBeLessThan(150);
+    await page.getByTestId('view-options').click(); // the player's View ▾
+    await page.getByRole('button', { name: 'Light', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    expect(bright((await canvasInfo(page)).rgb), 'forced light').toBeGreaterThan(600);
+    await page.reload();
+    await expect(page.getByTestId('play')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.getByTestId('view-options').click(); // the player's View ▾
+    await page.getByRole('button', { name: 'Auto', exact: true }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+    expect(bright((await canvasInfo(page)).rgb), 'auto follows the system again').toBeLessThan(150);
+    await page.emulateMedia({ colorScheme: 'light' });
+    expect(bright((await canvasInfo(page)).rgb), 'system light').toBeGreaterThan(600);
+    await page.getByRole('button', { name: 'Dark', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(bright((await canvasInfo(page)).rgb), 'forced dark').toBeLessThan(150);
+  });
+
+  test('prefers-reduced-motion skips the future-dimming tween', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await waitForStatus(page, 'playing');
+    await expect
+      .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.ghost), { timeout: 400 })
+      .toBe(0.35);
+  });
 });
 
 test('an Original opens by link, stopped; another link while playing stops and resets', async ({
@@ -445,24 +453,26 @@ test('a link made by another encoder (zlib deflate-raw) opens; a damaged one rep
   await expect(page.getByTestId('title')).toHaveText('Lanterns Over Salt Flats');
 });
 
-test('wide layout shows the editor lane and inspector; the player layout has neither', async ({
+test('the wide layout shows the Music screen; the player layout shows the score and its bar', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApp(page);
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'full');
-  await expect(page.locator('[data-slot="lane"]')).toBeVisible(); // M4d: the moment lane
-  await expect(page.locator('[data-slot="inspector"]')).toBeVisible();
+  await expect(page.getByTestId('music-board')).toBeVisible();
+  await expect(page.getByTestId('music-panel')).toBeVisible();
+  await expect(page.getByTestId('stage')).toHaveCount(0);
   await page.setViewportSize({ width: 800, height: 800 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'player');
-  expect(await page.locator('[data-slot]').count()).toBe(0);
+  await expect(page.getByTestId('music')).toHaveCount(0);
+  for (const id of ['stage', 'scrubber', 'zoom-fit']) await expect(page.getByTestId(id)).toBeVisible();
 });
 
 test('phone viewport shows the player-only layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'player');
-  expect(await page.locator('[data-slot]').count()).toBe(0);
+  await expect(page.getByTestId('music')).toHaveCount(0);
   for (const id of ['play', 'time', 'scrubber', 'zoom-fit', 'stage']) {
     await expect(page.getByTestId(id)).toBeVisible();
   }

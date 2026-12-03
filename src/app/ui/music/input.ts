@@ -68,6 +68,7 @@ import { snapT } from './snap';
 import { strokeNotes } from './stroke';
 import { KB, boardKey } from './keyboard';
 import { TOUCH_SLOP } from '../../touch';
+import { workspaceShown } from '../../export-surface';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -173,7 +174,8 @@ function askSectionName(host: HTMLElement, x: number, t: number, s?: Section): v
 /** The shared range (the loop region, shown on every screen's ruler); looping stays as it was. */
 function setRange(a: number, b: number): void {
   const was = loopRegion()?.on ?? false;
-  setLoop({ start: a, end: b });
+  // to the ms, as stored times are (a saved and reopened range reads the same)
+  setLoop({ start: Math.round(a * 1000) / 1000, end: Math.round(b * 1000) / 1000 });
   if (!was) toggleLoop(false);
 }
 
@@ -814,6 +816,8 @@ const takesText = (t: EventTarget | null): boolean => {
 export function attachMusicKeys(): () => void {
   const onKey = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || document.querySelector('dialog[open]') || takesText(e.target)) return;
+    // Poster and Video cover the board (it stays mounted, inert): its keys stand down there.
+    if (workspaceShown()) return;
     const meta = e.metaKey || e.ctrlKey;
     const s = useMusic.getState().sel;
     if (e.key === '\\' && !meta && !e.altKey) {
