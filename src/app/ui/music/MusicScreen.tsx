@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCompose } from '../../compose';
+import { attachPinchZoom } from '../../pinch-zoom';
 import { addChannel, addDrums, CHANNEL_KINDS, toggleChannel } from '../../music';
 import { selectMusic, setDraw, setHz, setTool, togglePanel, useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
@@ -9,7 +10,7 @@ import { LiveToggle } from '../LiveDrawer';
 import { SoundToggle } from '../SoundDrawer';
 import { VoicesToggle } from '../VoicesDrawer';
 import { musicEdit } from './actions';
-import { focusPart, redraw, startBoard } from './board';
+import { B, axisEnd, focusPart, redraw, startBoard } from './board';
 import { Hints } from './Hints';
 import { installMusicHooks } from './hooks';
 import { KB, boardFocused, followSelection } from './keyboard';
@@ -27,6 +28,7 @@ import './music.css';
 export function MusicScreen() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const parts = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLElement>(null);
   const panel = useMusic((s) => s.panel);
   const hz = useMusic((s) => s.hz);
   const fit = useMusic((s) => s.cam.fit);
@@ -41,6 +43,14 @@ export function MusicScreen() {
     const detachKeys = attachMusicKeys();
     const unhook = installMusicHooks(el);
     const unfollow = followSelection();
+    // A pinch or ⌘/Ctrl-scroll anywhere on the board (the channel names and tips over the canvas
+    // too; Safari's gesture events) zooms the board, never the page.
+    const unpinch = board.current
+      ? attachPinchZoom(board.current, {
+          by: (k) => zoom(1 / k),
+          window: () => (useMusic.getState().cam.fit ? axisEnd() : B.window),
+        })
+      : () => {};
     // Keyboard focus shows the cursor (a pointer focus does not, until an arrow key).
     const onFocus = (): void => boardFocused(el.matches(':focus-visible'));
     const onBlur = (): void => {
@@ -52,6 +62,7 @@ export function MusicScreen() {
     return () => {
       el.removeEventListener('focus', onFocus);
       el.removeEventListener('blur', onBlur);
+      unpinch();
       unfollow();
       hideTip();
       unhook();
@@ -63,7 +74,7 @@ export function MusicScreen() {
 
   return (
     <div className="music" data-panel={panel || composing ? 'open' : 'closed'} data-testid="music">
-      <section className="m-board" aria-label="Music">
+      <section ref={board} className="m-board" aria-label="Music">
         <div className="m-wrap">
           <canvas
             ref={canvas}

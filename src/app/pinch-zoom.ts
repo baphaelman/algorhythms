@@ -7,6 +7,7 @@
  * pan) on their own wheel handlers; this catches the zoom wheels they leave unhandled (an element
  * over them was the target). Safari reports it as gesture events, handled here only. A touch pinch
  * (iPad) fires gesture events too, but its pointers already zoom, so they are ignored then.
+ * The player attaches it to its timeline; the Music screen (phase 2) to its board, zooming its camera.
  */
 
 import { usePlayer, zoomBy } from './store';
@@ -14,7 +15,19 @@ import { wheelIntent } from './wheel';
 
 type GestureEvent = Event & { scale?: number };
 
-export function attachPinchZoom(el: HTMLElement): () => void {
+/** What a pinch zooms: `by(k)` multiplies the visible window by k; `window()` reads it (s). */
+export interface PinchTarget {
+  by(k: number): void;
+  window(): number;
+}
+
+/** The player's view (store `view.window`). */
+const playerView: PinchTarget = {
+  by: zoomBy,
+  window: () => usePlayer.getState().view.window,
+};
+
+export function attachPinchZoom(el: HTMLElement, view: PinchTarget = playerView): () => void {
   const touches = new Set<number>();
   let startWindow = 0;
 
@@ -23,17 +36,17 @@ export function attachPinchZoom(el: HTMLElement): () => void {
     const w = wheelIntent(e);
     if (w.kind !== 'zoom') return;
     e.preventDefault();
-    zoomBy(w.factor);
+    view.by(w.factor);
   };
   const onGestureStart = (e: Event): void => {
     e.preventDefault();
-    startWindow = usePlayer.getState().view.window;
+    startWindow = view.window();
   };
   const onGestureChange = (e: GestureEvent): void => {
     e.preventDefault();
     if (touches.size > 0 || !(startWindow > 0)) return;
     const scale = e.scale ?? 1;
-    zoomBy(startWindow / Math.max(0.05, scale) / usePlayer.getState().view.window);
+    view.by(startWindow / Math.max(0.05, scale) / view.window());
   };
   const onGestureEnd = (e: Event): void => e.preventDefault();
   const onDown = (e: PointerEvent): void => {
