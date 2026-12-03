@@ -162,7 +162,7 @@ export function MusicScreen() {
               type="button"
               aria-pressed={hz}
               data-testid="music-hz"
-              title="Hz on the pitch guides"
+              title="Hz on the pitch guides and at the playhead"
               onClick={() => setHz(!hz)}
             >
               Hz

@@ -56,7 +56,10 @@ export interface ScoreInput {
   playing: boolean;
   futureOpacity: number;
   bars?: { bpm?: number; meter?: number };
-  /** Hz on the guides (the renderer's labels); off: the board writes "A4" itself. */
+  /**
+   * Hz on the guides (the renderer's labels; off: the board writes "A4" itself) and beside the
+   * heads at the playhead while playing (owner, 2026-12-03: none by default).
+   */
   hz: boolean;
   /** Compose's pen: lines drawn only up to this time (watching the composer). */
   reveal?: number;
@@ -75,6 +78,7 @@ export function boardStyle(s: ScoreInput): ScoreStyle {
     guideLabels: s.hz,
     playhead: false,
     heads: s.playing,
+    hzLabels: s.hz,
     traces: true,
     bars: s.bars,
     markers: false,
