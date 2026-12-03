@@ -20,6 +20,7 @@ import {
   type Draft,
   type Music,
 } from './context';
+import { EDITOR_FADES } from './fades';
 import { joinGap, layNotesD, setTuneTimeline, uniqueVoiceId, type TimedNote } from './melody';
 
 /** One track and channel of a file that has notes: what Import asks to choose between. */
@@ -288,6 +289,7 @@ export function importMidiD(
         at: seg[0]!.t0,
         target: { part: name },
         notes: [],
+        ...EDITOR_FADES,
       };
       setTuneTimeline(m, seg);
       p.moments.push(m);

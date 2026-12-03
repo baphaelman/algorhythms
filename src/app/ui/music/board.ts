@@ -211,7 +211,8 @@ export const AXIS = { hold: 0 };
 /** The time the board's axis runs to: the score, or the song's end when later. */
 export function axisEnd(): number {
   const { piece, compiled } = usePlayer.getState();
-  return Math.max(compiled.duration, piece.end.at ?? 0, AXIS.hold, 1e-6);
+  // an automatic end with nothing in the song is its 1 s (songEnd), not 0
+  return Math.max(compiled.duration, songEnd(piece, compiled), AXIS.hold, 1e-6);
 }
 
 /**
@@ -568,7 +569,11 @@ function regionLabel(m: Moment): string {
   return m.type;
 }
 
-export const LEVEL_MAX = 1.5;
+/**
+ * The Volume row's top (L1): 100 %. A click or drag sets at most this; a louder point (typed in
+ * its panel, up to 150 %) draws at the top.
+ */
+export const LEVEL_MAX = 1;
 
 function drawRows(
   g: CanvasRenderingContext2D,
@@ -728,6 +733,15 @@ function drawLevelRow(
     g.globalAlpha = 0.5;
     g.fillRect(x0 - 0.5, y - 4, 1, 8);
     g.globalAlpha = 1;
+    // L1: the channel's entry and exit, marked IN / OUT beside their point
+    const edge = mo.edge === 'enter' ? 'IN' : mo.edge === 'leave' ? 'OUT' : '';
+    if (edge) {
+      g.font = `600 8px ${MONO}`;
+      g.textBaseline = 'middle';
+      g.textAlign = mo.edge === 'enter' ? 'left' : 'right';
+      g.fillText(edge, mo.edge === 'enter' ? x1 + 5 : x0 - 4, Math.max(r.y + 5, y - 1));
+      g.textAlign = 'left';
+    }
     B.hits.push({
       x: x1 - 6,
       y: y - 6,
@@ -736,7 +750,7 @@ function drawLevelRow(
       kind: 'levelPt',
       data: { id: mo.id },
       cursor: 'move',
-      tip: `Volume ${Math.round(mo.gain * 100)}% · ${timeLabel(mo.at, tp)}`,
+      tip: `${mo.edge === 'enter' ? 'Enters · ' : mo.edge === 'leave' ? 'Leaves · ' : ''}Volume ${Math.round(mo.gain * 100)}% · ${timeLabel(mo.edge === 'leave' ? mo.at + mo.over : mo.at, tp)}`,
     });
   }
   // sound changes: a diamond and the sound's name

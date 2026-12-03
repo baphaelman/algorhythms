@@ -4,9 +4,11 @@ import type { Key, Piece, Seconds } from '../../core/types';
 import { apply, barSec, clamp, hasTempo, songEnd, type Music } from './context';
 import { scaleOfMood, tonicName, tonicPc, type MoodId } from './theory';
 
+/** The title (trimmed, at most 200 characters; empty keeps it). */
 export const setTitle = (mu: Music, title: string): Piece =>
   apply(mu, (d) => {
-    d.p.meta.title = title;
+    const t = title.trim().slice(0, 200);
+    if (t) d.p.meta.title = t;
   });
 /** The song's mood: its key's scale. */
 export const setMood = (mu: Music, mood: MoodId): Piece => setScale(mu, scaleOfMood(mood));

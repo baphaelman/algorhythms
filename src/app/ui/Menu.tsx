@@ -361,7 +361,19 @@ function MusicHelp() {
             'Click a grid bar’s name',
             'Pick the bar (drag: several; Shift-click: extend, also past the view); share or own its pattern',
           ],
-          ['Click the Volume row', 'Add a volume point; its panel has At, Ramp and Fade in'],
+          [
+            'Click the Volume row',
+            'Add a volume point (the row’s top is 100 %; type up to 150 % in its panel); its panel has At, Ramp and Fade in',
+          ],
+          [
+            'Enters at / Leaves at',
+            'In a channel’s panel: a bar and a fade. The channel is silent until it enters and from the bar it leaves; its points show on the Volume row as IN and OUT. Clear the field to remove one',
+          ],
+          [
+            'A melody’s fades',
+            'Its panel’s Fades: each phrase fades in (60 ms) and out (0.2 s) at its start, end and rests, in beats with a tempo. A bell or pluck rings out at a phrase end (Rings up to) and comes in on its strike',
+          ],
+          ['Song panel', 'Type the title at the top, and the tempo between − and +'],
           [
             '+ Channel → Drums from channels…',
             'Make picked channels the lines of one kit; a channel’s lines that hit together stay one row (layers: 2), edited together',

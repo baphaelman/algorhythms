@@ -557,6 +557,13 @@ export interface LevelMoment extends MomentBase {
    * (regenerated before every compile). Playback reads it as usual.
    */
   fromOf?: MomentId;
+  /**
+   * Phase 2 L1: the channel's entry or exit, set in its panel ("Enters at bar N", "Leaves at bar
+   * N"). An entry ramps up from silence at `at` (`from: 0`); the editor writes its jump to 0 at
+   * 0:00, after every other moment (`fromOf`), so the channel is silent until then. An exit ramps
+   * to 0, ending at the leave time (`at + over`). The compiler ignores it.
+   */
+  edge?: 'enter' | 'leave';
 }
 
 /**
@@ -665,10 +672,22 @@ export interface TuneMoment extends MomentBase {
   fit?: TuneFit;
   /**
    * M13: fade-out at its rests and fade-in of the notes coming back after them (absent:
-   * `defaults.fades.restOut` 0.2 s and `restIn` 50 ms).
+   * `defaults.fades.restOut` 0.2 s and `restIn` 50 ms). Phase 2 L1: an explicit `restIn` is also
+   * the fade-in of its first note when it brings a silent part in (absent: the birth's 0.5 s or
+   * more) or opens the piece (absent: none). The Music editor writes both on every melody it
+   * makes (0.2 s, 60 ms).
    */
   restOut?: Seconds;
   restIn?: Seconds;
+  /**
+   * Phase 2 L1: on a struck timbre (`timbres.ts isStruck`, at the rest's time), its rests and its
+   * end don't cut the ringing note: the line decays (pulse envelope, (1 − u)³) and fades out
+   * together over its articulation's decay × 1.5, at least `restOut` and at most `ring` s (and
+   * never past the next note). Its notes then come in on their strike (`restIn` applies to
+   * other timbres). Absent or 0: no ring (a struck line fades over `restOut`). The Music editor
+   * writes 3 s on every melody it makes.
+   */
+  ring?: Seconds;
   /**
    * Phase 2 editor: this tune is a copy of another tune ("Plays on"). Its `at`, `glide`,
    * `writtenIn` and notes are regenerated from the source before every compile

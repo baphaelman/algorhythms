@@ -31,6 +31,7 @@ import {
   type Made,
   type Music,
 } from './context';
+import { copyFades, EDITOR_FADES } from './fades';
 import { inScale, mod, tonicPc } from './theory';
 
 /** A tune note on the time axis, with its sounding pitch (NaN for rests). */
@@ -195,7 +196,14 @@ export function layNotesD(
     return { id: hit.id, made: false };
   }
   ensureVoices(p, part, 1);
-  const m: TuneMoment = { id: d.id(), type: 'tune', at: a, target: { part }, notes: [] };
+  const m: TuneMoment = {
+    id: d.id(),
+    type: 'tune',
+    at: a,
+    target: { part },
+    notes: [],
+    ...EDITOR_FADES,
+  };
   setTuneTimeline(m, notes);
   p.moments.push(m);
   return { id: m.id, made: true };
@@ -444,6 +452,7 @@ export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, 
   else delete c.writtenIn;
   if (src.strike === false) c.strike = false;
   else delete c.strike;
+  copyFades(c, src);
   const shift = c.copy.shift;
   const over = c.copy.over;
   // harmony is read at the sounding pitch (writtenIn moves the tune to the key at `at`)

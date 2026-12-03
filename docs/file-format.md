@@ -4176,6 +4176,14 @@ This is the *input* form: fields with defaults are optional here.
               "fromOf": {
                 "description": "Editor (phase 2): this level is the jump written for that moment's `from`. Playback reads it as usual.",
                 "type": "string"
+              },
+              "edge": {
+                "description": "Editor (L1): the channel's entry (a fade in from silence; the editor writes the silence jump at 0, `fromOf`) or exit (a ramp to 0 ending at the leave time). Playback ignores it.",
+                "type": "string",
+                "enum": [
+                  "enter",
+                  "leave"
+                ]
               }
             },
             "required": [
@@ -4630,7 +4638,12 @@ This is the *input* form: fields with defaults are optional here.
                 "minimum": 0
               },
               "restIn": {
-                "description": "Fade-in of a note after a rest (M13; absent: 50 ms).",
+                "description": "Fade-in of a note after a rest (M13; absent: 50 ms); set, also of its first note bringing a silent part in or opening the piece (L1).",
+                "type": "number",
+                "minimum": 0
+              },
+              "ring": {
+                "description": "Struck timbres: rests and the end ring and decay for up to this many s instead of fading over restOut; notes come in on their strike (L1; absent or 0: no ring).",
                 "type": "number",
                 "minimum": 0
               },
