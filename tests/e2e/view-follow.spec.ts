@@ -2,13 +2,15 @@
  * M4.5 camera (PLAN.md §10 "Camera (revision 5)", §15 M4.5): the Follow toggle (Smooth holds the
  * playhead at 35 %, Page jumps at 92 % to 8 %, Off never moves), a pan during playback turns
  * Follow off, the zoom controls (−/+, Fit, keys) keep the playhead's x, and the future is dimmed.
- * Reads the loop's per-frame camera from `window.__algorhythms.frameStats`.
+ * Reads the loop's per-frame camera from `window.__algorhythms.frameStats`. The player layout
+ * (< 900 px; phase 2): the Music board follows the playhead on its own (music-* specs).
  */
 
 import { expect, test, type Page } from '@playwright/test';
 import { seek, zoomTo } from './app-hook';
 
 async function openApp(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 860, height: 720 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('play')).toBeVisible();
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
