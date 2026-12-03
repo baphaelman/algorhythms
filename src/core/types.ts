@@ -689,6 +689,13 @@ export interface TuneCopy {
   shift: TuneCopyShift;
   /** Notes edited on this copy alone: note index (in the source's notes) → pitch. */
   over?: Record<string, Pitch>;
+  /**
+   * Phase 2 I1: the copy plays only the source's notes starting in [from, until) (song seconds;
+   * either absent: unbounded). Its notes then start at the first such note and stop after the
+   * last. The editor moves the range with the melody. The compiler ignores it.
+   */
+  from?: Seconds;
+  until?: Seconds;
 }
 
 /** A tune's fit to the chords (M10b-5). */

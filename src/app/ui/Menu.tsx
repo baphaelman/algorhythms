@@ -373,6 +373,15 @@ function MusicHelp() {
           [['1', '–', '5'], 'Draw’s note length'],
           ['Draw near a melody', 'Within 2 bars after its end, the notes extend it'],
           [
+            'Import MIDI…',
+            'In a channel’s panel: a .mid file’s notes as melodies from the playhead. Or drop the file on the board (where it lands), or Menu → Open file',
+          ],
+          [['S'], 'On a melody: split it at the playhead into two (their Plays on copy over)'],
+          [
+            'Plays on bars',
+            'A copy plays only from bar … to bar … (From ▸: the playhead; Span: the ruler’s)',
+          ],
+          [
             [MOD, 'D'],
             'Repeat the selected span (C copy, V paste: replaces what the span held; a shorter copy fills it)',
           ],

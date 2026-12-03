@@ -8,6 +8,7 @@ import type {
   Piece,
   Pitch,
   Seconds,
+  TuneCopy,
   TuneCopyShift,
   TuneMoment,
   TuneNote,
@@ -253,7 +254,7 @@ export function editTuneNoteD(
   if (!n || n.rest || src.rest) return;
   const tr = n.p - src.pitch; // writtenIn: sounding − written
   if (m.copy) {
-    m.copy.over = { ...m.copy.over, [i]: f(n.p, n.t0) - tr };
+    m.copy.over = { ...m.copy.over, [i + copyLead(d.p, m)]: f(n.p, n.t0) - tr };
     return;
   }
   m.notes[i] = { ...src, pitch: f(n.p, n.t0) - tr };
@@ -277,7 +278,7 @@ export const resetCopyNote = (mu: Music, id: string, i: number): Piece =>
   apply(mu, (d) => {
     const m = tuneIn(d, id);
     if (m?.copy?.over) {
-      delete m.copy.over[i];
+      delete m.copy.over[i + copyLead(d.p, m)];
       if (!Object.keys(m.copy.over).length) delete m.copy.over;
     }
   });
@@ -315,7 +316,10 @@ export const removeNote = (mu: Music, id: string, i: number): Piece =>
 export const moveTune = (mu: Music, id: string, beats: number): Piece =>
   apply(mu, (d) => {
     const m = tuneIn(d, id);
-    if (m) m.at = Math.max(0, m.at + beats * (hasTempo(d.p) ? beatSec(d.p) : 0.5));
+    if (!m) return;
+    const at = Math.max(0, m.at + beats * (hasTempo(d.p) ? beatSec(d.p) : 0.5));
+    moveCopyRanges(d.p, id, at - m.at);
+    m.at = at;
   });
 /** Every note of a tune by k scale steps. */
 export const transposeTune = (mu: Music, id: string, k: number): Piece =>
@@ -373,7 +377,7 @@ export const setPlaysOn = (
       return;
     }
     if (c) {
-      c.copy = { of: srcId, shift };
+      c.copy = { of: srcId, shift, ...(c.copy ? rangeOf(c.copy) : {}) };
       return;
     }
     const src = momentById(p, srcId);
@@ -394,7 +398,7 @@ export const setPlaysOn = (
 export const setCopyShift = (mu: Music, id: string, shift: TuneCopyShift): Piece =>
   apply(mu, (d) => {
     const m = tuneIn(d, id);
-    if (m?.copy) m.copy = { of: m.copy.of, shift };
+    if (m?.copy) m.copy = { of: m.copy.of, shift, ...rangeOf(m.copy) };
   });
 /**
  * Add a line: a new melody channel ("<part> 2") after the tune's part, playing a copy of the tune
@@ -442,18 +446,155 @@ export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, 
   // harmony is read at the sounding pitch (writtenIn moves the tune to the key at `at`)
   const sounding = score ? tuneNotes(score, src) : null;
   let t = src.at;
+  const inside = copyInside(c.copy);
   c.notes = src.notes.map((n, i): TuneNote => {
     const tr = sounding && !n.rest ? sounding[i].p - n.pitch : 0;
-    const o: TuneNote = n.rest
-      ? { rest: true, len: n.len }
-      : {
-          pitch: over?.[i] ?? shiftPitch(score, p.key, n.pitch + tr, shift, t + 1e-4) - tr,
-          len: n.len,
-        };
+    const o: TuneNote =
+      n.rest || !inside(t)
+        ? { rest: true, len: n.len }
+        : {
+            pitch: over?.[i] ?? shiftPitch(score, p.key, n.pitch + tr, shift, t + 1e-4) - tr,
+            len: n.len,
+          };
     t += n.len;
     return o;
   });
+  if (c.copy.from === undefined && c.copy.until === undefined) return;
+  // a range: start at its first note, stop after its last (a short rest)
+  const lead = copyLeadOf(src, c.copy);
+  const last = c.notes.reduce((z, n, i) => (n.rest ? z : i), -1);
+  if (last < 0) {
+    c.notes = [];
+    return;
+  }
+  c.at = src.at + src.notes.slice(0, lead).reduce((s, n) => s + n.len, 0);
+  const tail = last + 1 < c.notes.length ? [{ rest: true as const, len: 0.25 }] : [];
+  c.notes = [...c.notes.slice(lead, last + 1), ...tail];
 }
+
+/** A copy's range, as stored (for edits that rewrite `copy`). */
+const rangeOf = (c: TuneCopy): Pick<TuneCopy, 'from' | 'until'> => ({
+  ...(c.from !== undefined ? { from: c.from } : {}),
+  ...(c.until !== undefined ? { until: c.until } : {}),
+});
+/** Whether a source note starting at t plays on a copy with this range. */
+const copyInside =
+  (c: TuneCopy) =>
+  (t: Seconds): boolean =>
+    (c.from === undefined || t >= c.from - 1e-3) && (c.until === undefined || t < c.until - 1e-3);
+/** Source notes a ranged copy leaves out before its first (none without a range or with writtenIn). */
+function copyLeadOf(src: TuneMoment, c: TuneCopy): number {
+  if ((c.from === undefined && c.until === undefined) || src.writtenIn) return 0;
+  const inside = copyInside(c);
+  let t = src.at;
+  for (let i = 0; i < src.notes.length; i++) {
+    if (!src.notes[i].rest && inside(t)) return i;
+    t += src.notes[i].len;
+  }
+  return 0;
+}
+/** The source index of a copy's note 0 (its `over` keys are source indices). */
+export function copyLead(p: Piece, c: TuneMoment): number {
+  if (!c.copy) return 0;
+  const src = momentById(p, c.copy.of);
+  return isTune(src) ? copyLeadOf(src, c.copy) : 0;
+}
+/** Moves the ranges of tune `id`'s copies by dt (the melody moved). */
+function moveCopyRanges(p: Piece, id: string, dt: Seconds): void {
+  if (!dt) return;
+  for (const c of p.moments) {
+    if (!isTune(c) || c.copy?.of !== id) continue;
+    if (c.copy.from !== undefined) c.copy.from = Math.max(0, c.copy.from + dt);
+    if (c.copy.until !== undefined) c.copy.until = Math.max(0, c.copy.until + dt);
+  }
+}
+
+/**
+ * Plays on from … until …: the copy of `srcId` on `part` plays only the notes starting in
+ * [from, until) (null: unbounded). Both null clears the range.
+ */
+export const setPlaysOnRange = (
+  mu: Music,
+  srcId: string,
+  part: string,
+  from: Seconds | null,
+  until: Seconds | null,
+): Piece =>
+  apply(mu, (d) => {
+    const c = copyOn(d.p, srcId, part);
+    if (!c?.copy) return;
+    const r = (x: number) => Math.round(Math.max(0, x) * 1000) / 1000;
+    if (from === null) delete c.copy.from;
+    else c.copy.from = r(from);
+    if (until === null || (from !== null && until <= from)) delete c.copy.until;
+    else c.copy.until = r(until);
+  });
+
+/**
+ * Split here: tune `id` splits at t into two melodies (notes starting before t stay, the rest go
+ * to a new melody with the same settings). Each copy (Plays on) is copied onto the new melody,
+ * keeping its range and its own notes; a copy whose range leaves a half silent is left off it.
+ * Returns the new melody's id ('' when t has no notes on both sides).
+ */
+export const splitTune = (mu: Music, id: string, t: Seconds): Made =>
+  applyMade(mu, (d) => {
+    const p = d.p;
+    const m = tuneIn(d, id);
+    if (!m || m.copy) return '';
+    const E = 1e-3;
+    const tl = timelineOf(d.score, m);
+    const a = tl.filter((n) => n.t0 < t - E);
+    const b = tl.filter((n) => n.t0 >= t - E);
+    if (!a.length || !b.length) return '';
+    // copies' own notes, by source start time, to re-key after the split
+    const starts = tuneNotes(d.score, m).map((n) => n.t0);
+    const n2: TuneMoment = { ...clone(m), id: d.id(), notes: [] };
+    delete n2.label;
+    setTuneTimeline(m, a);
+    setTuneTimeline(n2, b);
+    // after the melody and its copies: at the split, the first half's end comes before the second
+    const copies = p.moments.filter((x): x is TuneMoment => isTune(x) && x.copy?.of === id);
+    const lastOf = Math.max(p.moments.indexOf(m), ...copies.map((c) => p.moments.indexOf(c)));
+    p.moments.splice(lastOf + 1, 0, n2);
+    let put = lastOf + 2;
+    const keyAt = (x: TuneMoment) => {
+      const by = new Map<number, number>();
+      tuneNotes(d.score, x).forEach((q) => !q.rest && by.set(Math.round(q.t0 * 1000), q.i));
+      return by;
+    };
+    const ka = keyAt(m);
+    const kb = keyAt(n2);
+    for (const c of copies) {
+      const cp = c.copy!;
+      const overA: Record<string, number> = {};
+      const overB: Record<string, number> = {};
+      for (const [k, v] of Object.entries(cp.over ?? {})) {
+        const ms = Math.round((starts[Number(k)] ?? -1) * 1000);
+        if (ka.has(ms)) overA[ka.get(ms)!] = v;
+        else if (kb.has(ms)) overB[kb.get(ms)!] = v;
+      }
+      const plays = (ns: TimedNote[]) => ns.some((n) => copyInside(cp)(n.t0));
+      const nc: TuneMoment = {
+        ...clone(c),
+        id: d.id(),
+        at: n2.at,
+        copy: {
+          of: n2.id,
+          shift: cp.shift,
+          ...rangeOf(cp),
+          ...(Object.keys(overB).length ? { over: overB } : {}),
+        },
+      };
+      if (Object.keys(overA).length) cp.over = overA;
+      else delete cp.over;
+      if (plays(b)) p.moments.splice(put++, 0, nc);
+      if (!plays(a)) {
+        p.moments.splice(p.moments.indexOf(c), 1);
+        put--;
+      }
+    }
+    return n2.id;
+  });
 
 // ------------------------------------------------------------------ note handles (board drags)
 /** A tune's sounding-note index n (among non-rests) of note i. */
@@ -465,7 +606,9 @@ const soundingIndex = (score: CompiledScore, m: TuneMoment, i: number): number =
 export const moveTuneTo = (mu: Music, id: string, at: Seconds): Piece =>
   apply(mu, (d) => {
     const m = tuneIn(d, id);
-    if (m && !m.copy) m.at = Math.max(0, at);
+    if (!m || m.copy) return;
+    moveCopyRanges(d.p, id, Math.max(0, at) - m.at);
+    m.at = Math.max(0, at);
   });
 /**
  * Note i of a tune to start at `t0`: it stays between the notes around it (at least 50 ms each)

@@ -1,0 +1,31 @@
+/* Phase 2 I1: a Plays on row's range, and the Import MIDI dialog's track list. */
+.m-plrange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font: 10.5px var(--f-mono);
+  color: var(--ink-2);
+}
+.m-plrange .m-barin {
+  width: 3.5em;
+  text-align: center;
+  color: var(--ink);
+  border-bottom-color: var(--rule);
+}
+.m-plrange .kit-btn {
+  padding: 3px 6px;
+}
+.midi-import .midi-choices {
+  display: grid;
+  gap: 4px;
+}
+.midi-import .midi-choices label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+}
+.midi-import .midi-choices small {
+  grid-column: 2;
+}

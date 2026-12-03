@@ -21,6 +21,7 @@ import {
   setPulseGrid,
   setTuneStrike,
   chordsFromOf,
+  copyLead,
   copyOn,
   keyAtT,
   keyName,
@@ -67,6 +68,8 @@ import { currentTime, usePlayer } from '../../store';
 import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { musicActions, musicEdit, sliderEdit } from './actions';
 import { musicModel, type MusicModel } from './model';
+import { CopyRange, SplitButton } from './MelodyTools';
+import { ImportMidiSection } from './MidiImport';
 import { atWords, Crumbs, Head } from './Panel';
 
 const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
@@ -300,6 +303,7 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
           </div>
         </Section>
       )}
+      {!ch.drum && <ImportMidiSection part={part} />}
       <Section title="Sound" testId="channel-sound">
         <SoundSelect
           value={v0.timbre}
@@ -442,7 +446,7 @@ function NoteEditor({ mo, i }: { mo: TuneMoment; i: number }) {
       <div className="m-acts">
         <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, 0, -1))}>−1 octave</Btn>
         <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, 0, 1))}>+1 octave</Btn>
-        {copy?.over?.[i] !== undefined && (
+        {copy?.over?.[i + copyLead(piece, mo)] !== undefined && (
           <Btn onClick={() => musicEdit('Note', (x) => resetCopyNote(x, mo.id, i))}>
             Back to {copy.shift}
           </Btn>
@@ -538,6 +542,7 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
                         )
                       }
                     />
+                    {cp?.copy && <CopyRange src={mo} part={c.part} copy={cp.copy} />}
                   </div>
                 );
               })}
@@ -570,6 +575,7 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
               <Btn onClick={() => musicEdit('Melody', (x) => transposeTune(x, mo.id, 1))}>
                 +1 step
               </Btn>
+              <SplitButton id={mo.id} />
             </div>
             <LExact
               label="Slide"
