@@ -46,7 +46,7 @@ Product calls belong to the owner (`docs/owner-decisions.md`); technical calls t
 ## 3. Direction
 
 - **Phase 1, One app** (built 2026-12-02, `docs/phase1/map.md`; it closes when the owner has made a piece, poster and video in it): one transport across Music, Poster and Video; a short menu and a Library; one naming; controls cut (target: a third fewer; final count pending). Cuts were UI only: the file format, engine and share links keep every field.
-- **Phase 2, writing a song is fast** (next; to be mapped with the owner, §15).
+- **Phase 2, writing a song is fast** (in progress: the editor conversion, `docs/phase2/map.md`).
 - **Phase 3:** decide whether to announce it.
 - **Presentation is frozen** (poster, video, watch view, QR, exports) until phase 2 is done. The engine (compiler, sound, renderer, audio exports, live, composer) is the asset; the editor is the weak point.
 - **One focus at a time.** New ideas go to `docs/owner-decisions.md` "Ideas waiting", not into this plan. Each milestone also deletes something. Each phase ends with the owner making something in the app.
@@ -286,6 +286,7 @@ Garbage-collection pauses on the audio thread cause dropouts, especially on Safa
 - Below 900 px wide the layout is player-only (score and scrubber); the watch view works on phones. Tablets get the editor with touch (§11.3b).
 
 ### 11.2 Music editor layout
+**Being replaced in phase 2** (owner's go 2026-12-02): the editor of prototype v9, per `docs/phase2/map.md`. §11.2–§11.3 below describe the old editor until the cut-over rewrites them.
 - **Top bar:** Play, Loop, time / length, the chord · key · lines sounding / all lines, the title, Undo/Redo, Menu.
 - **Timeline** on one time axis, under one playhead: the ruler (seek; loop band on its top strip; the end handle), the score canvas, then the lane rows (§6.4) with labels in a left gutter, scrolling inside themselves past a draggable divider.
 - **View bar:** **Add** (the row palette: Chord `C`, Texture `T`, Melody `M`, Level `L`, Sound `S`, Key `K`) and **Next** (chord cards) fill its first row; then the window and Fit, Follow, Snap to beats (with a tempo), **Lines**, **Sound**, **Live** (drawer toggles) and View ▾ (line colours, theme, HUD, Hover sound).
@@ -426,7 +427,7 @@ Every milestone ends with a deployable site and deletes something.
 | M17 Pieces that travel (video in the piece, watch view, pictures and QR that open) | 2026-11-27 | `docs/m17-acceptance.md` |
 | Phase 1 One app (replaced M16) | built 2026-12-02 | `docs/phase1/map.md` "Done when"; the owner makes a piece, poster and video |
 
-**Phase 2, writing a song is fast (next; to be mapped and approved by the owner).** The editor becomes quick to write in: line-level selection (a click selects the moment and the line within it; Delete on a chord note removes that note), step entry (adding something moves the playhead ahead by its length), sane chord defaults (bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands about 4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody and import MIDI, multi-moment editing, sliders with numbers for times, horizontal pan as far as vertical at every zoom, and autoscroll while dragging. Sources: `docs/owner-decisions.md` "Owner notes for phases 1 and 2" and "Direction", and the 90210 editor notes. Bar: 90210's verse made in the editor without code.
+**Phase 2, writing a song is fast (in progress: the editor conversion, `docs/phase2/map.md`, owner's go 2026-12-02; the text below is the original brief).** The editor becomes quick to write in: line-level selection (a click selects the moment and the line within it; Delete on a chord note removes that note), step entry (adding something moves the playhead ahead by its length), sane chord defaults (bugs: Nearest drops chord tones, typed chords spread over the range, the default chord change lands about 4 s late; a Slide preset), tempo changes, chord rhythm, paste a melody and import MIDI, multi-moment editing, sliders with numbers for times, horizontal pan as far as vertical at every zoom, and autoscroll while dragging. Sources: `docs/owner-decisions.md` "Owner notes for phases 1 and 2" and "Direction", and the 90210 editor notes. Bar: 90210's verse made in the editor without code.
 
 **Later, in no order:** the Drift texture; Scala tunings; MIDI CC learn; PWA and offline use; an npm package for `core`; localisation.
 
