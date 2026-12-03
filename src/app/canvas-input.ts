@@ -569,8 +569,9 @@ export function attachKeys(): () => void {
       else redo();
       return;
     }
-    // The poster workspace (M14) has no editor under it: only undo and redo reach here.
-    if (workspaceShown()) return;
+    // The poster workspace (M14) has no editor under it: only undo and redo reach here. The
+    // Music screen (phase 2) has its own keys (ui/music/input.ts).
+    if (workspaceShown() || document.querySelector('.music') !== null) return;
     // ⌘/Ctrl+C, X, V, A (./clipboard).
     if (!e.defaultPrevented && onClipboardKey(e)) return;
     // A key another handler already used (e.g. Escape closing a menu) is not an editor key.
