@@ -147,13 +147,17 @@ const kitOf = (v: VoiceDef, j: number) => KIT.find((k) => k.drum === v.drum) ?? 
 // ------------------------------------------------------------------ grids (drums and pulses)
 /** A grid pulse's one row (all its lines hit together). */
 export const PULSE_ROW = '*';
-/** A click's levels: loud, then soft, then off. */
+/** A grid's levels: a click's loud, a Shift-click's soft. */
 export const LOUD = { drum: HIT, pulse: 1 };
 export const SOFT = { drum: 0.4, pulse: 0.6 };
-/** A cell's next level on a click: off → loud → soft → off. */
-export function nextLevel(v: number, loud: number, soft: number): number {
-  if (!(v > 0)) return loud;
-  return v > soft + 1e-6 ? soft : 0;
+/**
+ * A cell's next level on a click (I2): a hit goes off, an empty cell comes in loud. Shift: a soft
+ * cell goes off, any other comes in soft.
+ */
+export function nextLevel(v: number, loud: number, soft: number, shift = false): number {
+  const on = v > 0;
+  if (shift) return on && v <= soft + 1e-6 ? 0 : soft;
+  return on ? 0 : loud;
 }
 /** A cell's next roll on an Alt-click: one hit → 2 (32nds) → 3 (a triplet) → one hit. */
 export const nextRoll = (r: number | undefined): number => (r === 2 ? 3 : r === 3 ? 0 : 2);
@@ -281,16 +285,75 @@ export function barPattern(dp: DrumPart, i: number, cycle: boolean): string | nu
   if (!n) return null;
   return (cycle ? dp.bars[i % n] : dp.bars[i]) ?? null;
 }
-/** Before an edit of bars up to `b`: a pulse's cycling bars written out to there. */
-function spell(g: GridRef, dp: DrumPart, b: number): void {
+/**
+ * Before an edit of bars up to `b`: a pulse's cycling bars written out through `b` and through
+ * its last bar, so a longer stored cycle never changes what the other bars play (N3).
+ */
+function spell(p: Piece, g: GridRef, dp: DrumPart, b: number): void {
   if (g.pulse === undefined) return;
   const n = dp.bars.length;
-  for (let i = n; i <= b && n > 0; i++) dp.bars[i] = dp.bars[i % n];
+  const m = p.moments.find((x) => x.id === g.pulse);
+  const last = Math.max(b, m?.type === 'pulse' ? pulseBars(p, m) - 1 : 0);
+  for (let i = n; i <= last && n > 0; i++) dp.bars[i] = dp.bars[i % n];
 }
-/** The row a grid's line uses: a drum line's voice id, or a pulse's one row. */
-const rowKey = (g: GridRef, voice: string): string => (g.pulse !== undefined ? PULSE_ROW : voice);
+/** A copy's name: the source's name without its trailing numbers, then the next free number. */
+export function copyName(base: string, used: Iterable<string>): string {
+  const root = base.replace(/(\s+\d+)+$/, '').trim() || 'Beat';
+  const taken = new Set(used);
+  let k = 2;
+  while (taken.has(`${root} ${k}`)) k++;
+  return `${root} ${k}`;
+}
 const loudOf = (g: GridRef) => (g.pulse !== undefined ? LOUD.pulse : LOUD.drum);
 const softOf = (g: GridRef) => (g.pulse !== undefined ? SOFT.pulse : SOFT.drum);
+
+/** True when lines `a` and `b` play the same cells and rolls in every pattern. */
+function sameRows(dp: DrumPart, a: string, b: string): boolean {
+  const eq = (x: number[] | undefined, y: number[] | undefined): boolean => {
+    for (let i = 0; i < STEPS; i++) if ((x?.[i] ?? 0) !== (y?.[i] ?? 0)) return false;
+    return true;
+  };
+  return Object.values(dp.patterns).every(
+    (pat) => eq(pat.rows[a], pat.rows[b]) && eq(pat.rolls?.[a], pat.rolls?.[b]),
+  );
+}
+/**
+ * A drum part's grid rows (I2): each row a lead line followed by its layers, the lines
+ * `dp.layers` puts on it that still play its pattern (a layer that differs is a row of its own).
+ */
+export function drumRows(dp: DrumPart | undefined, ids: readonly string[]): string[][] {
+  const lay = dp?.layers ?? {};
+  const leadOf = (id: string): string | null => {
+    const l = lay[id];
+    return dp && l && l !== id && ids.includes(l) && !lay[l] && sameRows(dp, l, id) ? l : null;
+  };
+  const rows: string[][] = [];
+  for (const id of ids) if (leadOf(id) === null) rows.push([id]);
+  for (const id of ids) {
+    const l = leadOf(id);
+    if (l !== null) rows.find((r) => r[0] === l)?.push(id);
+  }
+  return rows;
+}
+/** The rows an edit of `voice`'s cell writes: its grid row's lines, or a pulse's one row. */
+function rowKeys(p: Piece, g: GridRef, dp: DrumPart, voice: string): string[] {
+  if (g.pulse !== undefined) return [PULSE_ROW];
+  const ids = partVoices(p, g.part).map((v) => v.id);
+  return drumRows(dp, ids).find((r) => r.includes(voice)) ?? [voice];
+}
+/** Sets one cell of the lines in `keys` (level 0 also drops its roll). */
+function setCell(pat: DrumPattern, keys: string[], i: number, level: number): void {
+  for (const k of keys) {
+    const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
+    row[i] = level;
+    const rolls = pat.rolls?.[k];
+    if (!level && rolls?.[i]) {
+      rolls[i] = 0;
+      if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls![k];
+      if (!Object.keys(pat.rolls!).length) delete pat.rolls;
+    }
+  }
+}
 
 /** Bars a..b (0-based, inclusive) play pattern `pid` (null: silent). */
 export const useBeat = (mu: Music, g: GridArg, a: number, b: number, pid: string | null): Piece =>
@@ -298,7 +361,7 @@ export const useBeat = (mu: Music, g: GridArg, a: number, b: number, pid: string
     const r = refOf(g);
     const dp = gridOf(d.p, r);
     if (!dp) return;
-    spell(r, dp, b);
+    spell(d.p, r, dp, b);
     for (let i = a; i <= b; i++) dp.bars[i] = pid;
   });
 /**
@@ -310,14 +373,18 @@ export const ownBeat = (mu: Music, g: GridArg, a: number, b: number): Made =>
     const r = refOf(g);
     const dp = gridOf(d.p, r);
     if (!dp) return '';
-    spell(r, dp, b);
+    spell(d.p, r, dp, b);
     const n = Object.keys(dp.patterns).length;
     let k = n;
     let id = String.fromCharCode(65 + k);
     while (dp.patterns[id]) id = String.fromCharCode(65 + ++k);
     const pid = dp.bars[a];
     const base = pid !== null && pid !== undefined ? dp.patterns[pid] : { name: 'Beat', rows: {} };
-    dp.patterns[id] = { name: `${base?.name ?? 'Beat'} ${n + 1}`, rows: clone(base?.rows ?? {}) };
+    const names = Object.values(dp.patterns).map((x) => x.name);
+    dp.patterns[id] = {
+      name: copyName(base?.name ?? 'Beat', names),
+      rows: clone(base?.rows ?? {}),
+    };
     if (base?.rolls) dp.patterns[id].rolls = clone(base.rolls);
     for (let i = a; i <= b; i++) dp.bars[i] = id;
     return id;
@@ -343,22 +410,65 @@ export const presetBeat = (mu: Music, g: GridArg, pid: string, beat: string): Pi
     if (!pat) return;
     delete pat.rolls;
     if (r.pulse !== undefined) pat.rows[PULSE_ROW] = pulseRow(PULSES[beat] ?? []);
-    else partVoices(d.p, r.part).forEach((v, j) => (pat.rows[v.id] = presetRow(beat, j)));
+    else {
+      const ids = partVoices(d.p, r.part).map((v) => v.id);
+      drumRows(gridOf(d.p, r), ids).forEach((keys, j) =>
+        keys.forEach((k) => (pat.rows[k] = presetRow(beat, j))),
+      );
+    }
   });
-/** A click on step i of a line in pattern `pid`: off → loud → soft → off (every bar using it). */
-export const cycleHit = (mu: Music, g: GridArg, pid: string, voice: string, i: number): Piece =>
+/**
+ * A click on step i of a line in pattern `pid` (every bar using it): a hit goes off, an empty cell
+ * comes in loud; `shift`: soft (a soft cell goes off). A layered row's lines change together.
+ */
+export const cycleHit = (
+  mu: Music,
+  g: GridArg,
+  pid: string,
+  voice: string,
+  i: number,
+  shift = false,
+): Piece =>
   apply(mu, (d) => {
     const r = refOf(g);
-    const pat = gridOf(d.p, r)?.patterns[pid];
-    if (!pat) return;
-    const k = rowKey(r, voice);
-    const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
-    row[i] = nextLevel(row[i] ?? 0, loudOf(r), softOf(r));
-    const rolls = pat.rolls?.[k];
-    if (!row[i] && rolls?.[i]) {
-      rolls[i] = 0;
-      if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls![k];
-      if (!Object.keys(pat.rolls!).length) delete pat.rolls;
+    const dp = gridOf(d.p, r);
+    const pat = dp?.patterns[pid];
+    if (!dp || !pat) return;
+    const keys = rowKeys(d.p, r, dp, voice);
+    const v = pat.rows[keys[0]!]?.[i] ?? 0;
+    setCell(pat, keys, i, nextLevel(v, loudOf(r), softOf(r), shift));
+  });
+/** The level a click (or Shift-click) on a cell gives it; a paint drag gives every cell this. */
+export function clickedLevel(
+  p: Piece,
+  g: GridArg,
+  pid: string,
+  voice: string,
+  i: number,
+  shift = false,
+): number {
+  const r = refOf(g);
+  const dp = gridOf(p, r);
+  if (!dp) return 0;
+  const k = rowKeys(p, r, dp, voice)[0]!;
+  return nextLevel(dp.patterns[pid]?.rows[k]?.[i] ?? 0, loudOf(r), softOf(r), shift);
+}
+/** A paint drag (I2): each cell (pattern, step) of `voice`'s row set to `level`. */
+export const paintHits = (
+  mu: Music,
+  g: GridArg,
+  voice: string,
+  cells: readonly { pid: string; i: number }[],
+  level: number,
+): Piece =>
+  apply(mu, (d) => {
+    const r = refOf(g);
+    const dp = gridOf(d.p, r);
+    if (!dp) return;
+    const keys = rowKeys(d.p, r, dp, voice);
+    for (const c of cells) {
+      const pat = dp.patterns[c.pid];
+      if (pat) setCell(pat, keys, c.i, level);
     }
   });
 /** The BEAT row's click (kept name): `cycleHit`. */
@@ -367,17 +477,20 @@ export const toggleHit = cycleHit;
 export const rollHit = (mu: Music, g: GridArg, pid: string, voice: string, i: number): Piece =>
   apply(mu, (d) => {
     const r = refOf(g);
-    const pat = gridOf(d.p, r)?.patterns[pid];
-    if (!pat) return;
-    const k = rowKey(r, voice);
-    const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
-    const rolls = ((pat.rolls ??= {})[k] ??= Array<number>(STEPS).fill(0));
-    if (!((row[i] ?? 0) > 0)) {
-      row[i] = loudOf(r);
-      rolls[i] = 2;
-    } else rolls[i] = nextRoll(rolls[i]);
-    if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls[k];
-    if (!Object.keys(pat.rolls).length) delete pat.rolls;
+    const dp = gridOf(d.p, r);
+    const pat = dp?.patterns[pid];
+    if (!dp || !pat) return;
+    const keys = rowKeys(d.p, r, dp, voice);
+    const lead = pat.rows[keys[0]!]?.[i] ?? 0;
+    const next = lead > 0 ? nextRoll(pat.rolls?.[keys[0]!]?.[i]) : 2;
+    for (const k of keys) {
+      const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
+      const rolls = ((pat.rolls ??= {})[k] ??= Array<number>(STEPS).fill(0));
+      if (!((row[i] ?? 0) > 0)) row[i] = loudOf(r);
+      rolls[i] = next;
+      if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls[k];
+    }
+    if (!Object.keys(pat.rolls ?? {}).length) delete pat.rolls;
   });
 export const nameBeat = (mu: Music, g: GridArg, pid: string, name: string): Piece =>
   apply(mu, (d) => {
@@ -525,6 +638,18 @@ export const makeDrums = (mu: Music, parts: string[]): Made =>
     }
     const dp: DrumPart = { patterns, bars };
     if (Object.keys(decay).length) dp.decay = decay;
+    // a channel's lines that hit together are layers of its first line: one grid row (I2)
+    const layers: Record<string, string> = {};
+    const same = (a: number[][] | undefined, b: number[][] | undefined): boolean =>
+      JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+    for (const part of chosen) {
+      const ids = [...from].filter(([, x]) => x === part).map(([id]) => id);
+      const lead = ids[0];
+      for (const id of ids.slice(1))
+        if (lead && same(rows.get(id), rows.get(lead)) && same(rolls.get(id), rolls.get(lead)))
+          layers[id] = lead;
+    }
+    if (Object.keys(layers).length) dp.layers = layers;
     p.drums = { ...p.drums, [name]: dp };
     return name;
   });

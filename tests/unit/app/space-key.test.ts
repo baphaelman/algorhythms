@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isSpace,
+  popoverControl,
   setSurfaceSpace,
   spaceKey,
   surfaceSpace,
@@ -178,5 +179,46 @@ describe('setSurfaceSpace', () => {
     expect(surfaceSpace()).toBe(b);
     offB();
     expect(surfaceSpace()).toBeNull();
+  });
+});
+
+describe('Space inside an open popover or picker (I2)', () => {
+  const inside = (tagName: string, type = '', role: string | null = null, pop = true) => ({
+    ...el(tagName, type),
+    getAttribute: (n: string) => (n === 'role' ? role : null),
+    closest: () => (pop ? {} : null),
+  });
+  it('a checkbox, radio, button or menu item there works the control', () => {
+    for (const t of [
+      inside('input', 'checkbox'),
+      inside('input', 'radio'),
+      inside('button'),
+      inside('div', '', 'menuitem'),
+      inside('li', '', 'option'),
+    ]) {
+      expect(popoverControl(t)).toBe(true);
+      const held = fresh();
+      expect(spaceKey(down(t), held, EDITOR)).toEqual({ consume: false, toggle: false });
+      expect(spaceKey(up(t), held, EDITOR)).toEqual({ consume: false, toggle: false });
+      expect(held.down).toBe(false);
+    }
+  });
+  it('outside a popover, and a slider or list inside one, still play', () => {
+    for (const t of [
+      inside('button', '', null, false),
+      inside('input', 'checkbox', null, false),
+      inside('input', 'range'),
+      inside('select'),
+      inside('div'),
+      el('button'),
+      BODY,
+    ]) {
+      expect(popoverControl(t)).toBe(false);
+    }
+    const held = fresh();
+    expect(spaceKey(down(inside('input', 'range')), held, PLAYER)).toEqual({
+      consume: true,
+      toggle: true,
+    });
   });
 });

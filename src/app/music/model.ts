@@ -92,13 +92,14 @@ export const isDrumPart = (p: Piece, part: string): boolean =>
   p.voices.some((v) => (v.part ?? '') === part && !!v.drum);
 /**
  * A channel that only plays melodies, so Song chords don't land on it: marked (`melody: true`),
- * or (H3, unmarked older pieces) one line that no chord moment touches. `melody: false` marks a
- * channel that follows chords whatever it holds (+ Channel's chord kinds, Chords from).
+ * or (H3; I2: whatever its line count) an unmarked channel that no chord moment touches. `melody:
+ * false` marks a channel that follows chords whatever it holds (+ Channel's chord kinds, Chords
+ * from). Drum channels are neither (`isDrumPart`). Read only by the editor: compiling is unchanged.
  */
 export function melodyOnly(p: Piece, part: string): boolean {
   const vs = p.voices.filter((v) => (v.part ?? '') === part);
   if (vs.some((v) => v.melody === true)) return true;
-  if (vs.length !== 1 || vs.some((v) => v.melody === false || !!v.drum)) return false;
+  if (!vs.length || vs.some((v) => v.melody === false || !!v.drum)) return false;
   return !p.moments.some(
     (m) =>
       CHORD_ROW.has(m.type) && m.drums === undefined && partsOf(p, m.target, [part]).includes(part),

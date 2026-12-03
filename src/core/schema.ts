@@ -69,6 +69,12 @@ const DrumPartSchema = z.looseObject({
     .record(z.string(), z.number().min(0))
     .optional()
     .describe("Hit fall time per line (voice id → s); absent: the kit piece's."),
+  layers: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      'Editor: layered lines (voice id → the line it layers on); shown and edited as one row while they hit together. Playback ignores it.',
+    ),
 });
 const id = z.string().min(1);
 

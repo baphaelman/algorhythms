@@ -18,6 +18,7 @@ import { attachBoardInput, attachMusicKeys, zoom, zoomFit } from './input';
 import { musicModel } from './model';
 import { attachMidiDrop } from './MidiImport';
 import { MusicPanel } from './Panel';
+import { usePopoverPlace } from '../popover-place';
 import './music.css';
 
 /**
@@ -61,7 +62,15 @@ export function MusicScreen() {
     };
     el.addEventListener('focus', onFocus);
     el.addEventListener('blur', onBlur);
+    // The board's frame clips and never scrolls: focusing something laid over it (Tab into the
+    // channel list) must not shift the board under its own hit-testing.
+    const wrap = el.parentElement;
+    const unscroll = (): void => {
+      if (wrap && (wrap.scrollTop || wrap.scrollLeft)) wrap.scrollTo(0, 0);
+    };
+    wrap?.addEventListener('scroll', unscroll);
     return () => {
+      wrap?.removeEventListener('scroll', unscroll);
       el.removeEventListener('focus', onFocus);
       el.removeEventListener('blur', onBlur);
       unpinch();
@@ -156,7 +165,7 @@ export function MusicScreen() {
               type="button"
               aria-pressed={hz}
               data-testid="music-hz"
-              title="Hz on the pitch guides"
+              title="Hz on the pitch guides and at the playhead"
               onClick={() => setHz(!hz)}
             >
               Hz
@@ -197,6 +206,33 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
   const [adding, setAdding] = useState(false);
   /** Make drums: the channels picked to become one kit (null: the picker is closed). */
   const [kit, setKit] = useState<string[] | null>(null);
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const addMenu = useRef<HTMLDivElement>(null);
+  usePopoverPlace(adding, addBtn, addMenu);
+  useEffect(() => {
+    if (!adding) return;
+    // Capture phase, before the board's keys; preventDefault marks the Escape used.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAdding(false);
+      setKit(null);
+      addBtn.current?.focus();
+    };
+    const onPointer = (e: PointerEvent): void => {
+      const t = e.target as Node;
+      if (addMenu.current?.contains(t) || addBtn.current?.contains(t)) return;
+      setAdding(false);
+      setKit(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, [adding]);
   const m = musicModel(piece, compiled);
   const kitFrom = m.channels.filter((c) => !c.drum);
   const fp = focusPart(m, focus);
@@ -247,8 +283,10 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
         );
       })}
       <button
+        ref={addBtn}
         type="button"
         className="m-addpart"
+        aria-haspopup="menu"
         aria-expanded={adding}
         onClick={() => {
           setAdding(!adding);
@@ -258,7 +296,7 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
         + Channel
       </button>
       {adding && (
-        <div className="m-addmenu" role="menu">
+        <div ref={addMenu} className="m-addmenu" role="menu" data-testid="music-add-menu">
           {Object.entries(CHANNEL_KINDS).map(([k, d]) => (
             <button
               key={k}

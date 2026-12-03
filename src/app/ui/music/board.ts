@@ -37,6 +37,7 @@ import {
   barPattern,
   barSec,
   blockRamp,
+  drumRows,
   hasTempo,
   keyAtT,
   pName,
@@ -234,7 +235,7 @@ function layout(W: number, H: number, m: MusicModel, focus: string | null): void
     rows.push({ id: 'rhythm', label: 'Rhythm', h: grid ? 14 + GRID_H : 14 });
     rows.push({ id: 'level', label: 'Volume', h: 24 });
     if (ch.drum && hasTempo(m.mu.piece)) {
-      rows.push({ id: 'beat', label: 'Beat', h: 16 + ch.voices.length * 9 });
+      rows.push({ id: 'beat', label: 'Beat', h: 16 + beatLines(ch).length * 9 });
     }
   }
   if (m.mu.model.other.length) rows.push({ id: 'other', label: 'Other', h: 14 });
@@ -800,7 +801,8 @@ function drawPulseGrid(
       kind: 'pulseBar',
       data: { part: ch.part, id: mo.id, bar: i, t: t0 },
       cursor: 'pointer',
-      tip: pat ? `Rhythm bar ${i + 1} · ${pid} · ${pat.name}` : `Rhythm bar ${i + 1} · silent`,
+      // the ruler's bar number
+      tip: `Bar ${Math.floor((t0 + 0.002) / bs) + 1} · ${pat ? `${pid} · ${pat.name}` : 'silent'}`,
     });
     if (!pat) continue;
     const steps = pat.rows[PULSE_ROW] ?? [];
@@ -831,7 +833,17 @@ function drawPulseGrid(
   }
 }
 
-/** The BEAT row: each bar's pattern, and under it the hits of each drum line (click cycles). */
+/** The BEAT row's lines: each a lead line and its layers (one row while they hit together). */
+function beatLines(ch: { part: string; voices: number[] }): string[][] {
+  const { piece } = usePlayer.getState();
+  const ids = ch.voices.map((vi) => piece.voices[vi]?.id ?? '');
+  return drumRows(piece.drums?.[ch.part], ids);
+}
+
+/**
+ * The BEAT row: each bar's pattern, and under it the hits of each drum line (a click turns a cell
+ * on or off, Shift soft; a drag paints). Layered lines share one row.
+ */
 function drawBeatRow(
   g: CanvasRenderingContext2D,
   k: StripColors,
@@ -849,6 +861,7 @@ function drawBeatRow(
   );
   const selBars = sel?.kind === 'beat' && sel.part === ch.part ? sel : null;
   const col = ch.color || k.accent;
+  const lines = beatLines(ch);
   for (let i = 0; i < nb; i++) {
     const a = X(i * bs);
     const z = X((i + 1) * bs);
@@ -887,8 +900,7 @@ function drawBeatRow(
       tip: pat ? `Bar ${i + 1} · ${pid} · ${pat.name}` : `Bar ${i + 1} · no beat`,
     });
     if (!pat) continue;
-    ch.voices.forEach((vi, j) => {
-      const vid = piece.voices[vi]?.id ?? '';
+    lines.forEach(([vid = ''], j) => {
       const steps = pat.rows[vid] ?? [];
       const rolls = pat.rolls?.[vid] ?? [];
       const y = r.y + 16 + j * 9;
@@ -909,9 +921,13 @@ function drawBeatRow(
       });
     });
   }
-  ch.voices.forEach((vi, j) => {
-    const n = piece.voices[vi]?.name ?? 'drum';
-    drawGutter(g, [n, n.slice(0, 5)], 4, B.G - 8, r.y + 19 + j * 9, k.ink2, '8.5px');
+  lines.forEach((ids, j) => {
+    const n = piece.voices.find((v) => v.id === ids[0])?.name ?? 'drum';
+    const lab =
+      ids.length > 1
+        ? [`${n} · layers: ${ids.length}`, `${n} ×${ids.length}`, n.slice(0, 5)]
+        : [n, n.slice(0, 5)];
+    drawGutter(g, lab, 4, B.G - 8, r.y + 19 + j * 9, k.ink2, '8.5px');
   });
 }
 

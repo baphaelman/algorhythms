@@ -1,5 +1,5 @@
 /**
- * Phase 2 H3 on the Music screen: a chord channel's Pulse grid (cells cycle loud, soft, off; a bar
+ * Phase 2 H3 on the Music screen: a chord channel's Pulse grid (a click on or off, I2: Shift soft; a bar
  * made its own), rolls (Alt-click) on the grid and the BEAT row, Make drums from channels, a
  * Volume point's Ramp in beats, Fade in and exact At, and a melody's Re-strike switch. Nothing
  * plays (no Play), so it runs on every engine.
@@ -104,7 +104,7 @@ const click = async (page: Page, p: Pt, alt = false): Promise<void> => {
 const pulse = async (page: Page): Promise<Mo> =>
   (await piece(page)).moments.find((m) => m.type === 'pulse' && m.beat)!;
 
-test('a Pulse grid on a chord channel: cells cycle loud, soft, off; Alt-click rolls; a bar of its own', async ({
+test('a Pulse grid on a chord channel: a click on or off, Shift soft; Alt-click rolls; a bar of its own', async ({
   page,
 }) => {
   await newSong(page, ['pad']);
@@ -121,11 +121,17 @@ test('a Pulse grid on a chord channel: cells cycle loud, soft, off; Alt-click ro
       s,
     ] as const);
   const row = async (pid = 'A') => (await pulse(page)).beat!.patterns[pid]!.rows['*']!;
-  // step 2 (the second 16th): off → loud → soft → off
+  // step 2 (the second 16th): off → loud → off (I2); Shift-click: soft
   await click(page, await cell(1, 2));
   expect(await undoLabel(page)).toBe('Hit');
   expect((await row())[1]).toBe(1);
   await click(page, await cell(1, 2));
+  expect((await row())[1]).toBe(0);
+  const c2 = await cell(1, 2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(c2.x, c2.y);
+  await page.keyboard.up('Shift');
+  await settle(page);
   expect((await row())[1]).toBe(0.6);
   await click(page, await cell(1, 2));
   expect((await row())[1]).toBe(0);

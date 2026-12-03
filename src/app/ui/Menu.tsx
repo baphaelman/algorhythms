@@ -80,6 +80,7 @@ export function Menu({ view = false }: { view?: boolean }) {
       {open && (
         <div
           className="menu-panel kit-look"
+          data-popover=""
           id={panelId}
           role="group"
           aria-label="Menu"
@@ -330,7 +331,11 @@ function MusicHelp() {
   return (
     <>
       <h2>Playing</h2>
-      <Shortcuts list={[[['Space'], 'Play or pause']]} />
+      <Shortcuts
+        list={[
+          [['Space'], 'Play or pause (in an open menu or picker: works the focused button or box)'],
+        ]}
+      />
       <h2>The board</h2>
       <Shortcuts
         testId="editor-shortcuts"
@@ -344,11 +349,16 @@ function MusicHelp() {
           ],
           ['Double-click the sections band', 'Name a section'],
           ['Click the Rhythm row', 'Add a rhythm (with a tempo: a grid of 16 cells a bar)'],
-          ['Click a grid cell', 'BEAT row or a Pulse grid: loud, then soft, then off'],
+          ['Click a grid cell', 'BEAT row or a Pulse grid: on (loud) or off'],
+          ['Shift-click a grid cell', 'Soft (again: off)'],
+          ['Drag across grid cells', 'Paint: every cell crossed takes the first one’s new state'],
           ['Alt-click a grid cell', 'Split it into a roll: 2 hits, then 3, then 1'],
           ['Click a grid bar’s name', 'Pick the bar (drag: several); share or own its pattern'],
           ['Click the Volume row', 'Add a volume point; its panel has At, Ramp and Fade in'],
-          ['+ Channel → Drums from channels…', 'Make picked channels the lines of one kit'],
+          [
+            '+ Channel → Drums from channels…',
+            'Make picked channels the lines of one kit; a channel’s lines that hit together stay one row (layers: 2), edited together',
+          ],
           [['Tab'], 'Into the board (and on to the panel)'],
           [['←', '→'], 'The previous or next chord on a strip, or note on a line'],
           [['↑', '↓'], 'The strip or line above or below'],
@@ -358,7 +368,7 @@ function MusicHelp() {
           [['↑', '↓'], 'On a melody’s note: a step in the key (Shift: an octave)'],
           [
             ['D'],
-            'Draw melodies: drag for notes, click for one note (Shift: any semitone; Alt: erase); V or Esc: Select',
+            'Draw melodies: drag for notes (each cell takes the pitch where you cross its middle), click for one note (Shift: any semitone; Alt: erase); V or Esc: Select',
           ],
           [['1', '–', '5'], 'Draw’s note length'],
           ['Draw near a melody', 'Within 2 bars after its end, the notes extend it'],
