@@ -68,18 +68,40 @@ export function MusicScreen() {
             <LiveToggle />
           </div>
           <MiniBar label="Zoom">
-            <button type="button" onClick={() => zoom(1 / 1.6)} aria-label="Zoom out" title="Zoom out (⌘−)">
+            <button
+              type="button"
+              onClick={() => zoom(1 / 1.6)}
+              aria-label="Zoom out"
+              title="Zoom out (⌘−)"
+            >
               −
             </button>
-            <button type="button" aria-pressed={fit} onClick={zoomFit} title="The whole song (⌘0)" data-testid="music-fit">
+            <button
+              type="button"
+              aria-pressed={fit}
+              onClick={zoomFit}
+              title="The whole song (⌘0)"
+              data-testid="music-fit"
+            >
               Fit
             </button>
-            <button type="button" onClick={() => zoom(1.6)} aria-label="Zoom in" title="Zoom in (⌘+)">
+            <button
+              type="button"
+              onClick={() => zoom(1.6)}
+              aria-label="Zoom in"
+              title="Zoom in (⌘+)"
+            >
               +
             </button>
           </MiniBar>
           <MiniBar label="View">
-            <button type="button" aria-pressed={hz} data-testid="music-hz" title="Hz on the pitch guides" onClick={() => setHz(!hz)}>
+            <button
+              type="button"
+              aria-pressed={hz}
+              data-testid="music-hz"
+              title="Hz on the pitch guides"
+              onClick={() => setHz(!hz)}
+            >
               Hz
             </button>
             <button
@@ -126,7 +148,11 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
         const solo = vs.some((v) => v.solo);
         const on = (sel?.kind === 'channel' && sel.part === c.part) || c.part === fp;
         return (
-          <div key={c.part} className={on ? 'm-trk on' : 'm-trk'} style={{ '--c': c.color } as React.CSSProperties}>
+          <div
+            key={c.part}
+            className={on ? 'm-trk on' : 'm-trk'}
+            style={{ '--c': c.color } as React.CSSProperties}
+          >
             <button
               type="button"
               className="m-cname"
@@ -160,7 +186,12 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
           </div>
         );
       })}
-      <button type="button" className="m-addpart" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+      <button
+        type="button"
+        className="m-addpart"
+        aria-expanded={adding}
+        onClick={() => setAdding(!adding)}
+      >
         + Channel
       </button>
       {adding && (
@@ -178,7 +209,8 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
             >
               {d.name}
               <small>
-                {d.melody ? 'melodies' : d.lines > 1 ? `chords, ${d.lines} lines` : 'one line'} · {d.timbre}
+                {d.melody ? 'melodies' : d.lines > 1 ? `chords, ${d.lines} lines` : 'one line'} ·{' '}
+                {d.timbre}
               </small>
             </button>
           ))}

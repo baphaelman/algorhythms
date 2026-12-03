@@ -181,14 +181,26 @@ function SongPanel() {
           ))}
         </div>
       </Section>
-      <Section title="Tempo" extra={tempo ? 'the grid; moments stay in seconds' : 'free time'} testId="song-tempo">
+      <Section
+        title="Tempo"
+        extra={tempo ? 'the grid; moments stay in seconds' : 'free time'}
+        testId="song-tempo"
+      >
         {bpm !== undefined && (
           <div className="m-stepper">
-            <button type="button" aria-label="Slower" onClick={() => musicEdit('Tempo', (x) => setTempo(x, bpm - 1))}>
+            <button
+              type="button"
+              aria-label="Slower"
+              onClick={() => musicEdit('Tempo', (x) => setTempo(x, bpm - 1))}
+            >
               −
             </button>
             <span>{bpm} bpm</span>
-            <button type="button" aria-label="Faster" onClick={() => musicEdit('Tempo', (x) => setTempo(x, bpm + 1))}>
+            <button
+              type="button"
+              aria-label="Faster"
+              onClick={() => musicEdit('Tempo', (x) => setTempo(x, bpm + 1))}
+            >
               +
             </button>
           </div>
@@ -205,11 +217,19 @@ function SongPanel() {
       </Section>
       <Section title="Length" extra="the song’s own setting" testId="song-length">
         <div className="m-stepper">
-          <button type="button" aria-label="Shorter" onClick={() => musicEdit('Length', (x) => addLength(x, -1))}>
+          <button
+            type="button"
+            aria-label="Shorter"
+            onClick={() => musicEdit('Length', (x) => addLength(x, -1))}
+          >
             −
           </button>
           <span>{tempo ? `${len} bars · ${num(end, 1)} s` : `${num(end, 1)} s`}</span>
-          <button type="button" aria-label="Longer" onClick={() => musicEdit('Length', (x) => addLength(x, 1))}>
+          <button
+            type="button"
+            aria-label="Longer"
+            onClick={() => musicEdit('Length', (x) => addLength(x, 1))}
+          >
             +
           </button>
         </div>
@@ -239,10 +259,21 @@ function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
           ['Lines', String(ch.voices.length)],
           ['Sound', v0.timbre],
           ['Range', `${pName(v0.range[0], piece.key)}–${pName(v0.range[1], piece.key)}`],
-          ['Chords', ch.drum ? 'drums: fixed pitches' : from === 'own' ? 'its own strip' : from === 'song' ? 'the Song strip' : 'melodies only'],
+          [
+            'Chords',
+            ch.drum
+              ? 'drums: fixed pitches'
+              : from === 'own'
+                ? 'its own strip'
+                : from === 'song'
+                  ? 'the Song strip'
+                  : 'melodies only',
+          ],
         ]}
       />
-      <p className="m-note">Click one of its lines to pick a note; its Rhythm and Volume rows are under the score.</p>
+      <p className="m-note">
+        Click one of its lines to pick a note; its Rhythm and Volume rows are under the score.
+      </p>
     </>
   );
 }
@@ -280,7 +311,9 @@ function NotePanel({ sel, m }: { sel: Extract<MusicSel, { kind: 'note' }>; m: Mu
         kv={[
           ['Line', `${ch?.name ?? ''} · L${li}`],
           ['Owned by', `${owner} · ${atWords(piece, mo.at)}`],
-          ...(h ? ([['Held', `${atWords(piece, h.a)} · ${holds(h.b - h.a)}`]] as [string, string][]) : []),
+          ...(h
+            ? ([['Held', `${atWords(piece, h.a)} · ${holds(h.b - h.a)}`]] as [string, string][])
+            : []),
         ]}
       />
       {mo.type === 'chord' && (
@@ -337,7 +370,10 @@ function SpanPanel({ a, b }: { a: number; b: number }) {
         title={`${atWords(piece, a)} → ${atWords(piece, b)}`}
         kv={[
           ['Length', `${num(b - a)} s`],
-          ['Moments', String(piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length)],
+          [
+            'Moments',
+            String(piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length),
+          ],
         ]}
       />
     </>

@@ -65,9 +65,15 @@ export function blockLabel(score: CompiledScore, m: Moment, t: number): string {
     case 'unison':
       return typeof m.pitch === 'number' ? pName(m.pitch, key) + ' unison' : 'unison';
     case 'shift':
-      return m.seq?.length ? 'steps' : `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`;
+      return m.seq?.length
+        ? 'steps'
+        : `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`;
     case 'spread':
-      return m.factor < 0 ? 'upside down' : m.factor > 1 ? `wider ×${num(m.factor)}` : `closer ×${num(m.factor)}`;
+      return m.factor < 0
+        ? 'upside down'
+        : m.factor > 1
+          ? `wider ×${num(m.factor)}`
+          : `closer ×${num(m.factor)}`;
     case 'split':
       return `split +${m.count ?? ''}`;
     case 'merge':

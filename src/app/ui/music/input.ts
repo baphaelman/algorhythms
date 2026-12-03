@@ -34,7 +34,8 @@ const playing = (): boolean => usePlayer.getState().transport.status === 'playin
 export function auditionSel(sel: MusicSel, pitch?: number): void {
   if (playing() || !sel) return;
   if (sel.kind === 'moment') auditionMoment(sel.id);
-  else if (sel.kind === 'note' && pitch !== undefined) audition([{ voice: sel.voice, pitch }], sel.t);
+  else if (sel.kind === 'note' && pitch !== undefined)
+    audition([{ voice: sel.voice, pitch }], sel.t);
 }
 
 /** The shared range (the loop region, shown on every screen's ruler); looping stays as it was. */
@@ -45,7 +46,10 @@ function setRange(a: number, b: number): void {
 }
 
 /** Attaches the board's pointer and wheel handlers; returns the detach function. */
-export function attachBoardInput(canvas: HTMLCanvasElement, onTip: (text: string | null, x: number, y: number) => void): () => void {
+export function attachBoardInput(
+  canvas: HTMLCanvasElement,
+  onTip: (text: string | null, x: number, y: number) => void,
+): () => void {
   const pt = (e: PointerEvent | MouseEvent | WheelEvent): { x: number; y: number } => {
     const r = canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -275,4 +279,3 @@ function escapeTo(s: MusicSel): MusicSel {
   }
   return null;
 }
-

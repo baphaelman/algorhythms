@@ -71,7 +71,9 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
   const glide = { ...piece.defaults.glide, ...mo.glide };
   const plays =
     strip.id === 'song'
-      ? blk.ids.map((x) => singlePart(piece, piece.moments.find((y) => y.id === x)?.target) ?? 'all').join(', ')
+      ? blk.ids
+          .map((x) => singlePart(piece, piece.moments.find((y) => y.id === x)?.target) ?? 'all')
+          .join(', ')
       : strip.label;
   const voicing =
     mo.type === 'chord'
@@ -82,7 +84,14 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
   const bass = pk ? (pk.bass ?? pk.root) : -1;
   return (
     <>
-      <Crumbs items={[['Song', null], ...(strip.id === 'song' ? [] : ([[strip.label, { kind: 'channel', part: strip.id }]] as const))]} />
+      <Crumbs
+        items={[
+          ['Song', null],
+          ...(strip.id === 'song'
+            ? []
+            : ([[strip.label, { kind: 'channel', part: strip.id }]] as const)),
+        ]}
+      />
       <Head
         kind="Chord"
         tag={`${strip.id === 'song' ? 'SONG' : strip.label.toUpperCase()} ${n(bi + 1)}/${n(strip.blocks.length)}`}
@@ -104,7 +113,13 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
           ['Voicing', voicing],
         ]}
       />
-      <Section title="Chord matrix" extra={prevPk ? `NEXT: usual after ${m.blockLabel(prev!.m, prev!.at)}` : 'chords of the key'} testId="chord-matrix">
+      <Section
+        title="Chord matrix"
+        extra={
+          prevPk ? `NEXT: usual after ${m.blockLabel(prev!.m, prev!.at)}` : 'chords of the key'
+        }
+        testId="chord-matrix"
+      >
         <div className="m-matrix">
           {chordMatrix(key, prevPk).map((c) => {
             const on = !!pk && pk.root === c.pick.root && pk.q === c.pick.q && pk.bass == null;
@@ -181,7 +196,13 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
               aria-pressed={bass === i}
               disabled={!pk}
               data-bass={i}
-              title={pk ? (i === pk.root ? 'Root in the bass' : `${r} in the bass`) : 'Pick a chord first'}
+              title={
+                pk
+                  ? i === pk.root
+                    ? 'Root in the bass'
+                    : `${r} in the bass`
+                  : 'Pick a chord first'
+              }
               onClick={() => {
                 if (musicEdit('Bass', (x) => setBass(x, id, i)) !== null) hear(id);
               }}
@@ -200,7 +221,8 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
           }}
         />
         <p className="m-note">
-          {count === null ? 'As before. ' : ''}1 is one note. More lines bloom out of it; fewer fold back, merging where they meet.
+          {count === null ? 'As before. ' : ''}1 is one note. More lines bloom out of it; fewer fold
+          back, merging where they meet.
         </p>
       </Section>
       <Section title="Shape" extra={`now: ${shapeOf(mo)}`} testId="chord-shape">
@@ -221,7 +243,13 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
       </Section>
       <Section
         title="Arrive"
-        extra={arrive === 'land' ? 'lands on its time' : arrive === 'float' ? 'slow, staggered from its time' : 'starts at its time'}
+        extra={
+          arrive === 'land'
+            ? 'lands on its time'
+            : arrive === 'float'
+              ? 'slow, staggered from its time'
+              : 'starts at its time'
+        }
         testId="chord-arrive"
       >
         <Seg<Arrive>

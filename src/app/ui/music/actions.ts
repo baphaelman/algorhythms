@@ -96,7 +96,10 @@ export const musicActions = {
       const prev = strip && b ? strip.blocks[strip.blocks.indexOf(b) - 1] : undefined;
       const ok = b
         ? musicEdit('Remove chord', (x) => deleteBlock(x, s.id))
-        : musicEdit('Remove', (x) => ({ ...x.piece, moments: x.piece.moments.filter((m) => m.id !== s.id) }));
+        : musicEdit('Remove', (x) => ({
+            ...x.piece,
+            moments: x.piece.moments.filter((m) => m.id !== s.id),
+          }));
       if (ok !== null) selectMusic(prev ? { kind: 'moment', id: prev.ids[0]! } : null);
     }
   },

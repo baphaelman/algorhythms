@@ -59,11 +59,25 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
         ],
       ];
     }
-    return [(kind ?? '').toUpperCase(), [[[], 'settings in the panel'], [['⌫'], 'remove'], [['Esc'], 'back']]];
+    return [
+      (kind ?? '').toUpperCase(),
+      [
+        [[], 'settings in the panel'],
+        [['⌫'], 'remove'],
+        [['Esc'], 'back'],
+      ],
+    ];
   }
   if (sel?.kind === 'span') return ['SPAN', [[['Esc'], 'song']]];
   if (sel?.kind === 'channel') {
-    return ['CHANNEL', [[[], 'click a line to pick a note'], [[], 'its rows are under the score'], [['Esc'], 'song']]];
+    return [
+      'CHANNEL',
+      [
+        [[], 'click a line to pick a note'],
+        [[], 'its rows are under the score'],
+        [['Esc'], 'song'],
+      ],
+    ];
   }
   return [
     'READY',

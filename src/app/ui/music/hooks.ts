@@ -66,11 +66,23 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
     return { x: Math.round(r.left + x), y: Math.round(r.top + y) };
   };
   const findStrip = (name: string) =>
-    B.model?.strips.find((s) => s.id.toLowerCase() === name.toLowerCase() || s.label.toLowerCase() === name.toLowerCase());
+    B.model?.strips.find(
+      (s) =>
+        s.id.toLowerCase() === name.toLowerCase() || s.label.toLowerCase() === name.toLowerCase(),
+    );
   const findChannel = (name: string) =>
-    B.model?.channels.find((c) => c.part.toLowerCase() === name.toLowerCase() || c.name.toLowerCase() === name.toLowerCase());
+    B.model?.channels.find(
+      (c) =>
+        c.part.toLowerCase() === name.toLowerCase() || c.name.toLowerCase() === name.toLowerCase(),
+    );
   const hooks: MusicHooks = {
-    layout: () => ({ score: { ...B.score }, gutter: B.G, strips: B.strips.map((s) => ({ ...s })), start: B.start, window: B.window }),
+    layout: () => ({
+      score: { ...B.score },
+      gutter: B.G,
+      strips: B.strips.map((s) => ({ ...s })),
+      start: B.start,
+      window: B.window,
+    }),
     blocks(strip) {
       const s = findStrip(strip);
       if (!s) throw new Error('No strip ' + strip);
@@ -106,7 +118,10 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       const b = s?.blocks[n - 1];
       const r = B.strips.find((x) => x.id === s?.id);
       if (!s || !b || !r) throw new Error(`No chord ${n} on ${strip}`);
-      return client(Math.max(B.G + 4, X(b.a)) + Math.min(24, Math.max(2, (X(b.z) - X(b.a)) / 2)), r.y + r.h / 2);
+      return client(
+        Math.max(B.G + 4, X(b.a)) + Math.min(24, Math.max(2, (X(b.z) - X(b.a)) / 2)),
+        r.y + r.h / 2,
+      );
     },
     line(channel, line, t) {
       const c = findChannel(channel);
@@ -120,7 +135,9 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
     at: (t, p) => client(X(t), Yp(p)),
     scoreStyle: () => {
       const { piece, view } = usePlayer.getState();
-      const dark = view.theme === 'dark' || (view.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      const dark =
+        view.theme === 'dark' ||
+        (view.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
       return {
         style: boardStyle({
           compiled: usePlayer.getState().compiled,
@@ -133,7 +150,9 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
           t: 0,
           playing: false,
           futureOpacity: 1,
-          bars: piece.view.gridBpm ? { bpm: piece.view.gridBpm, meter: piece.view.meter } : undefined,
+          bars: piece.view.gridBpm
+            ? { bpm: piece.view.gridBpm, meter: piece.view.meter }
+            : undefined,
           hz: useMusic.getState().hz,
         }),
         cam: { start: B.start, window: B.window },

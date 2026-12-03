@@ -388,6 +388,8 @@
 .m-stepper button {
   width: 28px;
   height: 28px;
+  padding: 0;
+  line-height: 1;
   border: 1px solid var(--rule);
   background: none;
   color: var(--ink);

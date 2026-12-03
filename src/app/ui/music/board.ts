@@ -224,7 +224,11 @@ function keyMarks(): KeyMark[] {
   for (let i = 1; i < compiled.keys.length; i++) {
     const t = compiled.keys[i]!.t;
     const m = piece.moments.find((x) => x.type === 'key' && Math.abs(x.at - t) < 1e-6);
-    out.push({ t, id: m?.id ?? null, tip: `Key ${keyName(keyAt(compiled, t))} · ${timeLabel(t, tp)}` });
+    out.push({
+      t,
+      id: m?.id ?? null,
+      tip: `Key ${keyName(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
+    });
   }
   return out;
 }
@@ -236,8 +240,14 @@ function drawBand(g: CanvasRenderingContext2D, k: StripColors, sel: MusicSel): v
   const end = axisEnd();
   const r = loopRegion();
   const range =
-    sel?.kind === 'span' ? { start: sel.a, end: sel.b, live: true } : r ? { start: r.start, end: r.end } : null;
-  B.hits.push(...drawRuler(g, k, ax, 0, BAND.ruler, { end, tempo, range, keys: keyMarks(), hover: B.hover }));
+    sel?.kind === 'span'
+      ? { start: sel.a, end: sel.b, live: true }
+      : r
+        ? { start: r.start, end: r.end }
+        : null;
+  B.hits.push(
+    ...drawRuler(g, k, ax, 0, BAND.ruler, { end, tempo, range, keys: keyMarks(), hover: B.hover }),
+  );
   B.hits.push(
     ...drawSections(g, k, ax, BAND.ruler, BAND.sections, sectionsOf(piece, compiled), {
       until: end,
@@ -254,7 +264,12 @@ function blockForms(full: string): string[] {
   return [...new Set([...wordForms(full), ...(root ? [root] : [])])];
 }
 
-function drawStrips(g: CanvasRenderingContext2D, k: StripColors, m: MusicModel, sel: MusicSel): void {
+function drawStrips(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  m: MusicModel,
+  sel: MusicSel,
+): void {
   const { piece } = usePlayer.getState();
   const byId = new Map(m.strips.map((s) => [s.id, s]));
   const on = selId(sel);
@@ -389,7 +404,8 @@ function drawRows(
     if (!ch) continue;
     const rows = m.rows(ch.part);
     if (r.id === 'rhythm') {
-      if (!rows.rhythm.length) drawLabel(g, 'rhythm', ['Hold'], B.G, B.W, r.y + r.h / 2, k.ink2, '9.5px');
+      if (!rows.rhythm.length)
+        drawLabel(g, 'rhythm', ['Hold'], B.G, B.W, r.y + r.h / 2, k.ink2, '9.5px');
       for (const mo of rows.rhythm) {
         const until = 'until' in mo && typeof mo.until === 'number' ? mo.until : mo.at;
         const a = X(mo.at);
@@ -470,7 +486,12 @@ function drawRows(
   }
 }
 
-function drawOverlays(g: CanvasRenderingContext2D, k: StripColors, m: MusicModel, sel: MusicSel): void {
+function drawOverlays(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  m: MusicModel,
+  sel: MusicSel,
+): void {
   if (sel?.kind !== 'note') return;
   const { compiled } = usePlayer.getState();
   const sc = B.score;

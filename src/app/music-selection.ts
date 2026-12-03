@@ -123,7 +123,10 @@ usePlayer.subscribe((s, prev) => {
   const parts = new Set(s.piece.voices.map((v) => v.part ?? ''));
   const patch: Partial<MusicState> = {};
   if (sel?.kind === 'channel' && !parts.has(sel.part)) patch.sel = null;
-  if ((sel?.kind === 'moment' || sel?.kind === 'note') && !s.piece.moments.some((m) => m.id === sel.id)) {
+  if (
+    (sel?.kind === 'moment' || sel?.kind === 'note') &&
+    !s.piece.moments.some((m) => m.id === sel.id)
+  ) {
     patch.sel = null;
   }
   if (focus !== null && !parts.has(focus)) patch.focus = null;
