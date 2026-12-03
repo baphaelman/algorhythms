@@ -153,10 +153,13 @@ export function stripOrder(m: MusicModel): Strip[] {
   return out;
 }
 
+/** While the song's end drags, the axis holds this length (0: not held), so the end stays under the pointer. */
+export const AXIS = { hold: 0 };
+
 /** The time the board's axis runs to: the score, or the song's end when later. */
 export function axisEnd(): number {
   const { piece, compiled } = usePlayer.getState();
-  return Math.max(compiled.duration, piece.end.at ?? 0, 1e-6);
+  return Math.max(compiled.duration, piece.end.at ?? 0, AXIS.hold, 1e-6);
 }
 
 function layout(W: number, H: number, m: MusicModel, focus: string | null): void {

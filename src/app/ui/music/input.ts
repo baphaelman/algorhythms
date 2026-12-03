@@ -54,6 +54,7 @@ import {
   Py,
   T,
   X,
+  AXIS,
   axisEnd,
   hitAt,
   hitLine,
@@ -328,11 +329,22 @@ export function attachBoardInput(
       }
       case 'end': {
         const drag = musicDrag('Length');
+        AXIS.hold = axisEnd();
+        const release = (): void => {
+          AXIS.hold = 0;
+          redraw();
+        };
         capture(
           e,
           (q) => drag.update((mu) => setEnd(mu, Math.max(0.5, snapAt(T(q.x), alt)))),
-          () => drag.end(),
-          () => drag.cancel(),
+          () => {
+            drag.end();
+            release();
+          },
+          () => {
+            drag.cancel();
+            release();
+          },
         );
         return;
       }
