@@ -1,6 +1,6 @@
 /**
  * M4.5 acceptance (PLAN.md §15): a chord pick or a walk control is heard within 50 ms while
- * playing. On a generated 24-voice piece, playing, this times each edit from the click (the
+ * playing (phase 2: the Music panel's chord matrix and a wander's Re-roll). On a generated 24-voice piece, playing, this times each edit from the click (the
  * event's timestamp) or the `setPiece` call to the engine's `swap` post to the worklet. The
  * worklet applies a swap at its next 128-frame quantum (≤ 3 ms); device output latency is not
  * counted. Chromium only.
@@ -88,8 +88,7 @@ test(
       return out;
     });
 
-    // Clicks in the inspector: a chord pick and a walk step chip.
-    const insp = page.getByTestId('inspector');
+    // Clicks in the Music panel: a chord pick in the matrix and a wander's Re-roll.
     const ids = await page.evaluate(() => {
       const ms = window.__algorhythms!.store.getState().piece.moments as unknown as {
         id: string;
@@ -101,17 +100,13 @@ test(
       };
     });
     await page.evaluate((id) => window.__algorhythms!.actions.select([id]), ids.chord);
-    const keyChords = insp
-      .getByTestId('insp-chord-picker')
-      .getByRole('group', { name: 'From the key' })
-      .getByRole('button');
-    await expect(keyChords.first()).toBeVisible();
-    const uiChord = await timeClicks(page, 8, (i) => keyChords.nth(i % 2 === 0 ? 1 : 3).click());
+    const cells = page.locator('[data-testid=chord-matrix] .m-cell');
+    await expect(cells.first()).toBeVisible();
+    const uiChord = await timeClicks(page, 8, (i) => cells.nth(i % 2 === 0 ? 1 : 3).click());
     await page.evaluate((id) => window.__algorhythms!.actions.select([id]), ids.walk);
-    await insp.getByTestId('insp-texture-more').locator('summary').click();
-    const chip = insp.getByTestId('insp-walk-steps').getByRole('button', { name: '+3' });
-    await expect(chip).toBeEnabled();
-    const uiWalk = await timeClicks(page, 8, () => chip.click());
+    const reroll = page.getByTestId('rhythm-reroll');
+    await expect(reroll).toBeEnabled();
+    const uiWalk = await timeClicks(page, 8, () => reroll.click());
 
     expect(await page.evaluate(() => window.__algorhythms!.engine()!.isPlaying)).toBe(true);
     const result = {
