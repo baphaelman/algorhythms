@@ -126,7 +126,9 @@ describe('gallery looks (O3)', () => {
       it("the video's first frame uses it, for any viewer", () => {
         const a = frameSvg(piece, VIEWERS[0], 0);
         expect(a).toContain(look.paper);
-        expect(a.includes(piece.meta.title)).toBe(look.title);
+        // The readout's top bar names every piece (V-B; it replaces the title HUD readout).
+        expect(a).toContain(piece.meta.title.toUpperCase());
+        void look.title;
         expect(frameSvg(piece, VIEWERS[1], 0)).toBe(a);
         expect(frameSvg(piece, VIEWERS[1], 900)).toBe(frameSvg(piece, VIEWERS[0], 900));
         const cam = cameraPathAt(piece.camera!.keys!, 0)!;

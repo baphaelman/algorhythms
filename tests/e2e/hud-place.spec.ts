@@ -98,6 +98,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   await openExport(page);
   await switchMode(page, 'Video');
+  // The HUD readouts draw with the Readout off (V-B: on by default, it replaces them).
+  await setSwitch(page, 'video-readout', false);
   await ready(page, 6);
 });
 

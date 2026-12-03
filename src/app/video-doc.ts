@@ -50,6 +50,7 @@ export const VIDEO_FIELDS = [
   'videoFadeOut',
   'videoEndCard',
   'videoCredit',
+  'videoReadout',
   'look',
 ] as const satisfies readonly (keyof ExportForm)[];
 
@@ -106,6 +107,7 @@ export function recordFromForm(
   if (form.videoFadeOut > 0) r.fadeOut = form.videoFadeOut;
   if (form.videoEndCard > 0) r.endCard = form.videoEndCard;
   if (form.videoCredit !== END_CREDIT) r.credit = form.videoCredit;
+  if (!form.videoReadout) r.readout = false;
   r.look = lookRecord(form.look, piece, ctx);
   return r;
 }
@@ -210,6 +212,7 @@ export function formWithRecord(form: ExportForm, piece: Piece): ExportForm {
     videoFadeOut: p.videoFadeOut ?? 0,
     videoEndCard: p.videoEndCard ?? 0,
     videoCredit: p.videoCredit ?? END_CREDIT,
+    videoReadout: rec.readout !== false,
     look: p.look ?? DEFAULT_LOOK_FORM,
   };
   // Look keys parseLook doesn't know (the label/line split) pass through as booleans.

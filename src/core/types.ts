@@ -1323,6 +1323,8 @@ export interface PieceVideo {
   endCard?: number;
   /** The end card's credit line (absent = "Made with AlgoRhythms"; '' = none). */
   credit?: string;
+  /** One row: the readout (top bar and bottom row, V-B). Absent = on; stored only when off. */
+  readout?: boolean;
   /**
    * The Look the video draws with, as differences from the export defaults (as `PosterDoc.look`;
    * the theme always resolved). A piece with a poster takes the poster's Look keys over these.

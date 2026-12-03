@@ -37,3 +37,6 @@ gallery/
 # Builder worktrees and alternate e2e build folders
 .claude/worktrees/
 dist-*/
+
+# Video look build media (local only)
+prototype/video-look/build/

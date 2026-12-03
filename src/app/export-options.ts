@@ -254,6 +254,8 @@ export interface ExportForm {
   videoEndCard: VideoEndCard;
   /** The end card's credit line ('' = none). */
   videoCredit: string;
+  /** One row: the readout (top bar and bottom row) in place of the HUD readouts (V-B). */
+  videoReadout: boolean;
   /** The thumbnail's picture. */
   thumbnailAt: ThumbnailAt;
   /** Copy description: add the piece's share link. */
@@ -294,10 +296,13 @@ export interface LookForm extends Omit<
   colours: ColoursForm;
 }
 
-/** EXPORT_LOOK as the dialog holds it (theme: current, every colour the theme's). */
+/**
+ * EXPORT_LOOK as the dialog holds it (theme: current, every colour the theme's), with no
+ * playhead line (the video look, V-B; posters draw none anyway).
+ */
 export const DEFAULT_LOOK_FORM: LookForm = (() => {
   const { hud: _h, lineInk: _i, theme: _t, colors: _c, colours: _o, ...rest } = EXPORT_LOOK;
-  return { ...rest, theme: 'current', colours: DEFAULT_COLOURS };
+  return { ...rest, playhead: false, theme: 'current', colours: DEFAULT_COLOURS };
 })();
 
 export const POSTER_FORMATS: readonly { id: PosterFormat; label: string }[] = [
@@ -434,6 +439,7 @@ export const DEFAULT_EXPORT_FORM: ExportForm = {
   videoFadeOut: 0,
   videoEndCard: 0,
   videoCredit: END_CREDIT,
+  videoReadout: true,
   thumbnailAt: 'frame',
   descriptionLink: false,
   posterFormat: 'png',
@@ -831,8 +837,13 @@ export function videoForm(form: ExportForm, piece: Pick<Piece, 'camera' | 'poste
 }
 
 export function videoOptions(formIn: ExportForm, piece: Piece, ctx: VideoContext): VideoOptions {
-  const form = videoForm(formIn, piece);
+  let form = videoForm(formIn, piece);
   const frame = pieceVideoFrame(piece);
+  // The video look (V-B): One row's lines 'app' (the default) are coloured by part (a line's own
+  // colour first, as Parts does).
+  if (frame === 'row' && form.look.colours.lines === 'app') {
+    form = { ...form, look: { ...form.look, colours: { ...form.look.colours, lines: 'part' } } };
+  }
   const own = lookOf(form, 'video', { ...ctx, parts: partsOf(piece) });
   // One row follows the Layers eyes too (Over the poster draws the poster's layout, which does).
   const look = frame === 'row' ? lookWithGroups(own, piece.poster?.groups) : own;
@@ -866,6 +877,7 @@ export function videoOptions(formIn: ExportForm, piece: Piece, ctx: VideoContext
   const bookends = bookendsOf(form, piece);
   if (bookends) o.bookends = bookends;
   if (form.loudness !== 'off') o.loudness = form.loudness;
+  if (!form.videoReadout) o.readout = false;
   // M15: the frame, and Over the poster's row break and poster (the workspace's options).
   o.frame = frame;
   if (frame === 'poster') {

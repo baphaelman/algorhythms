@@ -232,7 +232,8 @@ test('the choices reach exportVideo; the download plays at the WAV length', asyn
     theme: 'dark',
     hud: false,
     thickness: true,
-    colors: 'pitch',
+    // One row's 'app' lines draw by part (V-B).
+    colors: 'custom',
   });
   expect(req.options.look!.hud).toEqual([]);
   const bytes = [...readFileSync(await download.path())];
@@ -474,7 +475,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
     'look-follow-at': ['80', '80 %'],
   };
   const videoSwitches: Record<string, boolean> = {
-    'look-playhead': true,
+    'look-playhead': false,
     'look-heads-dots': true,
     'look-heads-rings': true,
     'look-heads-hz': true,
@@ -530,7 +531,15 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
     return (await lastRequest(page))!.options;
   };
   const def = await exportNow();
-  expect(def.look).toEqual({ ...EXPORT_LOOK, theme: 'light', hudLayout: {} });
+  // The video look (V-B): no playhead line; One row's lines by part.
+  expect(def.look).toMatchObject({
+    ...EXPORT_LOOK,
+    playhead: false,
+    theme: 'light',
+    hudLayout: {},
+    colors: 'custom',
+    colours: { lines: { kind: 'part' } },
+  });
   expect(def.followAt).toBe(0.8);
 
   // Ahead: 0 hidden, 100 full, between dimmed at that opacity. The playhead default moves to
@@ -559,7 +568,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   // Switches: a click toggles; so does Enter (Space plays the video preview).
   await page.getByTestId('look-playhead').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('look-playhead')).not.toBeChecked();
+  await expect(page.getByTestId('look-playhead')).toBeChecked();
   await openHud(page);
   await tap(page, 'hud-none');
   await setSwitch(page, 'hud-spread', true);
@@ -574,7 +583,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   expect(opts.look).toMatchObject({
     sections: true,
     beats: 'every',
-    playhead: false,
+    playhead: true,
     pulseMarks: false,
     dots: true,
     rings: false,
@@ -594,7 +603,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await openLook(page);
   await expect(page.getByTestId('look-future')).toHaveValue('50');
   await expect(page.getByTestId('look-follow-at')).toHaveValue('62');
-  await expect(page.getByTestId('look-playhead')).not.toBeChecked();
+  await expect(page.getByTestId('look-playhead')).toBeChecked();
   await expect(page.getByTestId('look-heads-rings')).not.toBeChecked();
   await expect(page.getByTestId('look-hud-button')).toHaveText(/2 readouts/);
   await openHud(page);
@@ -612,7 +621,7 @@ test('Look: defaults are EXPORT_LOOK; the controls reach exportVideo; remembered
   await expectPosterDefaults();
   await switchMode(page, 'Video');
   await expect(page.getByTestId('look-future')).toHaveValue('50');
-  await expect(page.getByTestId('look-playhead')).not.toBeChecked();
+  await expect(page.getByTestId('look-playhead')).toBeChecked();
   await expect(page.getByTestId('look-hud-button')).toHaveText(/2 readouts/);
   await addressSettled(page);
   await page.reload();
@@ -660,9 +669,10 @@ test('line colours follow the app by default; By pitch overrides it', async ({ p
     await clickExportForDownload(page);
     return (await lastRequest(page))!.options;
   };
+  // One row draws the default ('app') lines by part (V-B); the poster follows the app.
   const app = await exportNow();
-  expect(app.colors).toBe('ink');
-  expect(app.look!.colors).toBe('ink');
+  expect(app.colors).toBe('custom');
+  expect(app.look!.colours?.lines).toMatchObject({ kind: 'part' });
   expect(app.look!.lineInk).toBeUndefined();
   await inPoster(page, () => chooseSegment(page, 'look-colors', 'By pitch'));
   const pitch = await exportNow();

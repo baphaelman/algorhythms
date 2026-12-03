@@ -75,7 +75,7 @@ const MAKER: ExportForm = {
   videoFadeOut: 1.5,
   videoEndCard: 10,
   videoCredit: '',
-  look: { ...DEFAULT_LOOK_FORM, theme: 'current', glow: 0.4, playhead: false, future: 'full' },
+  look: { ...DEFAULT_LOOK_FORM, theme: 'current', glow: 0.4, playhead: true, future: 'full' },
 };
 const LIVE_MAKER: VideoContext = {
   window: 9,
@@ -120,7 +120,7 @@ describe('the video record (M17)', () => {
       fadeOut: 1.5,
       endCard: 10,
       credit: '',
-      look: { theme: 'dark', glow: 0.4, playhead: false, future: 'full' },
+      look: { theme: 'dark', glow: 0.4, playhead: true, future: 'full' },
     });
     // A window left to the editor's zoom keeps it: the maker's zoom, not the viewer's.
     expect(rec.window).toBeUndefined();
@@ -192,7 +192,7 @@ describe('the video record (M17)', () => {
     expect(f.sectionSpan).toEqual({ start: 2, end: 12 });
     expect(f.look.theme).toBe('light');
     // The video's own Look keys are the record's.
-    expect(f.look.playhead).toBe(false);
+    expect(f.look.playhead).toBe(true);
     // Over the poster, a window left open frames one row: no zoom is stored.
     expect(recordFromForm(MAKER, piece, LIVE_MAKER).zoom).toBeUndefined();
   });

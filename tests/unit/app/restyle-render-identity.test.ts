@@ -43,10 +43,10 @@ function pictures(file: string): { poster: string; frame: string } {
   return { poster: hash(poster), frame: hash(svg.toSvg()) };
 }
 
-/** Pinned at 76f27b6 (before the restyle). */
+/** Posters pinned at 76f27b6 (before the restyle); frames re-pinned for the video look (V-B). */
 const PINNED: Record<keyof typeof SONGS, { poster: string; frame: string }> = {
-  'night-sleeper': { poster: 'a32c13650dc2b82d', frame: '37d06662fb911469' },
-  'late-bloom': { poster: '3d7fc61a4923f59e', frame: '27958caa22a74b87' },
+  'night-sleeper': { poster: 'a32c13650dc2b82d', frame: '62291bf1c81d43b7' },
+  'late-bloom': { poster: '3d7fc61a4923f59e', frame: '15fe4ad193be4056' },
 };
 
 describe('the restyle keeps the pictures', () => {

@@ -366,7 +366,8 @@ test('Opening & ending: the title card at its time, the end card the whole piece
   await expect(page.getByTestId('hud-overlay')).toHaveCount(0);
   const last = await previewAfter(page, () => seekPreview(page, min + 1 + D - 0.1));
   expect(await pixelDiff(page, end, last)).toBeGreaterThan(1);
-  await expect(page.getByTestId('hud-overlay')).toHaveCount(1);
+  // The readout (V-B, on by default) replaces the HUD readouts: no HUD boxes in the music either.
+  await expect(page.getByTestId('hud-overlay')).toHaveCount(0);
 });
 
 test('Thumbnail downloads a 1280×720 JPEG under 2 MB', async ({ page }) => {

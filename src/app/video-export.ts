@@ -35,6 +35,7 @@ import { drawScore, hudPlacement, type Ctx2D } from '../render/draw';
 import type { HudPlacement } from '../render/hud';
 import type { CameraState } from '../render/types';
 import { resetContext } from '../render/poster';
+import { chromeStyle, drawReadout, roomy } from '../render/video-chrome';
 import {
   posterLook,
   posterVoiceColors,
@@ -131,6 +132,8 @@ export interface VideoOptions {
   rowBreak?: RowBreak;
   /** M15: the playhead line (the slice over the poster). @default the Look's `playhead` */
   playhead?: boolean;
+  /** One row: the readout (V-B). @default true */
+  readout?: boolean;
   /** M15, Over the poster with camera `keys`. @default the piece's `camera.posterKeys` */
   posterKeys?: readonly PosterCameraKey[];
   /**
@@ -649,6 +652,14 @@ export function frameOptions(
     if (tl.bookends) o.bookends = tl.bookends;
     o.length = tl.total / VIDEO_SAMPLE_RATE;
   }
+  // The video look (V-B) on One row: a little brighter, room, halos, the readout, title blocks.
+  if (frame === 'row') {
+    const readout = opts.readout !== false;
+    const lay = videoLayout(opts.aspect, opts.size);
+    o.style = chromeStyle(o.style, lay.width, lay.height, readout);
+    o.chrome = { readout, title: piece.meta.title };
+    if (piece.view.gridBpm !== undefined) o.chrome.bpm = piece.view.gridBpm;
+  }
   return o;
 }
 
@@ -748,7 +759,18 @@ export function previewVideoFrame(
 ): HudPlacement {
   resetContext(ctx);
   const fo = frameOptions(piece, opts, compiled);
-  const view = drawVideoFrameAt(ctx, compiled, fo, t, scale);
+  // The video look's readout is drawn with the moment (no opening or ending here).
+  const span = videoSpan(compiled.duration, fo.section);
+  const { bookends: _b, ...plain } = fo;
+  const view = fo.chrome
+    ? drawVideoMoment(
+        ctx,
+        compiled,
+        plain,
+        Math.min(Math.max(span.start, t), span.end) - span.start,
+        scale,
+      )
+    : drawVideoFrameAt(ctx, compiled, fo, t, scale);
   return hudPlacement(ctx, compiled, fo.style, view);
 }
 
@@ -804,11 +826,15 @@ export function referenceFrameAt(
   const lay = videoLayout(opts.aspect, opts.size);
   const span = videoSpan(compiled.duration, fo.section);
   const tc = Math.min(Math.max(span.start, t), span.end);
-  const cam = videoCamera(fo.camera, compiled, tc, fo);
+  const raw = videoCamera(fo.camera, compiled, tc, fo);
+  // The video look (V-B): the camera's room, then the readout over the frame.
+  const cam = fo.chrome ? roomy(raw) : raw;
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.textAlign = 'left';
   drawScore(g, compiled, cam, fo.style, tc, lay, lay.dpr * scale);
+  if (fo.chrome?.readout)
+    drawReadout(g, compiled, fo.style, lay, lay.dpr * scale, fo.chrome, span, tc, 1);
   return g.getImageData(0, 0, width, height);
 }
 

@@ -57,7 +57,7 @@ describe('look-controls', () => {
       beats: 'off',
       future: 0,
       'follow-at': 80,
-      playhead: true,
+      playhead: false,
       pulse: true,
       heads: ['dots', 'rings', 'hz'],
       width: 1,
