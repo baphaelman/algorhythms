@@ -1,13 +1,13 @@
 // The board: one canvas. Ruler, key band and chord strips on top; the score in the middle, drawn by
 // the app's real drawScore from the real compiled score; the focused channel's rows underneath.
 // Every clickable thing registers a hit box while it is drawn.
-import { drawScore } from '../../../src/render/draw';
+import { drawScore, DEFAULT_MONO } from '../../../src/render/draw';
 import { clampStart, clampWindow, pitchToY, yToPitch } from '../../../src/render/camera';
 import { levelAt, opacityAt } from '../../../src/render/level';
 import { pitchAt } from '../../../src/core/query';
 import { nameChord } from '../../../src/core/harmony';
 import type { View } from '../../../src/render/types';
-import { S, axisEnd, beatSec, barSec, hasTempo, momentById, pName, keyAtT, chordName, parsePick, pretty, ownerAt, stretchOf, songEnd, num, meter, type Strip, type Block } from './state';
+import { S, axisEnd, beatSec, barSec, hasTempo, momentById, pName, keyAtT, chordName, parsePick, pretty, ownerAt, noteOwner, heldOf, stretchOf, songEnd, num, meter, type Strip, type Block } from './state';
 import type { Moment } from '../../../src/core/types';
 import { tuneNotes } from './music';
 import { drawRulerBand, BAND, HOV, barBeat } from './strip';
@@ -113,7 +113,9 @@ export function render() {
 }
 
 // ----------------------------------------------------------------------------- the score
-function highlightOf(): { ids?: Set<string>; voices?: Set<number> } {
+type Hl = { ids?: Set<string>; voices?: Set<number> };
+/** The renderer's own highlight: melodies (with their copies), a channel's lines. */
+function highlightOf(): Hl {
   const s = S.sel;
   if (!s) return {};
   if (s.kind === 'note') return { ids: new Set([s.id]) };
@@ -131,39 +133,87 @@ function highlightOf(): { ids?: Set<string>; voices?: Set<number> } {
   }
   return {};
 }
+/**
+ * A strip moment (or a note in one) lights its lines over its held span: the glide and the flat
+ * part after it. `full` at full brightness, `half` (the note's moment's other lines) a step dimmer.
+ */
+function spanOf(): { a: number; b: number; full: Set<number>; half: Set<number> } | null {
+  const s = S.sel;
+  if (s?.kind !== 'moment' && s?.kind !== 'note') return null;
+  const h = heldOf(s.id);
+  if (!h) return null;
+  if (s.kind === 'moment') return { a: h.a, b: h.b, full: h.voices, half: new Set() };
+  const half = new Set(h.voices); half.delete(s.voice);
+  return { a: h.a, b: h.b, full: new Set([s.voice]), half };
+}
+/** The other lines of a selected note's moment: this much of the way from dimmed to full. */
+export const HALF_STEP = 0.5;
+const NOTHING = new Set(['\u0000']); // a highlight that matches nothing: the dimmed score
+let off: HTMLCanvasElement | null = null;
 function drawTheScore(k: ReturnType<typeof tokens>) {
-  const hl = highlightOf();
+  const base = {
+    tokens: { paper: k.paper, ink: k.ink, ink2: k.ink2, rule: k.rule, accent: k.accent, panel: k.panel },
+    dark: k.dark,
+    colors: S.piece.view.colors ?? 'pitch',
+    oklch: true,
+    customColors: S.piece.voices.map((v) => v.color),
+    futureOpacity: S.playing ? 0.55 : 1,
+    hud: false,
+    guideLabels: S.hz,
+    playhead: false,
+    heads: S.playing,
+    traces: true,
+    bars: hasTempo() ? { bpm: S.piece.view.gridBpm, meter: S.piece.view.meter } : undefined,
+    markers: false,
+    sections: false,
+  };
+  const draw = (ctx: CanvasRenderingContext2D, hl: Hl) => drawScore(
+    ctx as any, S.compiled, { start: L.start, window: L.window },
+    { ...base, highlight: hl.ids, highlightVoices: hl.voices } as any,
+    S.t, { width: L.W - G, height: L.scoreH }, L.dpr, { x: G, y: L.scoreY },
+  );
+  const sp = spanOf();
   g.save();
   g.beginPath(); g.rect(G, L.scoreY, L.W - G, L.scoreH); g.clip();
-  const view = drawScore(
-    g as any,
-    S.compiled,
-    { start: L.start, window: L.window },
-    {
-      tokens: { paper: k.paper, ink: k.ink, ink2: k.ink2, rule: k.rule, accent: k.accent, panel: k.panel },
-      dark: k.dark,
-      colors: S.piece.view.colors ?? 'pitch',
-      oklch: true,
-      customColors: S.piece.voices.map((v) => v.color),
-      futureOpacity: S.playing ? 0.55 : 1,
-      hud: false,
-      highlight: hl.ids,
-      highlightVoices: hl.voices,
-      playhead: false,
-      heads: S.playing,
-      traces: true,
-      bars: hasTempo() ? { bpm: S.piece.view.gridBpm, meter: S.piece.view.meter } : undefined,
-      markers: false,
-      sections: false,
-    },
-    S.t,
-    { width: L.W - G, height: L.scoreH },
-    L.dpr,
-    { x: G, y: L.scoreY },
-  );
+  let view: View;
+  if (!sp) view = draw(g, highlightOf());
+  else {
+    // the dimmed score, then inside the held span the picture with its lines highlighted
+    view = draw(g, { ids: NOTHING });
+    const xa = Math.max(G, X(sp.a)), xb = Math.min(L.W, X(sp.b));
+    if (xb > xa) {
+      g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); // drawScore leaves its offset on the transform
+      g.beginPath(); g.rect(xa, L.scoreY, xb - xa, L.scoreH); g.clip();
+      draw(g, { voices: sp.full });
+      if (sp.half.size) {
+        // a step dimmer: the picture with them highlighted too, laid over at part strength
+        off ??= document.createElement('canvas');
+        if (off.width !== canvas.width || off.height !== canvas.height) { off.width = canvas.width; off.height = canvas.height; }
+        const o = off.getContext('2d')!;
+        o.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+        draw(o, { voices: new Set([...sp.full, ...sp.half]) });
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = HALF_STEP; g.drawImage(off, 0, 0); g.globalAlpha = 1;
+        g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+      }
+    }
+  }
   g.restore();
   L.view = view;
+  if (!S.hz) guideNames(k, view);
   HITS.push({ x: G, y: L.scoreY, w: L.W - G, h: L.scoreH, kind: 'score' });
+}
+/** The octave guides' names without Hz ("A6"), where the renderer puts its "A6 1760 Hz". */
+function guideNames(k: ReturnType<typeof tokens>, view: View) {
+  g.save();
+  g.beginPath(); g.rect(G, L.scoreY, L.W - G, L.scoreH); g.clip();
+  g.font = `10px ${DEFAULT_MONO}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillStyle = k.ink2; g.globalAlpha = 0.75;
+  for (let n = 21; n <= 105; n += 12) {
+    if (n < view.pLo || n > view.pHi) continue;
+    g.fillText(`A${Math.floor(n / 12) - 1}`, G + 6, L.scoreY + Math.round(pitchToY(view, n)) + 0.5 - 4);
+  }
+  g.restore();
 }
 
 /** The line under (x, y): the nearest drawn pitch within 8 px; ties to the selected line, then originals. */
@@ -186,7 +236,7 @@ export function hitLine(x: number, y: number): { voice: number; t: number; p: nu
     }
   }
   if (!best) return null;
-  return { voice: best.voice, t: best.t, p: best.p, id: ownerAt(best.voice, best.t).id };
+  return { voice: best.voice, t: best.t, p: best.p, id: noteOwner(best.voice, best.t) };
 }
 
 // ----------------------------------------------------------------------------- ruler band, strips
@@ -409,7 +459,8 @@ function drawOverlays(k: ReturnType<typeof tokens>) {
   const s = S.sel;
   // the selected note's stretch: a band under it and a ring at the pointer's time
   if (s?.kind === 'note') {
-    const [a, b] = stretchOf(s.voice, s.id, s.t);
+    const h = heldOf(s.id);
+    const [a, b] = h ? [h.a, h.b] : stretchOf(s.voice, s.id, s.t);
     const p = pitchAt(S.compiled.voices[s.voice], s.t);
     g.fillStyle = k.accent; g.globalAlpha = 0.9; g.fillRect(X(a), L.scoreY + L.scoreH - 4, Math.max(2, X(b) - X(a)), 2); g.globalAlpha = 1;
     if (p !== null) { g.strokeStyle = k.accent; g.lineWidth = 1.5; g.beginPath(); g.arc(X(s.t), Yp(p), 6, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1; }

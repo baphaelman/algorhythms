@@ -3,7 +3,8 @@
 import { compile } from '../../../src/core/compiler/compile';
 import { parsePiece, jsonEqual } from '../../../src/core/schema';
 import { pitchAt } from '../../../src/core/query';
-import { S, axisEnd, $, esc, num, pad2, clamp, change, undoRedo, recompile, momentById, singlePart, keyAtT, keyName, pName, hasTempo, beatSec, barSec, songEnd, ownerAt, CHORD_ROW } from './state';
+import { opacityAt } from '../../../src/render/level';
+import { S, axisEnd, $, esc, num, pad2, clamp, change, undoRedo, recompile, momentById, singlePart, keyAtT, keyName, pName, hasTempo, beatSec, barSec, songEnd, noteOwner, heldOf, CHORD_ROW } from './state';
 import type { Sel } from './state';
 import { initBoard, render, hitAt, hitLine, X, T, Yp, Py, L, G, overlay, focusPart, levelY, LEVEL_MAX, timeLabel } from './board';
 import { DRAWN, setHints, notice, showTip, hideTip, fitText } from './ui';
@@ -414,7 +415,7 @@ $('parts').addEventListener('click', (e) => {
       const seg = v.segments.find((s) => s.t1 > t && pitchAt(v, Math.max(s.t0, t)) !== null) ?? v.segments.find((s) => pitchAt(v, s.t0 + 1e-3) !== null);
       if (!seg) { toast('This line never sounds'); return; }
       t = Math.max(seg.t0, Math.min(t, seg.t1)) + 1e-3;
-      const own = ownerAt(vi, t).id;
+      const own = noteOwner(vi, t);
       if (own) select({ kind: 'note', voice: vi, id: own, t }); else select({ kind: 'channel', part });
       return;
     }
@@ -445,6 +446,15 @@ $('z-in').onclick = () => zoom(1.6);
 $('z-out').onclick = () => zoom(1 / 1.6);
 $('z-fit').onclick = () => { S.cam.fit = true; render(); };
 for (const b of document.querySelectorAll<HTMLElement>('.paneltog')) b.onclick = togglePanel;
+// Hz on the pitch guides: off by default, remembered for the session
+try { S.hz = sessionStorage.getItem('v9.hz') === '1'; } catch {}
+const hzBtn = $('hz');
+hzBtn.setAttribute('aria-pressed', String(S.hz));
+hzBtn.onclick = () => {
+  S.hz = !S.hz; hzBtn.setAttribute('aria-pressed', String(S.hz));
+  try { sessionStorage.setItem('v9.hz', S.hz ? '1' : '0'); } catch {}
+  render();
+};
 document.addEventListener('pointerdown', (e) => { if (addOpen && !(e.target as HTMLElement).closest('#parts')) { addOpen = false; renderParts(); } });
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) { const r = importText(await f.text()); toast(r === true ? `Loaded “${S.piece.meta.title}”` : 'Could not load: ' + r); } });
@@ -588,6 +598,15 @@ function describe(): string {
   exportSong: exportText,
   importSong: importText,
   selection: () => JSON.parse(JSON.stringify(S.sel)),
+  /** A strip moment's held span, the lines it acts on, its strip and block number (checks). */
+  held: (id: string) => {
+    const h = heldOf(id); if (!h) return null;
+    const s = S.model.strips.find((x) => x.blocks.some((b) => b.ids.includes(id)))!;
+    return { a: h.a, b: h.b, voices: [...h.voices], strip: s.label, n: s.blocks.findIndex((b) => b.ids.includes(id)) + 1 };
+  },
+  /** Where each sounding line is at t, in board pixels (checks sample the canvas there). */
+  voicesAt: (t: number) => S.compiled.voices.flatMap((v) => { const p = pitchAt(v, t); return p === null ? [] : [{ voice: v.index, x: X(t), y: Yp(p), op: opacityAt(v, t) }]; }),
+  hz: () => S.hz,
   placements,
   songs: () => LIBRARY.map((x) => x.id),
   /** Loading acceptance for a bundled song: the loaded piece deep-equals the file, compiles the same, every moment placed. */

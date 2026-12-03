@@ -107,7 +107,10 @@ const CHECK = (scr) => {
       await page.evaluate(x => { const s = document.querySelector('#song-pick'); s.value = '0'; s.dispatchEvent(new Event('change')); });
       await page.waitForTimeout(150);
       const r = await page.evaluate(() => { const b = document.querySelector('#board').getBoundingClientRect(); const v = window.__editor.view(); return { x: b.left + v.gutter, y: b.top + v.scoreTop, width: b.width - v.gutter, height: v.scoreHeight }; });
+      // the app's drawScore labels its guides with Hz: compare with v9's Hz toggle on
+      await page.click('#hz'); await page.waitForTimeout(80);
       await page.screenshot({ path: path.join(out, 'compare-v9.png'), clip: r });
+      await page.click('#hz');
       const tokens = await page.evaluate(() => { const c = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return { paper: c('--score'), ink: c('--ink'), ink2: c('--ink-2'), rule: c('--grid'), accent: c('--accent'), panel: c('--panel') }; });
       const piece = JSON.parse(fs.readFileSync(path.join(root, 'examples/experiments/night-sleeper.algorhythms.json'), 'utf8'));
       const app = await browser.newPage({ viewport: { width: Math.ceil(r.width), height: Math.ceil(r.height) }, colorScheme: 'dark' });

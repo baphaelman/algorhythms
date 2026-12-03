@@ -139,6 +139,7 @@ export const S = {
   playing: false,
   loop: false,
   hear: true,
+  hz: false, // Hz on the score's pitch guides (session; main.ts remembers it)
   songIx: 0,
   hooks: [] as (() => void)[], // re-render callbacks (main sets them)
 };
@@ -340,4 +341,66 @@ export function stretchOf(voice: number, id: string, t: number): [number, number
   while (a > 0 && own(a - 1)) a--;
   while (b < v.segments.length - 1 && own(b + 1)) b++;
   return [v.segments[Math.max(0, a)]?.t0 ?? t, v.segments[Math.max(0, b)]?.t1 ?? t];
+}
+
+// ===================================================================== held spans (v9.2)
+let ownedFor: CompiledScore | null = null, owned = new Map<string, Set<number>>();
+/** The lines a moment acts on: those with a segment it owns. */
+function ownedVoices(id: string): Set<number> {
+  if (ownedFor !== S.compiled) {
+    ownedFor = S.compiled; owned = new Map();
+    for (const v of S.compiled.voices) for (const s of v.segments) if (s.momentId) { let o = owned.get(s.momentId); if (!o) owned.set(s.momentId, (o = new Set())); o.add(v.index); }
+  }
+  return owned.get(id) ?? new Set();
+}
+/** Where a strip moment's change begins: its start, or its first glide when it lands (earlier). */
+function changeStart(b: Block): number {
+  let a = b.at;
+  for (const ms of S.compiled.momentSpans) if (b.ids.includes(ms.id)) a = Math.min(a, ms.start);
+  return a;
+}
+/** The lines a strip block acts on: the ones its moments move, and the channels its target names. */
+function blockVoices(s: Strip, b: Block): Set<number> {
+  const out = new Set<number>();
+  for (const id of b.ids) for (const v of ownedVoices(id)) out.add(v);
+  const all = S.model.channels.map((c) => c.part);
+  const t = (b.m as any).target;
+  const parts = s.id === 'song' && (!t || t === 'all') ? s.follows : partsOf(t, all);
+  for (const c of S.model.channels) if (parts.includes(c.part) && !c.drum) for (const v of c.voices) out.add(v);
+  return out;
+}
+/**
+ * A strip moment held until the next one on its strip: the span [its change's start, the next's)
+ * and the lines it acts on. Null for moments that are not on a strip (melodies, rows).
+ */
+export function heldOf(id: string): { a: number; b: number; voices: Set<number> } | null {
+  for (const s of S.model.strips) {
+    const i = s.blocks.findIndex((b) => b.ids.includes(id));
+    if (i < 0) continue;
+    const b = s.blocks[i], nx = s.blocks[i + 1];
+    const a = changeStart(b);
+    const z = nx ? Math.max(a, changeStart(nx)) : Math.max(b.end, S.compiled.duration);
+    return { a, b: z, voices: blockVoices(s, b) };
+  }
+  return null;
+}
+/**
+ * The moment a click on a line at t picks: the moment that moves the line there; in a flat part, a
+ * non-strip owner (a melody), else the strip moment whose held span covers t on that line (the
+ * latest change when a Song and a channel strip both do), else the owner.
+ */
+export function noteOwner(voice: number, t: number): string | undefined {
+  const { id: own, seg } = ownerAt(voice, t);
+  if (S.compiled.voices[voice].segments[seg]?.momentId) return own;
+  if (own && S.model.place.get(own) !== 'strip') return own;
+  let best: { a: number; id: string } | null = null;
+  for (const s of S.model.strips) {
+    for (const b of s.blocks) {
+      const h = heldOf(b.ids[0]);
+      if (!h || h.a > t + 1e-9 || t >= h.b || !h.voices.has(voice) || (best && best.a >= h.a)) continue;
+      // the block's moment that acts on this line (a song chord group has one per channel)
+      best = { a: h.a, id: b.ids.find((x) => ownedVoices(x).has(voice)) ?? b.ids[0] };
+    }
+  }
+  return best?.id ?? own;
 }
