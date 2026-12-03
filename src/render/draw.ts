@@ -267,6 +267,7 @@ export function drawScore(
     g.lineTo(Math.round(xH) + 0.5, H - padB + 6);
     g.stroke();
   }
+  if (style.edgeFade) drawEdgeFade(g, style, C.paper, W, H);
   const vig = style.vignette ?? 0;
   if (vig > 0) drawVignette(g, W, H, Math.min(1, vig));
 
@@ -1215,6 +1216,11 @@ function trace(
   g.stroke();
 }
 
+/** A head's halo (`ScoreStyle.halo`): discs of these radii × HALO_R, each at HALO_ALPHA. */
+export const HALO_R = 9;
+const HALO_DISCS = [1, 0.8, 0.62, 0.46, 0.32, 0.2] as const;
+const HALO_ALPHA = 0.04;
+
 function drawHeads(
   g: CanvasRenderingContext2D,
   compiled: CompiledScore,
@@ -1231,6 +1237,7 @@ function drawHeads(
   const groups = new Map<number, { p: number; y: number }>();
   const dots = style.dots !== false;
   const rings = style.rings !== false;
+  const halo = Math.min(1, Math.max(0, style.halo ?? 0));
   const only = style.voices;
   for (const i of activeAt(compiled, t)) {
     const v = compiled.voices[i];
@@ -1251,6 +1258,15 @@ function drawHeads(
     }
     color ??= style.tokens.ink;
     if (P?.heads) color = P.heads;
+    if (halo > 0) {
+      g.fillStyle = color;
+      g.globalAlpha = HALO_ALPHA * halo * headA * Math.min(1, op);
+      for (const k of HALO_DISCS) {
+        g.beginPath();
+        g.arc(x, y, HALO_R * k, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
     if (rings && mv > 0.03) {
       g.globalAlpha = headA * mv * op;
       g.strokeStyle = style.colors === 'ink' && !P?.heads ? style.tokens.accent : color;
@@ -1445,6 +1461,47 @@ function drawGlowAt(
     g.drawImage(out.canvas, 0, 0, lw, lh, 0, 0, lw / k, lh / k);
     g.restore();
   }
+}
+
+/**
+ * `ScoreStyle.edgeFade`: the background's colour over the bands, opaque from `from` to the edge
+ * and clear at `to`. Only on a flat background (theme paper or a solid colour).
+ */
+function drawEdgeFade(
+  g: CanvasRenderingContext2D,
+  style: ScoreStyle,
+  paper: string,
+  W: number,
+  H: number,
+): void {
+  const bg = style.paint?.background;
+  if (bg && bg.kind !== 'solid') return;
+  const colour = bg?.kind === 'solid' ? bg.color : paper;
+  if (colour === 'transparent') return;
+  const f = style.edgeFade!;
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  for (const band of [f.top, f.bottom]) {
+    if (!band || band.from === band.to) continue;
+    const top = band === f.top;
+    const grad = g.createLinearGradient(0, band.from, 0, band.to);
+    grad.addColorStop(0, colour);
+    grad.addColorStop(1, withAlpha0(colour));
+    g.fillStyle = grad;
+    g.fillRect(0, top ? 0 : band.to, W, top ? band.to : H - band.to);
+  }
+}
+
+/** A colour at zero alpha (hex or rgb[a]; else transparent black). */
+function withAlpha0(c: string): string {
+  const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+  if (h) {
+    const x = h[1].length === 3 ? [...h[1]].map((d) => d + d).join('') : h[1];
+    const n = parseInt(x, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0)`;
+  }
+  const m = /^rgba?\(([^,]+),([^,]+),([^,)]+)/i.exec(c);
+  return m ? `rgba(${m[1].trim()}, ${m[2].trim()}, ${m[3].trim()}, 0)` : 'rgba(0, 0, 0, 0)';
 }
 
 /** Darkest the vignette makes a corner (at 100 %). */

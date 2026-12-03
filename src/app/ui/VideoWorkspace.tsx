@@ -447,13 +447,28 @@ function VideoOptions({
       </div>
       <fieldset className="look ws-moving" disabled={disabled} data-testid="look">
         <legend>Moving</legend>
+        {!poster && (
+          <Switch
+            label="Readout"
+            checked={form.videoReadout}
+            disabled={disabled}
+            testId="video-readout"
+            hint="A top bar (title, time) and a bottom row (section, chord, key, lines) in place of the HUD readouts."
+            onChange={(videoReadout) => patch({ videoReadout })}
+          />
+        )}
         <VideoLookRows
           form={form}
           ids={['future', 'playhead', 'heads']}
-          hud
+          hud={poster || !form.videoReadout}
           poster={poster}
           disabled={disabled}
         />
+        {!poster && form.videoReadout && (
+          <small className="export-hint" data-testid="video-readout-hint">
+            The readout replaces the HUD; turn it off to place readouts.
+          </small>
+        )}
         {poster && <TravelsFields disabled={disabled} />}
         <small className="export-hint">
           Colours, lines, labels and the readouts’ style are the poster’s: set them in Poster.

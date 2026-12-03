@@ -921,6 +921,7 @@ export const VideoSchema = z
     fadeOut: fadeSeconds.optional(),
     endCard: z.number().min(0).max(60).optional().describe('End card, s; 0 = off.'),
     credit: z.string().max(500).optional(),
+    readout: z.boolean().optional().describe('One row: the readout. Absent = on.'),
     look: z.record(z.string(), z.unknown()).optional().describe('Export Look overrides.'),
   })
   .superRefine((v, ctx) => {

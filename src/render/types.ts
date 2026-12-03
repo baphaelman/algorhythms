@@ -257,6 +257,17 @@ export interface ScoreStyle {
    * glow before any part's lines, as the video does. Absent: both.
    */
   pass?: 'glow' | 'lines';
+  /**
+   * A soft halo round each sounding head (the video look, V-B), 0..1: faint stacked discs in the
+   * head's colour, no blur. Absent or 0: none.
+   */
+  halo?: number;
+  /**
+   * Bands where the lines fade into the background (the video look's readout, V-B): from `to`
+   * (clear) to `from` (background only) and on to the frame's edge, layout px. Drawn over the
+   * lines and heads, under the vignette, and only on a flat background. Absent: none.
+   */
+  edgeFade?: { top?: { from: number; to: number }; bottom?: { from: number; to: number } };
   /** Vignette, 0..1: the frame's edges darkened. Absent or 0: none. */
   vignette?: number;
   /**

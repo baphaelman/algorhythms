@@ -44,6 +44,17 @@ import {
 } from './poster-video';
 import type { TimeSpan } from './section';
 import type { CameraState, MomentLabels, MomentTimes, ScoreStyle, View } from './types';
+import {
+  BLOCK_SPEC_PX,
+  BLOCK_TITLE_SIZE,
+  READOUT_IN,
+  READOUT_TRACK,
+  drawReadout,
+  readoutLayout,
+  roomy,
+  specLine,
+  type VideoChrome,
+} from './video-chrome';
 
 export type VideoAspect = '16:9' | '9:16' | '1:1';
 /** The frame's short side, px (§12: 1440 and 2160 = 4K added in M11). */
@@ -291,6 +302,23 @@ export interface VideoFrameOptions {
   poster?: PosterLayout;
   /** M15, Over the poster with camera `keys`: the frames in poster space (none = Follow). */
   posterKeys?: readonly PosterCameraKey[];
+  /**
+   * The video look (V-B), One row only: room round the drawing (`roomy`), the readout, the serif
+   * title block at the opening and on the end card. The style is expected from `chromeStyle`
+   * (the app's `frameOptions` sets both). Absent: frames as before.
+   */
+  chrome?: VideoChrome;
+}
+
+/** Whether `opts` draws the video look (One row with `chrome`). */
+function chromeOn(opts: VideoFrameOptions): opts is VideoFrameOptions & { chrome: VideoChrome } {
+  return opts.chrome !== undefined && !(opts.frame === 'poster' && opts.poster);
+}
+
+/** The One-row camera at t: `videoCamera`, with the video look's room. */
+function rowCamera(opts: VideoFrameOptions, compiled: CompiledScore, t: Seconds): CameraState {
+  const cam = videoCamera(opts.camera, compiled, t, opts);
+  return chromeOn(opts) ? roomy(cam) : cam;
 }
 
 /**
@@ -304,7 +332,8 @@ export function drawVideoFrame(
   k: number,
   fps: number,
 ): View {
-  if (bookendsOn(opts.bookends)) return drawVideoMoment(ctx, compiled, opts, k / fps);
+  if (bookendsOn(opts.bookends) || chromeOn(opts))
+    return drawVideoMoment(ctx, compiled, opts, k / fps);
   const span = videoSpan(compiled.duration, opts.section);
   return drawVideoFrameAt(ctx, compiled, opts, videoFrameTime(k, fps, span.end, span.start));
 }
@@ -325,7 +354,7 @@ export function drawVideoFrameAt(
   if (opts.frame === 'poster' && opts.poster)
     return drawPosterFrame(ctx, compiled, opts, opts.poster, t, scale);
   const { width, height, dpr } = videoLayout(opts.aspect, opts.size);
-  const cam = videoCamera(opts.camera, compiled, t, opts);
+  const cam = rowCamera(opts, compiled, t);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -526,7 +555,8 @@ export function endCardCamera(compiled: CompiledScore, opts: VideoFrameOptions):
   if (!whole) o.section = span;
   if (opts.pitchRange) o.pitchRange = opts.pitchRange;
   else if (!whole) o.pitchRange = pitchExtentIn(compiled, span.start, span.end);
-  return videoCamera('whole', compiled, compiled.duration, o);
+  const cam = videoCamera('whole', compiled, compiled.duration, o);
+  return chromeOn(opts) ? roomy(cam) : cam;
 }
 
 /** A fresh context state for a frame (drawScore inherits some state; see drawVideoFrameAt). */
@@ -574,10 +604,17 @@ export function drawEndCard(
     const g = ctx as CanvasRenderingContext2D;
     g.globalAlpha = 1;
     g.font = `italic 12px ${DEFAULT_SERIF}`;
-    g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillStyle = style.paint?.end ?? style.tokens.ink2;
-    g.fillText(text, width / 2, height - Math.max(10, view.padB / 2 - 6));
+    if (chromeOn(opts)) {
+      // The video look: bottom-right, on the title block's spec line.
+      const r = readoutLayout(width, height);
+      g.textAlign = 'right';
+      g.fillText(text, width - r.m, r.cells[3].valueY);
+    } else {
+      g.textAlign = 'center';
+      g.fillText(text, width / 2, height - Math.max(10, view.padB / 2 - 6));
+    }
     g.textAlign = 'left';
   }
   return view;
@@ -882,7 +919,7 @@ function placeTitle(
           compiled.duration,
           lay,
         )
-      : scoreView(compiled, videoCamera(opts.camera, compiled, at, opts), style, at, lay);
+      : scoreView(compiled, rowCamera(opts, compiled, at), style, at, lay);
   const draw = (at: Shot): View =>
     at === 'whole'
       ? drawEndCard(g!, compiled, opts, 1 / lay.dpr, false)
@@ -998,6 +1035,115 @@ export function drawTitleText(
   if (b) drawTitleBlock(ctx, b, dpr, alpha);
 }
 
+// ---------------------------------------------------------------------------------------------
+// The video look's title block (V-B)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The video look's title block: the title in the poster's serif with a mono spec line in tracked
+ * capitals under it, bottom-left in the readout's place (the spec line on the bottom readouts'
+ * last baseline). `size` is the title's share of the shorter side (shrunk to fit). Null without
+ * a title.
+ */
+export function chromeTitleBlock(
+  ctx: Ctx2D,
+  layout: { width: number; height: number },
+  style: ScoreStyle,
+  title: { text: string; subtitle?: string },
+  size = BLOCK_TITLE_SIZE,
+  poster?: PosterLayout,
+): TitleBlock | null {
+  const text = title.text.trim();
+  if (!text) return null;
+  const g = ctx as CanvasRenderingContext2D;
+  const { width: W, height: H } = layout;
+  const S = Math.min(W, H);
+  const r = readoutLayout(W, H);
+  const m = r.m;
+  const avail = W - 2 * m;
+  const type = titleType(style, poster);
+  const font = (px: number) => `${type.pre}${round2(px)}px ${type.family}`;
+  let px = size * S;
+  g.font = font(px);
+  let w = g.measureText(text).width;
+  if (w > avail && w > 0) {
+    px *= avail / w;
+    w = avail;
+  }
+  const sub = (title.subtitle?.trim() ?? '').toUpperCase();
+  // The spec line grows with a larger title (the thumbnail's), from BLOCK_SPEC_PX.
+  let subPx = BLOCK_SPEC_PX * Math.max(1, size / BLOCK_TITLE_SIZE);
+  const subFont = (p: number) => `500 ${round2(p)}px ${type.subFamily}`;
+  let subW = 0;
+  if (sub) {
+    g.font = subFont(subPx);
+    subW = g.measureText(sub).width + READOUT_TRACK * subPx * sub.length;
+    if (subW > avail) {
+      subPx *= avail / subW;
+      subW = avail;
+    }
+  }
+  const subY = r.cells[3].valueY - (size > BLOCK_TITLE_SIZE ? subPx : 0);
+  const y = sub ? subY - 0.42 * px - 0.95 * subPx : subY;
+  const top = y - 0.8 * px;
+  const h = (sub ? subY + 0.25 * subPx : y + 0.25 * px) - top;
+  return {
+    slot: 'bottom',
+    text,
+    sub,
+    x: m,
+    y,
+    subY,
+    font: font(px),
+    subFont: subFont(subPx),
+    spacing: round2(READOUT_TRACK * subPx),
+    px,
+    subPx,
+    colour: type.colour,
+    // The spec line in the readout labels' colour.
+    subColour: style.paint?.labels ?? style.tokens.ink2,
+    box: { x: m - 0.1 * px, y: top - 0.15 * px, w: Math.max(w, subW) + 0.2 * px, h: h + 0.3 * px },
+    room: { x: m - 0.5 * px, y: top - 0.6 * px, w: Math.max(w, subW) + px, h: h + 1.2 * px },
+  };
+}
+
+/** The video look's title: the title card's text (else the piece's) over its spec line. */
+function chromeTitle(
+  compiled: CompiledScore,
+  opts: VideoFrameOptions & { chrome: VideoChrome },
+): { text: string; subtitle: string } {
+  const span = videoSpan(compiled.duration, opts.section);
+  const card = opts.bookends?.title;
+  const text = card && card.text.trim() ? card.text : opts.chrome.title;
+  const own = card?.subtitle?.trim();
+  return { text, subtitle: own || specLine(compiled, span, opts.chrome.bpm) };
+}
+
+/**
+ * The readout's opacity at video time τ: hidden while the opening title shows, in over
+ * READOUT_IN once it has gone; out over the first half of the end card's crossfade (the end
+ * card's title comes in over the second). So the title never shows twice at once.
+ */
+export function readoutAlpha(
+  b: VideoBookends | undefined,
+  span: TimeSpan,
+  tau: Seconds,
+  length?: Seconds,
+): number {
+  let a = 1;
+  if (b?.title && b.title.text.trim() !== '') {
+    const gone = TITLE_AT + TITLE_IN + TITLE_HOLD + TITLE_OUT;
+    a = ease((tau - gone) / READOUT_IN);
+  }
+  const end = bookendsAt(b, span, tau, length).end;
+  return Math.min(a, 1 - ease(end * 2));
+}
+
+/** The end card's title opacity for its share `end` of the picture (the second half). */
+export function endTitleAlpha(end: number): number {
+  return ease(end * 2 - 1);
+}
+
 /**
  * Clears and draws the frame at video time τ with its opening and ending: the picture at the
  * score time `bookendsAt` gives, crossfaded into the end card, the title card over it, then the
@@ -1036,7 +1182,28 @@ export function drawVideoMoment(
       } else if (st.end >= 0.5) view = drawEndCard(ctx, compiled, opts, scale);
     }
   }
-  if (st.title > 0) {
+  if (chromeOn(opts)) {
+    const lay = videoLayout(opts.aspect, opts.size);
+    const dpr = lay.dpr * scale;
+    const endA = endTitleAlpha(st.end);
+    const a = Math.max(st.title, endA);
+    if (a > 0) {
+      const block = chromeTitleBlock(
+        ctx,
+        lay,
+        opts.style,
+        chromeTitle(compiled, opts),
+        BLOCK_TITLE_SIZE,
+        opts.poster,
+      );
+      const dy = st.title > endA ? st.titleDrop * TITLE_RISE * lay.height : 0;
+      if (block) drawTitleBlock(ctx, block, dpr, a, dy);
+    }
+    if (opts.chrome.readout) {
+      const ra = readoutAlpha(b, span, tau, opts.length);
+      drawReadout(ctx, compiled, opts.style, lay, dpr, opts.chrome, span, st.t, ra);
+    }
+  } else if (st.title > 0) {
     const block = videoTitleBlock(ctx, compiled, opts);
     const lay = videoLayout(opts.aspect, opts.size);
     const dy = st.titleDrop * TITLE_RISE * lay.height;
@@ -1066,6 +1233,8 @@ export function thumbnailSize(aspect: VideoAspect): { width: number; height: num
 
 /** The thumbnail title's type, a share of the frame's shorter side (shrunk to fit). */
 export const THUMB_TITLE_SIZE = 0.125;
+/** The video look's thumbnail title block (V-B), likewise. */
+export const THUMB_BLOCK_SIZE = 0.11;
 
 export interface ThumbnailOptions {
   /** The picture: the frame at this score time (clamped to the section), or the whole piece. */
@@ -1090,6 +1259,26 @@ export function drawThumbnail(
   if (thumb.at === 'whole') drawEndCard(ctx, compiled, opts, scale, false);
   else drawVideoFrameAt(ctx, compiled, opts, thumb.at, scale);
   const span = videoSpan(compiled.duration, opts.section);
+  if (chromeOn(opts)) {
+    // The video look: its title block, larger, outlined in the background's colour.
+    const own = thumb.title.subtitle?.trim();
+    const block = chromeTitleBlock(
+      ctx,
+      lay,
+      opts.style,
+      {
+        text: thumb.title.text,
+        subtitle: own || specLine(compiled, span, opts.chrome.bpm),
+      },
+      THUMB_BLOCK_SIZE,
+      opts.poster,
+    );
+    if (block) {
+      block.halo = backgroundColour(opts.style.paint?.background, opts.style.tokens.paper);
+      drawTitleBlock(ctx, block, lay.dpr * scale, 1);
+    }
+    return;
+  }
   const at: Shot =
     thumb.at === 'whole' ? 'whole' : Math.min(Math.max(span.start, thumb.at), span.end);
   const key = `thumb ${raster(ctx)} ${at} ${thumb.title.text}\n${thumb.title.subtitle ?? ''}`;
