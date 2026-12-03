@@ -657,5 +657,7 @@ Continues E. Spec decisions are in E's table above (rows marked E2).
   - Pinch and ⌘/Ctrl-scroll over the channel names on the board, and Safari's gesture events, zoomed the page. `attachPinchZoom` now takes a target, and the board uses it with its own zoom.
   - The ruler range is stored to the ms (a saved and reopened range reads the same).
   - The board writes `frameStats.liveSamples` (the old score loop did; a test hook).
+  - Poster X/Y/W/H (present since `phase2`): each field built its box from the frame it last showed, and the layout catches up a frame later, so a second field committed within that frame undid the first (X 300 came back as 166). `BoxFields` now builds on its own pending box until the layout catches up.
+- **Poster specs (failing since `phase2`, also when run alone):** `poster-edit` (handles, snap) and `poster-text` read the layout right after a drag or typing, before the last pointer move or keystroke had landed (drags apply on animation frames). A `settle` helper now waits until the layout and handles read the same two frames apart. Both files pass 3× in a row.
 - **Removed:** `tests/e2e/m5-fixture.ts` (its specs went with the old editor).
 - **Not the cut-over:** `mp4-mux` h264 + aac reads 2.069 s for 2 s (one AAC priming frame) on this Mac's Chromium, on `main` too (checked); the spec and the muxer are unchanged since M8.
