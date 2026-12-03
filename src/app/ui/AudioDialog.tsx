@@ -29,6 +29,7 @@ import {
   useRuntime,
   videoContext,
 } from './export-state';
+import './panel-look.css';
 
 /** Audio formats. */
 const AUDIO_FORMATS = EXPORT_FORMATS.filter(
@@ -79,7 +80,7 @@ export function AudioDialog() {
   return (
     <dialog
       ref={dialog}
-      className="dialog export"
+      className="dialog export audio-dialog kit-look"
       aria-labelledby={`${id}-title`}
       data-testid="export-dialog"
       data-surface={open ? 'audio' : undefined}

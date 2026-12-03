@@ -6,14 +6,19 @@ import { openCompose } from '../compose';
 import { openAudioExport, openExport } from './export-state';
 import { openShare } from './ShareDialog';
 import { MOD_KEY } from '../platform';
+import { setColors, setHud, setTheme, usePlayer, type ThemePref } from '../store';
+import { setHoverSound, useHoverSound } from '../hover-sound';
+import './panel-look.css';
 
 const MOD = MOD_KEY;
 
 /**
  * The menu (phase 1 scope 6): actions only, one short list that fits a 1280×720 window (New,
  * Library, files, Share, Export, Export audio), then Help folded. The pieces are in the Library.
+ * In the wide layout (phase 2) it also holds the old view bar's View options (theme, line colour,
+ * HUD, hover sound), which the Music screen has no room for; the player layout keeps its bar.
  */
-export function Menu() {
+export function Menu({ view = false }: { view?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -76,7 +81,7 @@ export function Menu() {
       </button>
       {open && (
         <div
-          className="menu-panel"
+          className="menu-panel kit-look"
           id={panelId}
           role="group"
           aria-label="Menu"
@@ -196,6 +201,7 @@ export function Menu() {
               </button>
             </li>
           </ul>
+          {view && <MenuView />}
           <details className="menu-help" data-testid="menu-help">
             <summary>Help</summary>
             <h2>Playing</h2>
@@ -257,6 +263,85 @@ export function Menu() {
           </details>
         </div>
       )}
+    </div>
+  );
+}
+
+const COLORS = [
+  ['ink', 'Ink'],
+  ['pitch', 'By pitch'],
+  ['custom', 'Custom'],
+] as const;
+
+const THEMES: readonly (readonly [ThemePref, string])[] = [
+  ['system', 'Auto'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
+/** View options (were the view bar's "View ▾"): theme, line colour, HUD, hover sound. */
+function MenuView() {
+  const colors = usePlayer((s) => s.view.colors);
+  const hud = usePlayer((s) => s.view.hud);
+  const theme = usePlayer((s) => s.view.theme);
+  const hoverSound = useHoverSound((s) => s.on);
+  return (
+    <div className="menu-view" role="group" aria-label="View" data-testid="view-options">
+      <h2>View</h2>
+      <div className="ctl" role="group" aria-label="Theme">
+        <span>Theme</span>
+        <div className="seg">
+          {THEMES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={theme === value}
+              data-theme-choice={value}
+              onClick={() => setTheme(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ctl" role="group" aria-label="Line colour">
+        <span>Line colour</span>
+        <div className="seg">
+          {COLORS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={colors === value}
+              data-color={value}
+              onClick={() => setColors(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="menu-view-toggles">
+        <button
+          type="button"
+          aria-pressed={hud}
+          data-testid="hud-toggle"
+          title="Heads-up display"
+          onClick={() => setHud(!hud)}
+        >
+          <span className="kit-led" aria-hidden="true" />
+          HUD
+        </button>
+        <button
+          type="button"
+          aria-pressed={hoverSound}
+          data-testid="hover-sound-toggle"
+          title="Hovering a choice plays what it would do (while stopped)"
+          onClick={() => setHoverSound(!hoverSound)}
+        >
+          <span className="kit-led" aria-hidden="true" />
+          Hover sound
+        </button>
+      </div>
     </div>
   );
 }

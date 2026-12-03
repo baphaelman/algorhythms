@@ -25,12 +25,12 @@ export function partVoices(piece: Piece, part: string): VoiceDef[] {
   return piece.voices.filter((v) => partOf(v) === part);
 }
 
-/** "Part n" with the smallest n ≥ 1 not in use. */
+/** "Channel n" (a part's default name, phase 2) with the smallest n ≥ 1 not in use. */
 export function freePartName(piece: Piece): string {
   const used = new Set(partNames(piece));
   let n = 1;
-  while (used.has(`Part ${n}`)) n++;
-  return `Part ${n}`;
+  while (used.has(`Channel ${n}`)) n++;
+  return `Channel ${n}`;
 }
 
 /** A short label for a part scope: "Melody", "Melody, Bass", "all but Melody". */
@@ -62,8 +62,8 @@ export function assignPart(piece: Piece, id: VoiceId, part: string | undefined):
 /** Why `to` can't rename `from`, or null when it can. */
 export function renameError(piece: Piece, from: string, to: string): string | null {
   const name = to.trim();
-  if (name === '') return 'A part needs a name';
-  if (name !== from && partNames(piece).includes(name)) return `A part named ${name} exists`;
+  if (name === '') return 'A channel needs a name';
+  if (name !== from && partNames(piece).includes(name)) return `A channel named ${name} exists`;
   return null;
 }
 

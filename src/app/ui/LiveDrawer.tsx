@@ -26,6 +26,7 @@ import {
 import { ALL_INPUTS } from '../midi-input';
 import { octaveLabel } from '../typing-keys';
 import './live.css';
+import './panel-look.css';
 
 /** The view-bar button that opens the drawer (hidden in the narrow player layout by CSS). */
 export function LiveToggle() {
@@ -255,7 +256,7 @@ export function LiveDrawer() {
   return (
     <section
       id="live-drawer"
-      className="live-drawer"
+      className="live-drawer kit-look"
       aria-label="Live"
       data-testid="live-drawer"
       data-running={running || undefined}

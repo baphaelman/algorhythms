@@ -12,7 +12,7 @@
   min-height: min(80px, 12vh);
   border: 1px solid var(--rule);
   background: var(--panel);
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .vd-head {
@@ -92,7 +92,7 @@
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: 0;
   padding: 2px 4px;
 }
 
@@ -101,7 +101,7 @@
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: 0;
   padding: 2px 4px;
 }
 
@@ -166,7 +166,7 @@
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: 0;
   padding: 2px 4px;
 }
 

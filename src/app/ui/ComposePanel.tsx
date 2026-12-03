@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { closeCompose, composeAgain, stopCompose, useCompose } from '../compose';
 import { usePlayer } from '../store';
 import './compose.css';
+import './panel-look.css';
 
 /**
  * The Compose for me side panel (PLAN.md §11.3 "Compose in New piece", "Compose builds in play
@@ -20,7 +21,7 @@ export function ComposePanel() {
 
   return (
     <aside
-      className="slot compose dialog"
+      className="slot compose dialog kit-look"
       aria-labelledby={`${id}-title`}
       data-testid="compose-panel"
       data-status={status}

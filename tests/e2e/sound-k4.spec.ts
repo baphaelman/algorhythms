@@ -193,9 +193,9 @@ test('One line louder: no parts and per part, dB, kept on rename, undo', async (
 
   // With parts: one per part header; a rename carries it.
   await drawer.getByTestId('new-part').click();
-  const group = drawer.locator('[data-testid="part-group"][data-part="Part 1"]');
+  const group = drawer.locator('[data-testid="part-group"][data-part="Channel 1"]');
   await group.getByTestId('part-louder').selectOption('bottom');
-  expect(await lineGains()).toEqual([{ part: 'Part 1', line: 'bottom', db: 3 }]);
+  expect(await lineGains()).toEqual([{ part: 'Channel 1', line: 'bottom', db: 3 }]);
   const name = group.getByTestId('part-name');
   await name.fill('Bass');
   await name.press('Enter');

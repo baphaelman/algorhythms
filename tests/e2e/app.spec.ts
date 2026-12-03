@@ -249,7 +249,7 @@ test('line colours change the picture', async ({ page }) => {
   await openApp(page);
   await seek(page, 50);
   await zoomTo(page, 300);
-  await page.getByTestId('view-options').click();
+  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
   await page.getByRole('button', { name: 'Ink', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -271,14 +271,14 @@ test('themes: system default, light and dark toggle, and the choice is remembere
   await openApp(page);
   const bright = (rgb: number[]) => rgb[0] + rgb[1] + rgb[2];
   expect(bright((await canvasInfo(page)).rgb), 'system dark').toBeLessThan(150);
-  await page.getByTestId('view-options').click();
+  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(bright((await canvasInfo(page)).rgb), 'forced light').toBeGreaterThan(600);
   await page.reload();
   await expect(page.getByTestId('play')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByTestId('view-options').click();
+  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
   await page.getByRole('button', { name: 'Auto', exact: true }).click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
   expect(bright((await canvasInfo(page)).rgb), 'auto follows the system again').toBeLessThan(150);
@@ -489,7 +489,7 @@ test('screenshots: desktop light, desktop dark, phone', async ({ page }, info) =
   await page.emulateMedia({ colorScheme: 'light' });
   await openApp(page);
   const theme = async (name: string): Promise<void> => {
-    await page.getByTestId('view-options').click();
+    await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
     await page.getByRole('button', { name, exact: true }).click();
     await page.keyboard.press('Escape');
   };

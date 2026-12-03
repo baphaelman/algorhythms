@@ -1,5 +1,6 @@
 /**
- * The Lines drawer (PLAN.md §11.3; was "Notes", phase 1 2026-12-01). Each line keeps its colour,
+ * The Channels drawer (PLAN.md §11.3; was Lines, and "Notes" before; a channel is a part in the
+ * piece, phase 2 2026-12-02). Each line keeps its colour,
  * gain, mute, solo and part; each part (and the unassigned lines, or all lines in a piece without
  * parts) has a header with its name, line count, sound, pan, gain, sends, louder line and range.
  * What sounds at the start is the moment at t = 0 (M4.5-27), not a drawer setting. Wide layout only. Every
@@ -59,6 +60,7 @@ import {
 } from '../editor/voices';
 import { pushNotice, usePlayer } from '../store';
 import './voices.css';
+import './panel-look.css';
 
 /** Whether the drawer is open (not saved with the piece). */
 export const useVoicesDrawer = create<{ open: boolean }>()(() => ({ open: false }));
@@ -80,7 +82,7 @@ export function VoicesToggle() {
       data-testid="voices-toggle"
       onClick={() => toggleVoicesDrawer()}
     >
-      Lines
+      Channels
     </button>
   );
 }
@@ -249,18 +251,18 @@ const fmtSend = (x: number): string => String(Number(x.toFixed(2)));
 
 const NEW_PART = '\u0000new';
 
-/** A line's Part select: Unassigned, the parts, or "New part…" (a fresh part holding it). */
+/** A line's Part select: Unassigned, the parts, or "New channel…" (a fresh part holding it). */
 function PartSelect({ voice, parts }: { voice: VoiceDef; parts: readonly string[] }) {
   const id = voice.id;
   return (
     <select
-      aria-label={`Part of ${id}`}
+      aria-label={`Channel of ${id}`}
       data-testid={`part-${id}`}
       value={voice.part ?? ''}
       onChange={(e) => {
         const v = e.target.value;
-        if (v === NEW_PART) edit((p) => assignPart(p, id, freePartName(p)), 'New part');
-        else edit((p) => assignPart(p, id, v), 'Move line to part');
+        if (v === NEW_PART) edit((p) => assignPart(p, id, freePartName(p)), 'New channel');
+        else edit((p) => assignPart(p, id, v), 'Move line to channel');
       }}
     >
       <option value="">Unassigned</option>
@@ -269,7 +271,7 @@ function PartSelect({ voice, parts }: { voice: VoiceDef; parts: readonly string[
           {p}
         </option>
       ))}
-      <option value={NEW_PART}>New part…</option>
+      <option value={NEW_PART}>New channel…</option>
     </select>
   );
 }
@@ -362,13 +364,13 @@ function PartName({ part }: { part: string }) {
     }
     setDraft(null);
     setError(null);
-    edit((p) => renamePart(p, part, draft), 'Rename part');
+    edit((p) => renamePart(p, part, draft), 'Rename channel');
   };
   return (
     <input
       type="text"
       className="vd-part-name"
-      aria-label={`Name of part ${part}`}
+      aria-label={`Name of channel ${part}`}
       aria-invalid={error ? true : undefined}
       title={error ?? undefined}
       data-testid="part-name"
@@ -492,7 +494,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
     setConfirming(false);
     edit((p) => deletePart(p, part), 'Delete part');
   };
-  const label = part !== '' ? `part ${part}` : grouped ? 'unassigned lines' : 'all lines';
+  const label = part !== '' ? `channel ${part}` : grouped ? 'unassigned lines' : 'all lines';
   return (
     <>
       <tr className="vd-part" data-part={part}>
@@ -504,8 +506,8 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                 <button
                   type="button"
                   className="vd-mini"
-                  aria-label={`Delete part ${part}`}
-                  title="Delete part (its lines become unassigned)"
+                  aria-label={`Delete channel ${part}`}
+                  title="Delete channel (its lines become unassigned)"
                   data-testid="part-delete"
                   onClick={() => (targeting > 0 ? setConfirming(true) : remove())}
                 >
@@ -533,7 +535,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                 value={timbre ?? MIXED}
                 onChange={(e) => {
                   const t = e.target.value;
-                  if (t !== MIXED) edit((p) => patchPart(p, part, { timbre: t }), 'Part sound');
+                  if (t !== MIXED) edit((p) => patchPart(p, part, { timbre: t }), 'Channel sound');
                 }}
               >
                 {timbre === undefined && (
@@ -557,7 +559,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                   aria-label={`Automatic pan for ${label}`}
                   title="Auto pan"
                   onClick={() =>
-                    edit((p) => patchPart(p, part, { pan: allAuto ? 0 : 'auto' }), 'Part pan')
+                    edit((p) => patchPart(p, part, { pan: allAuto ? 0 : 'auto' }), 'Channel pan')
                   }
                 >
                   A
@@ -569,7 +571,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                   step={0.01}
                   disabled={allAuto}
                   label={`Pan of ${label}`}
-                  gestureLabel="Part pan"
+                  gestureLabel="Channel pan"
                   valueText={panText(pan)}
                   recipe={(x) => (p) => patchPart(p, part, { pan: x })}
                 />
@@ -584,7 +586,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                   max={2}
                   step={0.01}
                   label={`Gain of ${label}`}
-                  gestureLabel="Part gain"
+                  gestureLabel="Channel gain"
                   valueText={gain === undefined ? 'Mixed' : fmtGain(gain)}
                   recipe={(x) => (p) => patchPart(p, part, { gain: x })}
                 />
@@ -610,7 +612,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                         max={1}
                         step={0.01}
                         label={`${name} send of ${label}`}
-                        gestureLabel="Part send"
+                        gestureLabel="Channel send"
                         valueText={text}
                         testId={`part-send-${key}`}
                         recipe={(x) => (p) => setPartSend(p, part, key, x)}
@@ -637,7 +639,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                   min={PITCH_MIN}
                   max={PITCH_MAX}
                   label={`Lowest pitch of ${label}`}
-                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 0, n), 'Part range')}
+                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 0, n), 'Channel range')}
                 />
                 <span className="vd-note">{lo !== undefined ? noteName(lo) : ''}</span>
                 <span aria-hidden="true">–</span>
@@ -648,7 +650,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                   min={PITCH_MIN}
                   max={PITCH_MAX}
                   label={`Highest pitch of ${label}`}
-                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 1, n), 'Part range')}
+                  onCommit={(n) => edit((p) => setPartRangeBound(p, part, 1, n), 'Channel range')}
                 />
                 <span className="vd-note">{hi !== undefined ? noteName(hi) : ''}</span>
               </span>
@@ -660,14 +662,14 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
         <tr className="vd-confirm">
           <td colSpan={cols} role="alert">
             {targeting} {targeting === 1 ? 'moment targets' : 'moments target'} {part}. Deleting the
-            part makes {targeting === 1 ? 'it' : 'them'} target its lines by pick.{' '}
+            channel makes {targeting === 1 ? 'it' : 'them'} target its lines by pick.{' '}
             <button
               type="button"
               className="danger"
               data-testid="part-delete-confirm"
               onClick={remove}
             >
-              Delete part
+              Delete channel
             </button>{' '}
             <button type="button" onClick={() => setConfirming(false)}>
               Cancel
@@ -712,8 +714,8 @@ export function VoicesDrawer() {
   return (
     <section
       id="voices-drawer"
-      className="voices-drawer"
-      aria-label="Lines"
+      className="voices-drawer kit-look"
+      aria-label="Channels"
       data-testid="voices-drawer"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) {
@@ -723,7 +725,7 @@ export function VoicesDrawer() {
       }}
     >
       <header className="vd-head">
-        <h2>Lines</h2>
+        <h2>Channels</h2>
         <button type="button" disabled={!soloed} onClick={() => edit(clearSolo, 'Clear solo')}>
           Clear solo
         </button>
@@ -733,23 +735,23 @@ export function VoicesDrawer() {
           disabled={grouped && unassigned.length === 0}
           title={
             grouped
-              ? 'Puts the unassigned lines in a new part'
-              : 'Puts every line in a part; move lines to other parts on their rows'
+              ? 'Puts the unassigned lines in a new channel'
+              : 'Puts every line in a channel; move lines to other channels on their rows'
           }
           onClick={() =>
             edit((p) => {
               const name = freePartName(p);
               return p.voices.reduce((acc, v) => (v.part ? acc : assignPart(acc, v.id, name)), p);
-            }, 'New part')
+            }, 'New channel')
           }
         >
-          New part
+          New channel
         </button>
-        <p className="vd-hint">Colours show when View › Lines is Custom.</p>
+        <p className="vd-hint">Colours show when Menu › Line colour is Custom.</p>
         <button
           type="button"
           className="vd-close"
-          aria-label="Close lines drawer"
+          aria-label="Close the Channels drawer"
           onClick={() => toggleVoicesDrawer(false)}
         >
           ×
@@ -763,7 +765,7 @@ export function VoicesDrawer() {
               <th scope="col">Colour</th>
               <th scope="col">Gain</th>
               <th scope="col">Mute · Solo</th>
-              {grouped && <th scope="col">Part</th>}
+              {grouped && <th scope="col">Channel</th>}
             </tr>
           </thead>
           {!grouped && group('', voices)}

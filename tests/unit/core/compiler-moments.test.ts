@@ -82,7 +82,8 @@ describe('chord', () => {
         ],
       }),
     );
-    expect(finalChord(nearest)).toEqual([48, 55, 60]);
+    // Each tone sounds before any doubles (phase 2): D → E, A♭ → G, C♯ → C (was C G C).
+    expect(finalChord(nearest)).toEqual([52, 55, 60]);
   });
 
   it('slash chords put the bass in the lowest voice; Roman numerals read the key', () => {

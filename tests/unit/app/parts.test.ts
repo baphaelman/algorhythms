@@ -76,7 +76,7 @@ describe('parts', () => {
   it('lists parts in pool order; new pieces have none', () => {
     expect(hasParts(newPiece({ seed: 1 }))).toBe(false);
     expect(partNames(cur())).toEqual(['Melody', 'Bass']);
-    expect(freePartName(cur())).toBe('Part 1');
+    expect(freePartName(cur())).toBe('Channel 1');
   });
 
   it('rename rewrites voices and { part } targets as one undo entry', () => {
