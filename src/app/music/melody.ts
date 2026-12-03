@@ -421,8 +421,8 @@ export const moveTuneTo = (mu: Music, id: string, at: Seconds): Piece =>
     if (m && !m.copy) m.at = Math.max(0, at);
   });
 /**
- * Note i of a tune to start at `t0`: it stays between the notes around it (at least 50 ms each);
- * the note before it ends where it starts (or a rest fills the gap).
+ * Note i of a tune to start at `t0`: it stays between the notes around it (at least 50 ms each)
+ * and keeps its end; a note before it that ran up to it still does.
  */
 export const moveNoteTime = (mu: Music, id: string, i: number, t0: Seconds): Piece =>
   apply(mu, (d) => {
@@ -438,8 +438,10 @@ export const moveNoteTime = (mu: Music, id: string, i: number, t0: Seconds): Pie
     const end = tl[n].t0 + tl[n].len;
     const t = Math.min(hi, Math.max(lo, t0));
     // the note keeps its end when it starts later (shorter) and before the next when earlier
+    // a note before that ran up to it still does (the boundary slides); one that overlaps is cut
+    const joined = prev ? Math.abs(prev.t0 + prev.len - tl[n].t0) < 1e-3 : false;
     tl[n] = { ...tl[n], t0: t, len: Math.max(0.05, next ? Math.min(end, next.t0) - t : end - t) };
-    if (prev && prev.t0 + prev.len > t) prev.len = t - prev.t0;
+    if (prev && (joined || prev.t0 + prev.len > t)) prev.len = t - prev.t0;
     setTuneTimeline(m, tl);
   });
 /** Note i's length in seconds (the next notes move to follow when it grows into them). */
