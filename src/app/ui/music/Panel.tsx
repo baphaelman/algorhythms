@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { pitchAt } from '../../../core/query';
-import type { Moment, Piece } from '../../../core/types';
+import type { Piece } from '../../../core/types';
 import {
+  addKeyChange,
   addLength,
   barSec,
-  chordsFromOf,
   hasTempo,
   keyAtT,
   keyName,
@@ -13,6 +13,7 @@ import {
   moodOfKey,
   pName,
   pretty,
+  setLength,
   setMood,
   setTempo,
   setTempoOn,
@@ -22,10 +23,21 @@ import {
   tonicPc,
 } from '../../music';
 import { selectMusic, useMusic, type MusicSel } from '../../music-selection';
-import { usePlayer } from '../../store';
-import { Btn, Section, Seg } from '../kit';
+import { currentTime, usePlayer } from '../../store';
+import { Btn, Exact, Section, Seg } from '../kit';
 import { musicEdit } from './actions';
 import { ChordPanel } from './ChordPanel';
+import {
+  BeatPanel,
+  ChannelPanel,
+  KeyPanel,
+  LevelPanel,
+  OtherPanel,
+  RhythmPanel,
+  SoundPanel,
+  SpanPanel,
+  TunePanel,
+} from './RowPanels';
 import { musicModel, type MusicModel } from './model';
 
 // ---------------------------------------------------------------------------------------------
@@ -114,9 +126,11 @@ export function MusicPanel() {
   let body: ReactNode;
   if (sel?.kind === 'channel') body = <ChannelPanel part={sel.part} m={m} />;
   else if (sel?.kind === 'note') body = <NotePanel sel={sel} m={m} />;
-  else if (sel?.kind === 'moment') body = <MomentPanel id={sel.id} m={m} />;
+  else if (sel?.kind === 'moment') body = <MomentPanel id={sel.id} note={sel.note} m={m} />;
   else if (sel?.kind === 'span') body = <SpanPanel a={sel.a} b={sel.b} />;
+  else if (sel?.kind === 'beat') body = <BeatPanel part={sel.part} a={sel.a} b={sel.b} />;
   else body = <SongPanel />;
+  body ??= <SongPanel />;
   return <div className="m-panel-body">{body}</div>;
 }
 
@@ -181,6 +195,17 @@ function SongPanel() {
           ))}
         </div>
       </Section>
+      <div className="m-acts">
+        <Btn
+          testId="song-add-key"
+          onClick={() => {
+            const id = musicEdit('Key change', (x) => addKeyChange(x, currentTime()));
+            if (id) selectMusic({ kind: 'moment', id });
+          }}
+        >
+          + Key change at {atWords(piece, currentTime())}
+        </Btn>
+      </div>
       <Section
         title="Tempo"
         extra={tempo ? 'the grid; moments stay in seconds' : 'free time'}
@@ -224,7 +249,18 @@ function SongPanel() {
           >
             −
           </button>
-          <span>{tempo ? `${len} bars · ${num(end, 1)} s` : `${num(end, 1)} s`}</span>
+          <Exact
+            label={tempo ? 'Length in bars' : 'Length in seconds'}
+            slider={false}
+            value={len}
+            min={1}
+            max={tempo ? 512 : 3600}
+            step={tempo ? 1 : 0.5}
+            digits={tempo ? 0 : 1}
+            unit={tempo ? `bars · ${num(end, 1)} s` : 's'}
+            testId="song-length-exact"
+            onChange={(v) => musicEdit('Length', (x) => setLength(x, v))}
+          />
           <button
             type="button"
             aria-label="Longer"
@@ -241,42 +277,6 @@ function SongPanel() {
 // ---------------------------------------------------------------------------------------------
 // Channel
 // ---------------------------------------------------------------------------------------------
-
-function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
-  const piece = usePlayer((s) => s.piece);
-  const ch = m.channels.find((c) => c.part === part);
-  if (!ch) return <SongPanel />;
-  const v0 = piece.voices[ch.voices[0]!]!;
-  const from = chordsFromOf(m.mu, part);
-  return (
-    <>
-      <Crumbs items={[['Song', null]]} />
-      <Head
-        kind="Channel"
-        tag={ch.drum ? 'DRUMS' : undefined}
-        title={ch.name}
-        kv={[
-          ['Lines', String(ch.voices.length)],
-          ['Sound', v0.timbre],
-          ['Range', `${pName(v0.range[0], piece.key)}–${pName(v0.range[1], piece.key)}`],
-          [
-            'Chords',
-            ch.drum
-              ? 'drums: fixed pitches'
-              : from === 'own'
-                ? 'its own strip'
-                : from === 'song'
-                  ? 'the Song strip'
-                  : 'melodies only',
-          ],
-        ]}
-      />
-      <p className="m-note">
-        Click one of its lines to pick a note; its Rhythm and Volume rows are under the score.
-      </p>
-    </>
-  );
-}
 
 // ---------------------------------------------------------------------------------------------
 // Note
@@ -334,48 +334,16 @@ function NotePanel({ sel, m }: { sel: Extract<MusicSel, { kind: 'note' }>; m: Mu
 // Moments
 // ---------------------------------------------------------------------------------------------
 
-function MomentPanel({ id, m }: { id: string; m: MusicModel }) {
+function MomentPanel({ id, note, m }: { id: string; note?: number; m: MusicModel }) {
   const piece = usePlayer((s) => s.piece);
   const mo = piece.moments.find((x) => x.id === id);
   if (!mo) return <SongPanel />;
   if (m.heldOf(id)) return <ChordPanel m={m} mo={mo} />;
-  return <OtherPanel mo={mo} m={m} />;
-}
-
-function OtherPanel({ mo, m }: { mo: Moment; m: MusicModel }) {
-  const piece = usePlayer((s) => s.piece);
-  const place = m.place(mo.id);
-  return (
-    <>
-      <Crumbs items={[['Song', null]]} />
-      <Head
-        kind={mo.type === 'tune' ? 'Melody' : 'Moment'}
-        title={mo.label ?? (mo.type === 'tune' ? 'Melody' : mo.type)}
-        kv={[
-          ['At', atWords(piece, mo.at)],
-          ['Shown on', place ?? 'other'],
-        ]}
-      />
-    </>
-  );
-}
-
-function SpanPanel({ a, b }: { a: number; b: number }) {
-  const piece = usePlayer((s) => s.piece);
-  return (
-    <>
-      <Crumbs items={[['Song', null]]} />
-      <Head
-        kind="Span"
-        title={`${atWords(piece, a)} → ${atWords(piece, b)}`}
-        kv={[
-          ['Length', `${num(b - a)} s`],
-          [
-            'Moments',
-            String(piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length),
-          ],
-        ]}
-      />
-    </>
-  );
+  if (mo.type === 'tune') return <TunePanel mo={mo} note={note} m={m} />;
+  if (m.place(id) === 'other') return <OtherPanel mo={mo} />;
+  if (mo.type === 'pulse' || mo.type === 'walk') return <RhythmPanel mo={mo} m={m} />;
+  if (mo.type === 'level') return <LevelPanel mo={mo} m={m} />;
+  if (mo.type === 'timbre') return <SoundPanel mo={mo} m={m} />;
+  if (mo.type === 'key') return <KeyPanel mo={mo} />;
+  return <OtherPanel mo={mo} />;
 }

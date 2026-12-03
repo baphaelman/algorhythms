@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from 'react';
-import { useMusic, type MusicSel } from '../../music-selection';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { setDraw, useMusic, type MusicSel } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { HintLine } from '../kit';
+import { DRAW_LENS, drawChannel } from './draw';
 import { musicModel } from './model';
 
 // ---------------------------------------------------------------------------------------------
@@ -48,11 +49,24 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
     ];
   }
   if (sel?.kind === 'moment') {
+    if (kind === 'tune') {
+      return [
+        'MELODY',
+        [
+          [[], 'drag a handle: up and down for pitch, across for time'],
+          [['←', '→'], 'notes'],
+          [['↑', '↓'], 'step'],
+          [['⌫'], sel.note !== undefined ? 'remove the note' : 'remove'],
+          [['Esc'], 'back'],
+        ],
+      ];
+    }
     if (onStrip) {
       return [
         'CHORD',
         [
           [[], 'pick one in the panel'],
+          [[], 'drag it, or its left edge, in time'],
           [['←', '→'], 'next chord'],
           [['⌫'], 'remove'],
           [['Esc'], 'back'],
@@ -68,7 +82,29 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
       ],
     ];
   }
-  if (sel?.kind === 'span') return ['SPAN', [[['Esc'], 'song']]];
+  if (sel?.kind === 'span') {
+    return [
+      'SPAN',
+      [
+        [['⌘D'], 'repeat'],
+        [['⌘C'], 'copy'],
+        [['⌘V'], 'paste'],
+        [['⌫'], 'delete'],
+        [['Esc'], 'song'],
+      ],
+    ];
+  }
+  if (sel?.kind === 'beat') {
+    return [
+      'BEAT',
+      [
+        [[], 'click cells to add hits'],
+        [[], 'drag across bars'],
+        [['⌫'], 'no beat'],
+        [['Esc'], 'back'],
+      ],
+    ];
+  }
   if (sel?.kind === 'channel') {
     return [
       'CHANNEL',
@@ -85,6 +121,7 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
       [[], 'click a line to pick a note'],
       [[], 'click a chord'],
       [[], 'drag the ruler for a span'],
+      [['D'], 'draw'],
       [['Space'], 'play'],
       [['\\'], 'panel'],
     ],
@@ -94,6 +131,7 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
 /** The one-line hint line under the board (the kit's): the lead, then the hints that fit. */
 export function Hints() {
   const sel = useMusic((s) => s.sel);
+  const tool = useMusic((s) => s.tool);
   const piece = usePlayer((s) => s.piece);
   const compiled = usePlayer((s) => s.compiled);
   const text = useNote();
@@ -101,6 +139,7 @@ export function Hints() {
   const m = id ? piece.moments.find((x) => x.id === id) : undefined;
   const onStrip = id ? musicModel(piece, compiled).heldOf(id) !== null : false;
   const [lead, items] = hintsFor(sel, m?.type, onStrip);
+  if (tool === 'draw') return <DrawHints notice={text} />;
   return (
     <HintLine
       testId="music-hints"
@@ -116,4 +155,56 @@ export function Hints() {
       ))}
     />
   );
+}
+
+/** Draw's options and keys in the hint line: the channel it writes on, the note length. */
+function DrawHints({ notice }: { notice: string | null }) {
+  const piece = usePlayer((s) => s.piece);
+  const compiled = usePlayer((s) => s.compiled);
+  useMusic((s) => s.drawPart);
+  useMusic((s) => s.focus);
+  const len = useMusic((s) => s.drawLen);
+  const chs = musicModel(piece, compiled).channels.filter((c) => !c.drum);
+  const part = drawChannel();
+  const items: ReactNode[] = [
+    <select
+      key="ch"
+      className="m-drawpart"
+      aria-label="Draw on"
+      data-testid="music-draw-part"
+      value={part ?? ''}
+      onChange={(e) => setDraw({ drawPart: e.target.value })}
+    >
+      {chs.map((c) => (
+        <option key={c.part} value={c.part}>
+          on {c.name}
+        </option>
+      ))}
+    </select>,
+    <span key="len" className="m-lens" role="group" aria-label="Note length">
+      {DRAW_LENS.map(([v, l], i) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={len === v}
+          title={`key ${i + 1}`}
+          onClick={() => setDraw({ drawLen: v })}
+        >
+          {l}
+        </button>
+      ))}
+      <small>{piece.view.gridBpm ? 'beat' : '× ½ s'}</small>
+    </span>,
+    <span key="drag">drag to write notes</span>,
+    <span key="sh">
+      <kbd>⇧</kbd>any note
+    </span>,
+    <span key="alt">
+      <kbd>⌥</kbd>erase
+    </span>,
+    <span key="esc">
+      <kbd>Esc</kbd>done
+    </span>,
+  ];
+  return <HintLine testId="music-hints" notice={notice} lead={<b>DRAW</b>} items={items} />;
 }

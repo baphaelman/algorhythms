@@ -6,18 +6,32 @@
 
 import type { MomentId, Piece } from '../../../core/types';
 import { auditionAfterEdit } from '../../audition';
-import { edit } from '../../editor/history';
+import { beginGesture, cancelGesture, edit, endGesture, updateGesture } from '../../editor/history';
 import {
   blockOf,
   chordLineFewer,
+  clearRange,
+  copyRange,
   deleteBlock,
+  deleteRange,
+  derive,
   hasDerived,
+  pasteRange,
   prepare,
+  removeMoment,
+  removeNote,
+  removeTune,
+  repeatRange,
   singlePart,
+  stepNote,
   stripOf,
+  tuneNotes,
+  useBeat,
+  type Clip,
   type Made,
   type Music,
 } from '../../music';
+import { musicNotice } from './Hints';
 import { selectMusic, type MusicSel } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { musicModel } from './model';
@@ -30,6 +44,12 @@ export function currentMusic(): Music {
 
 const isMade = (r: Piece | Made): r is Made => 'id' in r && 'piece' in r && !('moments' in r);
 
+/** Derived copies and drum pulses rewritten (copies need a compile; drums alone don't). */
+function derived(p: Piece): Piece {
+  if (!hasDerived(p)) return p;
+  return p.moments.some((m) => m.type === 'tune' && m.copy) ? prepare(p).piece : derive(p);
+}
+
 /**
  * Applies a model edit as one undo entry. Returns the id the edit made ('' when it made none),
  * or null when nothing changed.
@@ -41,10 +61,33 @@ export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string
     const r = f(musicModel(p, compiled).mu);
     let next = isMade(r) ? ((made = r.id), r.piece) : r;
     if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
-    if (hasDerived(next)) next = prepare(next).piece;
+    next = derived(next);
     return next;
   }, label);
   return changed ? made : null;
+}
+
+/**
+ * A drag as one undo entry: `update` applies a model edit to the piece as it was when the drag
+ * began (each call replaces the last); `end` records it, `cancel` puts the piece back.
+ */
+export function musicDrag(label: string): {
+  update: (f: (mu: Music) => Piece | Made) => void;
+  end: () => void;
+  cancel: () => void;
+} {
+  const mu0 = currentMusic();
+  beginGesture(label);
+  return {
+    update: (f) => {
+      const r = f(mu0);
+      let next = isMade(r) ? r.piece : r;
+      next = derived(next);
+      updateGesture(() => next);
+    },
+    end: endGesture,
+    cancel: cancelGesture,
+  };
 }
 
 /** Plays moment `id`'s result once the edit has compiled (stopped only; the audition refuses while playing). */
@@ -52,7 +95,60 @@ export function hear(id: MomentId): void {
   auditionAfterEdit(id);
 }
 
+/** The span clipboard (Copy, then Paste on another span). */
+let clip: Clip | null = null;
+
 export const musicActions = {
+  /** Span actions: Repeat (⌘D), Copy (⌘C), Paste (⌘V), Delete (later moments move back), Clear. */
+  span(op: 'repeat' | 'copy' | 'paste' | 'delete' | 'clear', a: number, b: number): void {
+    if (op === 'copy') {
+      clip = copyRange(currentMusic(), a, b);
+      musicNotice(`Copied ${clip.moments.length} moment${clip.moments.length === 1 ? '' : 's'}`);
+      return;
+    }
+    if (op === 'paste') {
+      const c = clip;
+      if (!c) {
+        musicNotice('Copy a span first (⌘C)');
+        return;
+      }
+      if (musicEdit('Paste', (x) => pasteRange(x, a, b, c)) !== null) {
+        selectMusic({ kind: 'span', a, b: a + c.len });
+      }
+      return;
+    }
+    if (op === 'repeat') {
+      if (musicEdit('Repeat', (x) => repeatRange(x, a, b)) !== null) {
+        selectMusic({ kind: 'span', a: b, b: b + (b - a) });
+      }
+      return;
+    }
+    if (op === 'delete') {
+      if (musicEdit('Delete span', (x) => deleteRange(x, a, b)) !== null) selectMusic(null);
+      return;
+    }
+    musicEdit('Clear span', (x) => clearRange(x, a, b));
+  },
+
+  /** A melody note up or down a step in the key (Shift: an octave). */
+  stepTuneNote(id: MomentId, i: number, d: 1 | -1, octave: boolean): void {
+    musicEdit('Note', (x) => stepNote(x, id, i, d, octave ? d : 0));
+  },
+
+  /** The next or previous sounding note of a melody (null: not a melody). */
+  tuneNeighbour(id: MomentId, note: number | undefined, d: -1 | 1): number | null {
+    const mu = currentMusic();
+    const m = mu.piece.moments.find((x) => x.id === id);
+    if (m?.type !== 'tune') return null;
+    const ns = tuneNotes(mu.score, m)
+      .filter((n) => !n.rest)
+      .map((n) => n.i);
+    if (!ns.length) return null;
+    const cur = note === undefined ? -1 : ns.indexOf(note);
+    const j = cur < 0 ? (d > 0 ? 0 : ns.length - 1) : Math.max(0, Math.min(ns.length - 1, cur + d));
+    return ns[j]!;
+  },
+
   /** The single part a moment's target names (null: the Song strip, several parts). */
   partOf(id: MomentId): string | null {
     const mu = currentMusic();
@@ -78,8 +174,53 @@ export const musicActions = {
   deleteSel(s: MusicSel): void {
     if (!s) return;
     const mu = currentMusic();
+    if (s.kind === 'span') {
+      musicActions.span('delete', s.a, s.b);
+      return;
+    }
+    if (s.kind === 'beat') {
+      musicEdit('No beat', (x) => useBeat(x, s.part, s.a, s.b, null));
+      return;
+    }
+    if (s.kind === 'moment') {
+      const m = mu.piece.moments.find((x) => x.id === s.id);
+      if (m?.type === 'tune') {
+        if (s.note !== undefined && !m.copy) {
+          if (musicEdit('Remove note', (x) => removeNote(x, s.id, s.note!)) !== null) {
+            const still = currentMusic().piece.moments.some((x) => x.id === s.id);
+            selectMusic(still ? { kind: 'moment', id: s.id } : null);
+          }
+          return;
+        }
+        if (
+          musicEdit(m.copy ? 'Remove copy' : 'Remove melody', (x) => removeTune(x, s.id)) !== null
+        ) {
+          const part = singlePart(mu.piece, m.target);
+          selectMusic(part !== null ? { kind: 'channel', part } : null);
+        }
+        return;
+      }
+      if (m && mu.model.place.get(m.id) === 'other') {
+        musicNotice('This editor can’t remove it yet');
+        return;
+      }
+      if (m && !blockOf(mu, s.id)) {
+        if (musicEdit('Remove', (x) => removeMoment(x, s.id)) !== null) {
+          const part = singlePart(mu.piece, m.target);
+          selectMusic(part !== null ? { kind: 'channel', part } : null);
+        }
+        return;
+      }
+    }
     if (s.kind === 'note') {
       const m = mu.piece.moments.find((x) => x.id === s.id);
+      if (m?.type === 'tune' && !m.copy) {
+        const n = tuneNotes(mu.score, m).find((x) => !x.rest && s.t >= x.t0 - 1e-6 && s.t < x.t1);
+        if (n && musicEdit('Remove note', (x) => removeNote(x, s.id, n.i)) !== null) {
+          selectMusic(null);
+        }
+        return;
+      }
       if (m?.type === 'chord') {
         if (musicEdit('One line fewer', (x) => chordLineFewer(x, s.id)) !== null) {
           selectMusic({ kind: 'moment', id: s.id });
@@ -104,3 +245,33 @@ export const musicActions = {
     }
   },
 };
+
+let slider: { key: string; drag: ReturnType<typeof musicDrag> } | null = null;
+/**
+ * A slider's edits as one undo entry per drag: `onInput` (while dragging) shows the change, and
+ * `onChange` (release, or a typed value) records it. `key` names the slider and its target.
+ */
+export function sliderEdit(
+  key: string,
+  label: string,
+  f: (mu: Music, v: number) => Piece | Made,
+): { onInput: (v: number) => void; onChange: (v: number) => void } {
+  return {
+    onInput: (v) => {
+      if (slider?.key !== key) {
+        slider?.drag.end();
+        slider = { key, drag: musicDrag(label) };
+      }
+      slider.drag.update((mu) => f(mu, v));
+    },
+    onChange: (v) => {
+      if (slider?.key === key) {
+        slider.drag.update((mu) => f(mu, v));
+        slider.drag.end();
+        slider = null;
+        return;
+      }
+      musicEdit(label, (mu) => f(mu, v));
+    },
+  };
+}

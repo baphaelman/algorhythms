@@ -5,6 +5,8 @@ import {
   addChannel,
   addChordAfter,
   addChordBlock,
+  addChordStep,
+  barSec,
   addDrums,
   arriveOf,
   chordLineFewer,
@@ -66,7 +68,7 @@ describe('Song chords', () => {
     for (const b of mu.model.strips[0].blocks) expect(b.ids).toHaveLength(2);
   });
 
-  it('+ Chord after picks the usual next chord and grows the song at its end', () => {
+  it('+ Chord after picks the usual next chord one bar after it', () => {
     let mu = song('pad');
     mu = step(mu, (x) => addChordBlock(x, 'song', 0, 'D'));
     const end0 = mu.piece.end.at!;
@@ -75,8 +77,27 @@ describe('Song chords', () => {
     mu = music(r.piece);
     const m = mu.piece.moments.find((x) => x.id === r.id) as ChordMoment;
     expect(m.notes).toEqual({ kind: 'chord', symbol: 'G' });
-    expect(m.at).toBeCloseTo(end0, 2);
-    expect(mu.piece.end.at).toBeGreaterThan(end0);
+    expect(m.at).toBeCloseTo(barSec(mu.piece), 3);
+    expect(mu.piece.end.at).toBe(end0);
+  });
+
+  it('+ Chord is step entry: bars 1, 2, 3; the song grows only past its end', () => {
+    let mu = song('pad');
+    const bar = barSec(mu.piece);
+    for (let i = 0; i < 3; i++) mu = step(mu, (x) => addChordStep(x, 'song'));
+    expect(mu.model.strips[0].blocks.map((b) => +(b.at / bar).toFixed(3))).toEqual([0, 1, 2]);
+    expect(mu.piece.end.at).toBeCloseTo(8 * bar, 3);
+    // a two-bar song: the third chord grows it by a bar
+    let short = song('pad');
+    short = music({ ...short.piece, end: { ...short.piece.end, at: 2 * bar } });
+    for (let i = 0; i < 3; i++) short = step(short, (x) => addChordStep(x, 'song'));
+    expect(short.model.strips[0].blocks.map((b) => +(b.at / bar).toFixed(3))).toEqual([0, 1, 2]);
+    expect(short.piece.end.at).toBeCloseTo(3 * bar, 3);
+    // no tempo: 2 s apart
+    let free = music(emptySong(false));
+    free = step(free, (x) => addChannel(x, 'pad'));
+    for (let i = 0; i < 3; i++) free = step(free, (x) => addChordStep(x, 'song'));
+    expect(free.model.strips[0].blocks.map((b) => b.at)).toEqual([0, 2, 4]);
   });
 });
 

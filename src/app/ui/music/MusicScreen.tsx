@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCompose } from '../../compose';
-import { addChannel, CHANNEL_KINDS, toggleChannel } from '../../music';
-import { selectMusic, setHz, togglePanel, useMusic } from '../../music-selection';
+import { addChannel, addDrums, CHANNEL_KINDS, toggleChannel } from '../../music';
+import { selectMusic, setDraw, setHz, setTool, togglePanel, useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { ComposePanel } from '../ComposePanel';
 import { hideTip, MiniBar, showTip } from '../kit';
@@ -29,6 +29,7 @@ export function MusicScreen() {
   const panel = useMusic((s) => s.panel);
   const hz = useMusic((s) => s.hz);
   const fit = useMusic((s) => s.cam.fit);
+  const tool = useMusic((s) => s.tool);
   const composing = useCompose((s) => s.open);
 
   useEffect(() => {
@@ -67,6 +68,26 @@ export function MusicScreen() {
             <SoundToggle />
             <LiveToggle />
           </div>
+          <MiniBar label="Tool">
+            <button
+              type="button"
+              aria-pressed={tool === 'select'}
+              data-testid="music-tool-select"
+              title="Select (V)"
+              onClick={() => setTool('select')}
+            >
+              Select
+            </button>
+            <button
+              type="button"
+              aria-pressed={tool === 'draw'}
+              data-testid="music-tool-draw"
+              title="Draw melodies (D)"
+              onClick={() => setTool('draw')}
+            >
+              Draw
+            </button>
+          </MiniBar>
           <MiniBar label="Zoom">
             <button
               type="button"
@@ -204,7 +225,10 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
               onClick={() => {
                 setAdding(false);
                 const name = musicEdit('Add channel', (x) => addChannel(x, k));
-                if (name) selectMusic({ kind: 'channel', part: name });
+                if (name) {
+                  selectMusic({ kind: 'channel', part: name });
+                  if (d.melody) setDraw({ drawPart: name });
+                }
               }}
             >
               {d.name}
@@ -214,6 +238,21 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
               </small>
             </button>
           ))}
+          {piece.view.gridBpm ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="music-add-drums"
+              onClick={() => {
+                setAdding(false);
+                const name = musicEdit('Add drums', (x) => addDrums(x));
+                if (name) selectMusic({ kind: 'channel', part: name });
+              }}
+            >
+              Drums
+              <small>kick, snare, hats · BEAT row</small>
+            </button>
+          ) : null}
         </div>
       )}
     </div>

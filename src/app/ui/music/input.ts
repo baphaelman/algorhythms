@@ -4,14 +4,68 @@
  * history (one entry per edit or drag).
  */
 
+import { pitchAt } from '../../../core/query';
 import type { MomentId } from '../../../core/types';
 import { audition, auditionMoment } from '../../audition';
-import { useMusic, selectMusic, setCam, togglePanel, type MusicSel } from '../../music-selection';
+import {
+  addChordStep,
+  addLevel,
+  addRhythm,
+  barSec,
+  drawStep,
+  eraseNotes,
+  hasTempo,
+  layStroke,
+  moveBlock,
+  moveMoment,
+  moveNoteTime,
+  moveSection,
+  moveTuneTo,
+  nameSection,
+  setEnd,
+  setLevel,
+  setNotePitch,
+  setNoteSeconds,
+  setRhythmUntil,
+  snapDrawPitch,
+  snapSection,
+  songEnd,
+  STEPS,
+  toggleHit,
+  tuneNotes,
+} from '../../music';
+import {
+  useMusic,
+  selectMusic,
+  setCam,
+  setDraw,
+  setTool,
+  togglePanel,
+  type MusicSel,
+} from '../../music-selection';
 import { loopRegion, seekTo, setLoop, toggleLoop, usePlayer } from '../../store';
 import { selectSection } from '../../screen-sync';
 import type { KeyMark, Section } from '../timeline';
-import { B, T, axisEnd, hitAt, hitLine, redraw } from './board';
-import { musicActions } from './actions';
+import {
+  B,
+  BAND,
+  LEVEL_MAX,
+  O,
+  Py,
+  T,
+  X,
+  axisEnd,
+  hitAt,
+  hitLine,
+  redraw,
+  type Hit,
+} from './board';
+import { hear, musicActions, musicDrag, musicEdit } from './actions';
+import { musicNotice } from './Hints';
+import type { Block } from './model';
+import { DRAW_LENS, drawChannel } from './draw';
+import { snapT } from './snap';
+import { strokeNotes } from './stroke';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -36,6 +90,82 @@ export function auditionSel(sel: MusicSel, pitch?: number): void {
   if (sel.kind === 'moment') auditionMoment(sel.id);
   else if (sel.kind === 'note' && pitch !== undefined)
     audition([{ voice: sel.voice, pitch }], sel.t);
+}
+
+/** The block holding `id` on the board's model. */
+function blockAt(id: MomentId): Block | undefined {
+  for (const s of B.model?.strips ?? []) for (const b of s.blocks) if (b.ids.includes(id)) return b;
+  return undefined;
+}
+/** True when board y is on an open strip (the Song or the focused channel's). */
+function isOpenStrip(y: number): boolean {
+  return B.strips.some((r) => r.open && y >= r.y - 1 && y <= r.y + r.h + 1);
+}
+const momentOf = (id: MomentId) => usePlayer.getState().piece.moments.find((m) => m.id === id);
+/** The volume at board y on the Volume row. */
+function gainAt(r: { y: number; h: number }, y: number): number {
+  return clamp(((r.y + r.h - 3 - y) / (r.h - 6)) * LEVEL_MAX, 0, LEVEL_MAX);
+}
+/** While a note is dragged past the score's top or bottom, its pitch range scrolls. */
+function scrollPitch(y: number): void {
+  const pr = O.pitchRange;
+  if (!pr) return;
+  const top = B.score.y;
+  const bottom = B.score.y + B.score.h;
+  const d =
+    y < top ? Math.min(2, (top - y) / 12) : y > bottom ? -Math.min(2, (y - bottom) / 12) : 0;
+  if (d === 0) return;
+  const lo = clamp(pr[0] + d, 0, 126);
+  O.pitchRange = [lo, lo + (pr[1] - pr[0])];
+  redraw();
+}
+/** The line a tune sounds on at t (for an audition). */
+function voiceOfTune(id: MomentId, t: number): number {
+  const { compiled } = usePlayer.getState();
+  for (const v of compiled.voices)
+    for (const sg of v.segments)
+      if (sg.momentId === id && sg.t0 <= t + 0.05 && sg.t1 > t) return v.index;
+  return 0;
+}
+/** Plays drawn notes once (stopped only). */
+function auditionMelodyNotes(notes: readonly { t0: number; len: number; pitch: number }[]): void {
+  const n = notes[0];
+  if (n) audition([{ voice: 0, pitch: n.pitch }], n.t0);
+}
+/** The inline name field for a section on the board (the timeline strip's, at the board's x). */
+function askSectionName(host: HTMLElement, x: number, t: number, s?: Section): void {
+  document.querySelector('.tl-secname')?.remove();
+  const r = host.getBoundingClientRect();
+  const inp = document.createElement('input');
+  inp.className = 'tl-secname';
+  inp.dataset.testid = 'section-name';
+  inp.setAttribute('aria-label', 'Section name');
+  const piece = usePlayer.getState().piece;
+  inp.value = s ? (piece.moments.find((m) => m.id === s.ids[0])?.label ?? '') : '';
+  inp.placeholder = 'Section name';
+  inp.style.left = `${Math.max(4, Math.min(innerWidth - 200, r.left + x))}px`;
+  inp.style.top = `${r.top + BAND.h + 4}px`;
+  document.body.appendChild(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const finish = (ok: boolean): void => {
+    if (done) return;
+    done = true;
+    const v = inp.value;
+    inp.remove();
+    if (!ok) return;
+    const changed = musicEdit(v.trim() ? 'Name section' : 'Remove section', (mu) =>
+      nameSection(mu, t, v, s?.ids[0]),
+    );
+    if (changed !== null || s) selectSection(v.trim() ? t : null);
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  inp.addEventListener('blur', () => finish(true));
 }
 
 /** The shared range (the loop region, shown on every screen's ruler); looping stays as it was. */
@@ -72,51 +202,43 @@ export function attachBoardInput(
     canvas.addEventListener('pointercancel', u);
   };
 
+  const snapAt = (t: number, alt: boolean, exclude?: readonly string[]): number =>
+    snapT(usePlayer.getState().piece, t, { pps: B.pps, window: B.window }, { alt, exclude });
+
   const down = (e: PointerEvent): void => {
     if (e.button !== 0) return;
     canvas.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    document.querySelector('.tl-secname')?.remove();
     const p = pt(e);
     const h = hitAt(p.x, p.y);
     if (!h) return;
+    const alt = e.altKey;
+    const data = h.data as Record<string, unknown> | undefined;
+    const idOf = (): MomentId | undefined => (data?.id as MomentId | undefined) ?? undefined;
     switch (h.kind) {
-      case 'score': {
-        const hit = hitLine(p.x, p.y);
-        if (hit?.id) {
-          const sel: MusicSel = { kind: 'note', voice: hit.voice, id: hit.id, t: hit.t };
-          selectMusic(sel);
-          auditionSel(sel, hit.p);
+      case 'score':
+        if (useMusic.getState().tool === 'draw') {
+          drawDown(e, p);
           return;
         }
-        // empty score: pan when zoomed, else move the playhead
-        const x0 = p.x;
-        const s0 = B.start;
-        let moved = false;
-        capture(
-          e,
-          (q) => {
-            const cam = useMusic.getState().cam;
-            if (!cam.fit && Math.abs(q.x - x0) > 4) {
-              moved = true;
-              setCam({ ...cam, start: s0 - (q.x - x0) / B.pps });
-            }
-          },
-          (q) => {
-            if (moved) return;
-            seekTo(clamp(T(q.x), 0, usePlayer.getState().compiled.duration));
-            selectMusic(null);
-          },
-        );
+        scoreDown(e, p);
         return;
-      }
       case 'ruler': {
-        const a = T(p.x);
+        const a = snapAt(T(p.x), alt);
+        const s0 = useMusic.getState().sel;
+        if (e.shiftKey && s0?.kind === 'span') {
+          const span = { kind: 'span' as const, a: Math.min(s0.a, a), b: Math.max(s0.b, a) };
+          selectMusic(span);
+          setRange(span.a, span.b);
+          return;
+        }
         let moved = false;
         capture(
           e,
           (q) => {
             if (Math.abs(q.x - p.x) > 4) {
               moved = true;
-              const b = T(q.x);
+              const b = snapAt(T(q.x), alt);
               selectMusic({ kind: 'span', a: Math.max(0, Math.min(a, b)), b: Math.max(a, b) });
             }
           },
@@ -132,6 +254,15 @@ export function attachBoardInput(
         );
         return;
       }
+      case 'end': {
+        const drag = musicDrag('Length');
+        capture(
+          e,
+          (q) => drag.update((mu) => setEnd(mu, Math.max(0.5, snapAt(T(q.x), alt)))),
+          () => drag.end(),
+        );
+        return;
+      }
       case 'stripHead':
         if (typeof h.data === 'string') selectMusic({ kind: 'channel', part: h.data });
         return;
@@ -141,22 +272,375 @@ export function attachBoardInput(
         return;
       }
       case 'section':
-        selectSection((h.data as Section).at);
-        return;
       case 'sections':
-        selectSection(null);
+        sectionDown(e, p, h);
         return;
-      case 'block':
-      case 'region':
-      case 'levelPt': {
-        const id = (h.data as { id?: MomentId } | undefined)?.id;
+      case 'addChord': {
+        const strip = h.data as string;
+        const id = musicEdit('Add chord', (x) => addChordStep(x, strip));
+        if (id) {
+          const sel: MusicSel = { kind: 'moment', id };
+          selectMusic(sel);
+          hear(id);
+        }
+        return;
+      }
+      case 'block': {
+        const id = idOf();
         if (!id) return;
         const sel: MusicSel = { kind: 'moment', id };
         selectMusic(sel);
-        if (h.kind === 'block') auditionSel(sel);
+        const bl = blockAt(id);
+        if (!bl || !isOpenStrip(h.y)) {
+          auditionSel(sel);
+          return;
+        }
+        // drag the block in time: its start follows the pointer (keeping the grab offset)
+        const grab = T(p.x) - bl.at;
+        let drag: ReturnType<typeof musicDrag> | null = null;
+        capture(
+          e,
+          (q, ev) => {
+            if (!drag && Math.abs(q.x - p.x) < 4) return;
+            drag ??= musicDrag('Move chord');
+            const at = snapAt(T(q.x) - grab, ev.altKey, bl.ids);
+            drag.update((mu) => moveBlock(mu, id, at));
+          },
+          () => {
+            if (drag) drag.end();
+            else auditionSel(sel);
+          },
+        );
         return;
       }
+      case 'blockEdge': {
+        const id = idOf();
+        if (!id) return;
+        selectMusic({ kind: 'moment', id });
+        const bl = blockAt(id);
+        const lead = bl ? bl.at - bl.a : 0;
+        const drag = musicDrag('Move chord');
+        capture(
+          e,
+          (q, ev) => {
+            const at = snapAt(T(q.x) + lead, ev.altKey, bl?.ids);
+            drag.update((mu) => moveBlock(mu, id, at));
+          },
+          () => drag.end(),
+        );
+        return;
+      }
+      case 'region': {
+        const id = idOf();
+        if (!id) return;
+        selectMusic({ kind: 'moment', id });
+        const mo = momentOf(id);
+        if (!mo) return;
+        const grab = T(p.x) - mo.at;
+        let drag: ReturnType<typeof musicDrag> | null = null;
+        capture(
+          e,
+          (q, ev) => {
+            if (!drag && Math.abs(q.x - p.x) < 4) return;
+            drag ??= musicDrag('Move rhythm');
+            const at = snapAt(T(q.x) - grab, ev.altKey, [id]);
+            drag.update((mu) => moveMoment(mu, id, at));
+          },
+          () => drag?.end(),
+        );
+        return;
+      }
+      case 'regionEnd': {
+        const id = idOf();
+        if (!id) return;
+        selectMusic({ kind: 'moment', id });
+        const drag = musicDrag('Rhythm length');
+        capture(
+          e,
+          (q, ev) => drag.update((mu) => setRhythmUntil(mu, id, snapAt(T(q.x), ev.altKey, [id]))),
+          () => drag.end(),
+        );
+        return;
+      }
+      case 'levelPt': {
+        const id = idOf();
+        const mo = id ? momentOf(id) : undefined;
+        const r = B.rows.find((x) => x.id === 'level');
+        if (!id || mo?.type !== 'level' || !r) return;
+        selectMusic({ kind: 'moment', id });
+        const over = mo.over;
+        const drag = musicDrag('Volume');
+        capture(
+          e,
+          (q, ev) => {
+            const gain = Math.round(gainAt(r, q.y) * 100) / 100;
+            const at = Math.max(0, snapAt(T(q.x), ev.altKey, [id]) - over);
+            drag.update((mu) => setLevel(mu, id, { gain, at }));
+          },
+          () => drag.end(),
+        );
+        return;
+      }
+      case 'sound':
+      case 'other': {
+        const id = idOf();
+        if (id) selectMusic({ kind: 'moment', id });
+        return;
+      }
+      case 'row':
+        rowDown(p, h.data as { row: string; part: string | null });
+        return;
+      case 'beatBar': {
+        const part = data?.part as string;
+        const a = data?.bar as number;
+        const bs = barSec(usePlayer.getState().piece);
+        selectMusic({ kind: 'beat', part, a, b: a });
+        capture(
+          e,
+          (q) => {
+            const b = Math.max(0, Math.floor(T(q.x) / bs));
+            selectMusic({ kind: 'beat', part, a: Math.min(a, b), b: Math.max(a, b) });
+          },
+          () => undefined,
+        );
+        return;
+      }
+      case 'drumCell': {
+        const part = data?.part as string;
+        const bar = data?.bar as number;
+        const voice = data?.voice as string;
+        const { piece, compiled } = usePlayer.getState();
+        selectMusic({ kind: 'beat', part, a: bar, b: bar });
+        const pid = piece.drums?.[part]?.bars[bar];
+        if (pid === null || pid === undefined) return;
+        const bs = barSec(piece);
+        const step = clamp(Math.floor(((T(p.x) - bar * bs) / bs) * STEPS), 0, STEPS - 1);
+        musicEdit('Hit', (x) => toggleHit(x, part, pid, voice, step));
+        const vi = piece.voices.findIndex((v) => v.id === voice);
+        const cv = compiled.voices[vi];
+        const pitch = cv ? (pitchAt(cv, bar * bs + 1e-3) ?? cv.segments[0]?.p0) : undefined;
+        if (!playing() && pitch !== undefined) audition([{ voice: vi, pitch }], bar * bs);
+        return;
+      }
+      case 'tuneNote':
+        tuneNoteDown(e, p, data as { id: MomentId; i: number });
+        return;
+      case 'tuneLen':
+        tuneLenDown(e, data as { id: MomentId; i: number });
+        return;
     }
+  };
+
+  /** Score in Select: a line picks a note; empty paper pans (zoomed) or moves the playhead. */
+  const scoreDown = (e: PointerEvent, p: { x: number; y: number }): void => {
+    const hit = hitLine(p.x, p.y);
+    if (hit?.id) {
+      const sel: MusicSel = { kind: 'note', voice: hit.voice, id: hit.id, t: hit.t };
+      selectMusic(sel);
+      auditionSel(sel, hit.p);
+      return;
+    }
+    const x0 = p.x;
+    const s0 = B.start;
+    let moved = false;
+    capture(
+      e,
+      (q) => {
+        const cam = useMusic.getState().cam;
+        if (!cam.fit && Math.abs(q.x - x0) > 4) {
+          moved = true;
+          setCam({ ...cam, start: s0 - (q.x - x0) / B.pps });
+        }
+      },
+      (q) => {
+        if (moved) return;
+        seekTo(clamp(T(q.x), 0, usePlayer.getState().compiled.duration));
+        selectMusic(null);
+      },
+    );
+  };
+
+  /** Draw (D): a stroke writes notes on the draw channel's melody; Alt erases under it. */
+  const drawDown = (e: PointerEvent, p: { x: number; y: number }): void => {
+    const part = drawChannel();
+    if (part === null) {
+      musicNotice('Add a channel first (+ Channel)');
+      return;
+    }
+    const samples = [{ t: T(p.x), p: Py(p.y) }];
+    O.stroke = samples;
+    redraw();
+    capture(
+      e,
+      (q) => {
+        samples.push({ t: T(q.x), p: Py(q.y) });
+        redraw();
+      },
+      (_q, ev) => {
+        O.stroke = null;
+        redraw();
+        const { piece, compiled } = usePlayer.getState();
+        const step = drawStep(piece, useMusic.getState().drawLen);
+        const notes = strokeNotes(samples, step, (pp, t) =>
+          snapDrawPitch(compiled, pp, t, e.shiftKey),
+        );
+        if (!notes.length) return;
+        const a = notes[0]!.t0;
+        const z = notes[notes.length - 1]!.t0 + notes[notes.length - 1]!.len;
+        if (ev.altKey || e.altKey) {
+          musicEdit('Erase', (x) => eraseNotes(x, part, a, z));
+          return;
+        }
+        const id = musicEdit('Draw', (x) => {
+          const r = layStroke(x, part, notes);
+          if (z > songEnd(r.piece, x.score)) r.piece.end = { ...r.piece.end, at: z };
+          return r;
+        });
+        if (id) {
+          selectMusic({ kind: 'moment', id });
+          if (!playing()) auditionMelodyNotes(notes);
+        }
+      },
+    );
+  };
+
+  /** A click on an empty row: Rhythm adds a rhythm (two bars), Volume a point. */
+  const rowDown = (p: { x: number; y: number }, d: { row: string; part: string | null }): void => {
+    const { piece, compiled } = usePlayer.getState();
+    const t = T(p.x);
+    if (d.part === null) return;
+    const part = d.part;
+    if (d.row === 'rhythm') {
+      const tempo = hasTempo(piece);
+      const a = tempo ? Math.floor(t / barSec(piece)) * barSec(piece) : snapAt(t, false);
+      const z = Math.min(songEnd(piece, compiled), a + (tempo ? 2 * barSec(piece) : 4));
+      if (z - a < 0.1) return;
+      const id = musicEdit('Add rhythm', (x) => addRhythm(x, part, a, z, 'pulse'));
+      if (id) selectMusic({ kind: 'moment', id });
+    } else if (d.row === 'level') {
+      const r = B.rows.find((x) => x.id === 'level');
+      if (!r) return;
+      const gain = Math.round(gainAt(r, p.y) * 100) / 100;
+      const id = musicEdit('Volume point', (x) => addLevel(x, part, snapAt(t, false), gain));
+      if (id) selectMusic({ kind: 'moment', id });
+    } else if (d.row !== 'beat') selectMusic(null);
+  };
+
+  /** A melody's note handle: up and down for pitch (in the key and chord; Shift any), across for time. */
+  const tuneNoteDown = (
+    e: PointerEvent,
+    p: { x: number; y: number },
+    d: { id: MomentId; i: number },
+  ): void => {
+    const mo = momentOf(d.id);
+    if (mo?.type !== 'tune') return;
+    selectMusic({ kind: 'moment', id: d.id, note: d.i });
+    const { compiled } = usePlayer.getState();
+    const n0 = tuneNotes(compiled, mo)[d.i];
+    if (!n0 || n0.rest || !B.view) return;
+    const copy = !!mo.copy;
+    O.pitchRange = [B.view.pLo, B.view.pHi];
+    let drag: ReturnType<typeof musicDrag> | null = null;
+    let axis: 'p' | 't' | null = null;
+    let pitch = n0.p;
+    capture(
+      e,
+      (q, ev) => {
+        const dx = q.x - p.x;
+        const dy = q.y - p.y;
+        if (!axis) {
+          if (Math.hypot(dx, dy) < 4) return;
+          axis = copy || Math.abs(dy) >= Math.abs(dx) ? 'p' : 't';
+          drag = musicDrag(axis === 'p' ? 'Note pitch' : d.i === 0 ? 'Move melody' : 'Move note');
+        }
+        if (axis === 'p') {
+          scrollPitch(q.y);
+          const raw = Py(q.y);
+          pitch = ev.shiftKey ? Math.round(raw) : snapDrawPitch(compiled, raw, n0.t0, false);
+          drag!.update((mu) => setNotePitch(mu, d.id, d.i, pitch));
+        } else {
+          const t = snapAt(n0.t0 + (T(q.x) - T(p.x)), ev.altKey, [d.id]);
+          drag!.update((mu) =>
+            d.i === 0 ? moveTuneTo(mu, d.id, mo.at + (t - n0.t0)) : moveNoteTime(mu, d.id, d.i, t),
+          );
+        }
+      },
+      () => {
+        O.pitchRange = null;
+        redraw();
+        if (!drag) return;
+        drag.end();
+        if (axis === 'p' && !playing()) {
+          audition([{ voice: voiceOfTune(d.id, n0.t0), pitch }], n0.t0);
+        }
+      },
+    );
+  };
+
+  /** A melody note's end: drag for its length. */
+  const tuneLenDown = (e: PointerEvent, d: { id: MomentId; i: number }): void => {
+    const mo = momentOf(d.id);
+    if (mo?.type !== 'tune') return;
+    selectMusic({ kind: 'moment', id: d.id, note: d.i });
+    const n0 = tuneNotes(usePlayer.getState().compiled, mo)[d.i];
+    if (!n0) return;
+    const drag = musicDrag('Note length');
+    capture(
+      e,
+      (q, ev) => {
+        const t1 = snapAt(T(q.x), ev.altKey, [d.id]);
+        drag.update((mu) => setNoteSeconds(mu, d.id, d.i, t1 - n0.t0));
+      },
+      () => drag.end(),
+    );
+  };
+
+  /** Sections: click selects and seeks, a marker drags, double-click names (see `dbl`). */
+  const sectionDown = (e: PointerEvent, p: { x: number; y: number }, h: Hit): void => {
+    if (h.kind === 'sections') {
+      selectSection(null);
+      seekTo(clamp(T(p.x), 0, usePlayer.getState().compiled.duration));
+      return;
+    }
+    const s = h.data as Section;
+    selectSection(s.at);
+    if (!s.marker) {
+      seekTo(s.at);
+      return;
+    }
+    let to = s.at;
+    let moved = false;
+    capture(
+      e,
+      (q) => {
+        if (Math.abs(q.x - p.x) < 4 && !moved) return;
+        moved = true;
+        to = snapSection(usePlayer.getState().piece, T(q.x));
+        selectSection(to);
+      },
+      () => {
+        if (!moved || Math.abs(to - s.at) < 1e-3) {
+          selectSection(s.at);
+          seekTo(s.at);
+          return;
+        }
+        musicEdit('Move section', (x) => moveSection(x, s.at, to));
+      },
+    );
+  };
+
+  const dbl = (e: MouseEvent): void => {
+    const p = pt(e);
+    const h = hitAt(p.x, p.y);
+    if (!h || (h.kind !== 'section' && h.kind !== 'sections')) return;
+    const piece = usePlayer.getState().piece;
+    const t = e.altKey ? T(p.x) : snapSection(piece, T(p.x));
+    if (h.kind === 'section') {
+      const s = h.data as Section & { labelEnd?: number };
+      if ((s.labelEnd !== undefined && p.x <= s.labelEnd) || Math.abs(t - s.at) < 1e-3) {
+        askSectionName(canvas, X(s.at), s.at, s);
+      } else askSectionName(canvas, X(t), t);
+    } else askSectionName(canvas, X(t), t);
   };
 
   const move = (e: PointerEvent): void => {
@@ -172,13 +656,27 @@ export function attachBoardInput(
       B.hover = hk;
       redraw();
     }
+    const drawing = useMusic.getState().tool === 'draw' && h?.kind === 'score';
     let cur = h?.cursor ?? '';
-    if (h?.kind === 'score' && hitLine(p.x, p.y)) cur = 'pointer';
-    else if (h?.kind === 'block' || h?.kind === 'region' || h?.kind === 'levelPt') cur = 'pointer';
+    if (drawing) cur = 'crosshair';
+    else if (h?.kind === 'score' && hitLine(p.x, p.y)) cur = 'pointer';
     canvas.style.cursor = cur;
+    if (drawing && B.view) {
+      const { compiled } = usePlayer.getState();
+      const t = T(p.x);
+      O.ghost = { t, p: snapDrawPitch(compiled, Py(p.y), t, e.shiftKey) };
+      redraw();
+    } else if (O.ghost) {
+      O.ghost = null;
+      redraw();
+    }
   };
   const leave = (): void => {
     onTip(null, 0, 0);
+    if (O.ghost) {
+      O.ghost = null;
+      redraw();
+    }
     if (B.hover) {
       B.hover = null;
       redraw();
@@ -200,7 +698,9 @@ export function attachBoardInput(
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerleave', leave);
   canvas.addEventListener('wheel', wheel, { passive: false });
+  canvas.addEventListener('dblclick', dbl);
   return () => {
+    canvas.removeEventListener('dblclick', dbl);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('pointerleave', leave);
@@ -244,10 +744,32 @@ export function attachMusicKeys(): () => void {
       zoomFit();
       return;
     }
+    if (meta && s?.kind === 'span' && ['d', 'c', 'v'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      const k = e.key.toLowerCase();
+      musicActions.span(k === 'd' ? 'repeat' : k === 'c' ? 'copy' : 'paste', s.a, s.b);
+      return;
+    }
     if (meta || e.altKey) return;
+    const st = useMusic.getState();
+    if (e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      setTool('draw');
+      return;
+    }
+    if (e.key === 'v' || e.key === 'V') {
+      setTool('select');
+      return;
+    }
+    if (st.tool === 'draw' && /^[1-5]$/.test(e.key)) {
+      e.preventDefault();
+      setDraw({ drawLen: DRAW_LENS[Number(e.key) - 1]![0] });
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
-      selectMusic(escapeTo(s));
+      if (st.tool === 'draw') setTool('select');
+      else selectMusic(escapeTo(s));
       return;
     }
     if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -255,8 +777,24 @@ export function attachMusicKeys(): () => void {
       musicActions.deleteSel(s);
       return;
     }
+    if (
+      s?.kind === 'moment' &&
+      s.note !== undefined &&
+      (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+    ) {
+      e.preventDefault();
+      musicActions.stepTuneNote(s.id, s.note, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey);
+      return;
+    }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && s?.kind === 'moment') {
-      const next = musicActions.neighbour(s.id, e.key === 'ArrowLeft' ? -1 : 1);
+      const d = e.key === 'ArrowLeft' ? -1 : 1;
+      const tn = musicActions.tuneNeighbour(s.id, s.note, d);
+      if (tn !== null) {
+        e.preventDefault();
+        selectMusic({ kind: 'moment', id: s.id, note: tn });
+        return;
+      }
+      const next = musicActions.neighbour(s.id, d);
       if (next) {
         e.preventDefault();
         const sel: MusicSel = { kind: 'moment', id: next };
@@ -273,6 +811,8 @@ export function attachMusicKeys(): () => void {
 function escapeTo(s: MusicSel): MusicSel {
   if (!s) return null;
   if (s.kind === 'note') return { kind: 'moment', id: s.id };
+  if (s.kind === 'beat') return { kind: 'channel', part: s.part };
+  if (s.kind === 'moment' && s.note !== undefined) return { kind: 'moment', id: s.id };
   if (s.kind === 'moment') {
     const part = musicActions.partOf(s.id);
     return part !== null ? { kind: 'channel', part } : null;

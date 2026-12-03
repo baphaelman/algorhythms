@@ -1,0 +1,995 @@
+/**
+ * The panel for what isn't a chord (prototype v9 panel.ts): a channel (sound, mix, range, Chords
+ * from, lines), a melody (its notes, Plays on, + Line), the rows' moments (rhythm, volume, sound,
+ * key), the Other row's moments (read only), a span and BEAT bars. Every edit is one undo entry
+ * (`musicEdit`; sliders through `sliderEdit`).
+ */
+
+import type { ComponentProps } from 'react';
+import type { Moment, Piece, PulseMoment, TuneMoment, WalkMoment } from '../../../core/types';
+import { BUILTIN_TIMBRES } from '../../../core/timbres';
+import {
+  addMelodyLine,
+  addSound,
+  BEATS,
+  beatUses,
+  chordsFromOf,
+  copyOn,
+  keyAtT,
+  keyName,
+  MOODS,
+  moodOfKey,
+  moveTune,
+  nameBeat,
+  ownBeat,
+  pName,
+  presetBeat,
+  pretty,
+  removeChannel,
+  renameChannel,
+  reroll,
+  resetCopyNote,
+  rhythmKind,
+  setChannel,
+  setChannelLines,
+  setChordsFrom,
+  setCopyShift,
+  setKeyChange,
+  setLevel,
+  setNoteLength,
+  setPlaysOn,
+  setPulse,
+  setRhythmKind,
+  setSound,
+  setTuneGlide,
+  setWander,
+  SHIFTS,
+  singlePart,
+  stepNote,
+  tonicName,
+  tonicPc,
+  transposeTune,
+  tuneEnd,
+  tuneNotes,
+  useBeat as setBeat,
+  type ChordsFrom,
+  type RhythmKind,
+} from '../../music';
+import { selectMusic, setDraw, setTool } from '../../music-selection';
+import { currentTime, usePlayer } from '../../store';
+import { Btn, Exact, Row, Section, Seg } from '../kit';
+import { musicActions, musicEdit, sliderEdit } from './actions';
+import type { MusicModel } from './model';
+import { atWords, Crumbs, Head } from './Panel';
+
+const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+/** Sound names: the built-in ones and the piece's own. */
+function timbreNames(piece: Piece): string[] {
+  return [...new Set([...Object.keys(BUILTIN_TIMBRES), ...Object.keys(piece.timbres ?? {})])];
+}
+
+function SoundSelect({
+  value,
+  onChange,
+  testId,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  testId?: string;
+}) {
+  const piece = usePlayer((s) => s.piece);
+  const names = timbreNames(piece);
+  return (
+    <select
+      className="m-select"
+      aria-label="Sound"
+      data-testid={testId}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {!names.includes(value) && <option value={value}>{value}</option>}
+      {names.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** An inline name field that commits on Enter or blur. */
+function NameField({
+  value,
+  label,
+  onCommit,
+  testId,
+}: {
+  value: string;
+  label: string;
+  onCommit: (v: string) => void;
+  testId?: string;
+}) {
+  return (
+    <input
+      key={value}
+      className="m-title-in"
+      defaultValue={value}
+      aria-label={label}
+      spellCheck={false}
+      data-testid={testId}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') {
+          e.currentTarget.value = value;
+          e.currentTarget.blur();
+        }
+        e.stopPropagation();
+      }}
+      onBlur={(e) => {
+        const v = e.currentTarget.value.trim();
+        if (v && v !== value) onCommit(v);
+        else e.currentTarget.value = value;
+      }}
+    />
+  );
+}
+
+/** A number with its slider, its label beside it. */
+function LExact(props: ComponentProps<typeof Exact>) {
+  return (
+    <Row label={props.label}>
+      <Exact {...props} />
+    </Row>
+  );
+}
+
+function Remove({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="m-acts">
+      <Btn warn onClick={onClick}>
+        {label} <kbd>⌫</kbd>
+      </Btn>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Channel
+// ---------------------------------------------------------------------------------------------
+
+export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
+  const piece = usePlayer((s) => s.piece);
+  const ch = m.channels.find((c) => c.part === part);
+  if (!ch) return null;
+  const v0 = piece.voices[ch.voices[0]!]!;
+  const from = chordsFromOf(m.mu, part);
+  const t = currentTime();
+  const k = `ch:${part}:`;
+  const gain = sliderEdit(k + 'gain', 'Level', (x, v) => setChannel(x, part, { gain: v }));
+  const pan = sliderEdit(k + 'pan', 'Pan', (x, v) => setChannel(x, part, { pan: v }));
+  const rev = sliderEdit(k + 'rev', 'Reverb', (x, v) => setChannel(x, part, { reverb: v }));
+  const lo = sliderEdit(k + 'lo', 'Range', (x, v) => setChannel(x, part, { low: v }));
+  const hi = sliderEdit(k + 'hi', 'Range', (x, v) => setChannel(x, part, { high: v }));
+  const lines = ch.voices.length;
+  return (
+    <>
+      <Crumbs items={[['Song', null]]} />
+      <Head
+        kind="Channel"
+        tag={ch.drum ? 'DRUMS' : undefined}
+        title={
+          <NameField
+            value={ch.name}
+            label="Channel name"
+            testId="channel-name"
+            onCommit={(v) => {
+              if (musicEdit('Rename channel', (x) => renameChannel(x, part, v)) !== null) {
+                selectMusic({ kind: 'channel', part: v });
+              }
+            }}
+          />
+        }
+        kv={[
+          ['Lines', String(lines)],
+          ['Sound', v0.timbre],
+          ['Range', `${pName(v0.range[0], piece.key)}–${pName(v0.range[1], piece.key)}`],
+          [
+            'Chords',
+            ch.drum
+              ? 'drums: fixed pitches'
+              : from === 'own'
+                ? 'its own strip'
+                : from === 'song'
+                  ? 'the Song strip'
+                  : 'melodies only',
+          ],
+        ]}
+      />
+      {!ch.drum && (
+        <Section title="Lines" extra="how many can sound at once" testId="channel-lines">
+          <div className="m-stepper">
+            <button
+              type="button"
+              aria-label="Fewer lines"
+              disabled={lines <= 1}
+              onClick={() => musicEdit('Lines', (x) => setChannelLines(x, part, -1))}
+            >
+              −
+            </button>
+            <span>
+              {lines} line{lines === 1 ? '' : 's'}
+            </span>
+            <button
+              type="button"
+              aria-label="More lines"
+              onClick={() => musicEdit('Lines', (x) => setChannelLines(x, part, 1))}
+            >
+              +
+            </button>
+          </div>
+        </Section>
+      )}
+      <Section title="Sound" testId="channel-sound">
+        <SoundSelect
+          value={v0.timbre}
+          testId="channel-timbre"
+          onChange={(v) => musicEdit('Sound', (x) => setChannel(x, part, { timbre: v }))}
+        />
+        <div className="m-acts">
+          <Btn
+            testId="channel-add-sound"
+            onClick={() => {
+              const id = musicEdit('Sound change', (x) => addSound(x, part, t));
+              if (id) selectMusic({ kind: 'moment', id });
+            }}
+          >
+            + Sound change at {atWords(piece, t)}
+          </Btn>
+        </div>
+      </Section>
+      <Section title="Mix" testId="channel-mix">
+        <LExact label="Level" value={v0.gain} min={0} max={3} step={0.05} {...gain} />
+        <LExact
+          label="Pan"
+          value={typeof v0.pan === 'number' ? v0.pan : 0}
+          min={-1}
+          max={1}
+          step={0.05}
+          {...pan}
+        />
+        <LExact
+          label="Reverb"
+          value={v0.sends?.reverb ?? piece.mix.sends?.reverb ?? 0.2}
+          min={0}
+          max={1}
+          step={0.02}
+          {...rev}
+        />
+      </Section>
+      {!ch.drum && (
+        <>
+          <Section
+            title="Range"
+            extra={`${pName(v0.range[0], piece.key)} – ${pName(v0.range[1], piece.key)}`}
+            testId="channel-range"
+          >
+            <LExact
+              label="Lowest"
+              value={v0.range[0]}
+              min={20}
+              max={100}
+              step={1}
+              digits={0}
+              {...lo}
+            />
+            <LExact
+              label="Highest"
+              value={v0.range[1]}
+              min={30}
+              max={110}
+              step={1}
+              digits={0}
+              {...hi}
+            />
+          </Section>
+          <Section title="Chords from" extra="own: a strip of its own" testId="channel-chords-from">
+            <Seg<ChordsFrom>
+              label="Chords from"
+              value={from}
+              options={[
+                { id: 'song', label: 'Song strip' },
+                { id: 'own', label: 'Own chords' },
+                { id: 'none', label: 'None' },
+              ]}
+              onChange={(v) => musicEdit('Chords from', (x) => setChordsFrom(x, part, v))}
+            />
+          </Section>
+        </>
+      )}
+      <div className="m-acts">
+        {!ch.drum && (
+          <Btn
+            onClick={() => {
+              setDraw({ drawPart: part });
+              setTool('draw');
+            }}
+          >
+            Draw a melody here <kbd>D</kbd>
+          </Btn>
+        )}
+        <Btn
+          warn
+          testId="channel-remove"
+          onClick={() => {
+            if (musicEdit('Remove channel', (x) => removeChannel(x, part)) !== null)
+              selectMusic(null);
+          }}
+        >
+          Remove channel
+        </Btn>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Melody
+// ---------------------------------------------------------------------------------------------
+
+const lenUnit = (p: Piece): number => (p.view.gridBpm ? 60 / p.view.gridBpm : 0.5);
+
+function NoteEditor({ mo, i }: { mo: TuneMoment; i: number }) {
+  const piece = usePlayer((s) => s.piece);
+  const compiled = usePlayer((s) => s.compiled);
+  const notes = tuneNotes(compiled, mo);
+  const n = notes[i];
+  if (!n || n.rest) return null;
+  const key = keyAtT(compiled, n.t0);
+  const copy = mo.copy;
+  const len = (n.t1 - n.t0) / lenUnit(piece);
+  const lens = [0.5, 1, 2, 3, 4];
+  const sounding = notes.filter((x) => !x.rest);
+  return (
+    <Section
+      title={`Note ${sounding.findIndex((x) => x.i === i) + 1} of ${sounding.length}`}
+      extra={copy ? `a copy (${copy.shift}) · edits stay on this line` : 'steps follow the key'}
+      testId="tune-note"
+    >
+      <div className="m-pitch">
+        <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, -1))}>−1 step</Btn>
+        <b data-testid="tune-note-pitch">{pName(n.p, key)}</b>
+        <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, 1))}>+1 step</Btn>
+      </div>
+      <div className="m-acts">
+        <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, 0, -1))}>−1 octave</Btn>
+        <Btn onClick={() => musicEdit('Note', (x) => stepNote(x, mo.id, i, 0, 1))}>+1 octave</Btn>
+        {copy?.over?.[i] !== undefined && (
+          <Btn onClick={() => musicEdit('Note', (x) => resetCopyNote(x, mo.id, i))}>
+            Back to {copy.shift}
+          </Btn>
+        )}
+      </div>
+      {!copy && (
+        <>
+          <Seg<number>
+            label={`Length (${piece.view.gridBpm ? 'beats' : '× ½ s'})`}
+            value={lens.find((v) => Math.abs(v - len) < 0.02) ?? null}
+            options={lens.map((v) => ({ id: v, label: v === 0.5 ? '½' : String(v) }))}
+            onChange={(v) => musicEdit('Note length', (x) => setNoteLength(x, mo.id, i, v))}
+          />
+          <p className="m-note">
+            Length in {piece.view.gridBpm ? 'beats' : 'half-seconds'}; drag the note’s end on the
+            score for any length.
+          </p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: MusicModel }) {
+  const piece = usePlayer((s) => s.piece);
+  const compiled = usePlayer((s) => s.compiled);
+  const part = singlePart(piece, mo.target) ?? '';
+  const ch = m.channels.find((c) => c.part === part);
+  const src = mo.copy ? piece.moments.find((x) => x.id === mo.copy!.of) : mo;
+  const srcTune = src?.type === 'tune' ? src : mo;
+  const notes = tuneNotes(compiled, srcTune).filter((n) => !n.rest);
+  const glide = sliderEdit('tune:' + mo.id, 'Glide', (x, v) => setTuneGlide(x, mo.id, v));
+  const others = m.channels.filter((c) => !c.drum && c.part !== part);
+  return (
+    <>
+      <Crumbs
+        items={[
+          ['Song', null],
+          [ch?.name ?? 'Lines', { kind: 'channel', part }],
+          ...(note !== undefined
+            ? ([[mo.copy ? 'Melody copy' : 'Melody', { kind: 'moment', id: mo.id }]] as const)
+            : []),
+        ]}
+      />
+      <Head
+        kind={mo.copy ? 'Melody copy' : 'Melody'}
+        tag={mo.copy ? 'COPY' : undefined}
+        title={mo.label ?? (mo.copy ? `Copy · ${mo.copy.shift}` : 'Melody')}
+        kv={[
+          ['Channel', ch?.name ?? ''],
+          ['At', `${atWords(piece, mo.at)} → ${atWords(piece, tuneEnd(mo))}`],
+          ['Notes', String(notes.length)],
+        ]}
+      />
+      {note !== undefined && <NoteEditor mo={mo} i={note} />}
+      {mo.copy ? (
+        <Section title="Copy of" extra="follows the melody" testId="tune-copy">
+          <div className="m-acts">
+            <Btn onClick={() => selectMusic({ kind: 'moment', id: mo.copy!.of })}>
+              Edit the melody
+            </Btn>
+          </div>
+          <Seg
+            label="Plays"
+            value={mo.copy.shift}
+            options={SHIFTS.map(([v, l]) => ({ id: v, label: l }))}
+            onChange={(v) => musicEdit('Copy', (x) => setCopyShift(x, mo.id, v))}
+          />
+        </Section>
+      ) : (
+        <>
+          <Section title="Plays on" extra="copies follow the melody" testId="plays-on">
+            <div className="m-plays">
+              {others.map((c) => {
+                const cp = copyOn(piece, mo.id, c.part);
+                return (
+                  <div key={c.part} className="m-pl" data-part={c.part}>
+                    <span className="m-plname">{c.name}</span>
+                    <Seg<string>
+                      label={`Plays on ${c.name}`}
+                      value={cp?.copy?.shift ?? 'off'}
+                      options={[
+                        { id: 'off', label: 'Off' },
+                        ...SHIFTS.map(([v, l]) => ({
+                          id: v as string,
+                          label: SHORT[v] ?? l,
+                          title: l,
+                        })),
+                      ]}
+                      onChange={(v) =>
+                        musicEdit('Plays on', (x) =>
+                          setPlaysOn(x, mo.id, c.part, v === 'off' ? null : (v as never)),
+                        )
+                      }
+                    />
+                  </div>
+                );
+              })}
+              <div className="m-pl">
+                <Btn
+                  testId="tune-add-line"
+                  title="A new line on this channel that plays the melody, a harmony below"
+                  onClick={() => {
+                    const id = musicEdit('Add line', (x) => addMelodyLine(x, mo.id));
+                    if (id) selectMusic({ kind: 'moment', id: mo.id });
+                  }}
+                >
+                  + Line
+                </Btn>
+                <span className="m-note">a new {ch?.name ?? ''} line: harmony below</span>
+              </div>
+            </div>
+          </Section>
+          <Section title="Whole melody" extra="drag its first note" testId="tune-whole">
+            <div className="m-acts">
+              <Btn onClick={() => musicEdit('Move melody', (x) => moveTune(x, mo.id, -1))}>
+                ← Earlier
+              </Btn>
+              <Btn onClick={() => musicEdit('Move melody', (x) => moveTune(x, mo.id, 1))}>
+                Later →
+              </Btn>
+              <Btn onClick={() => musicEdit('Melody', (x) => transposeTune(x, mo.id, -1))}>
+                −1 step
+              </Btn>
+              <Btn onClick={() => musicEdit('Melody', (x) => transposeTune(x, mo.id, 1))}>
+                +1 step
+              </Btn>
+            </div>
+            <LExact
+              label="Slide"
+              unit="s"
+              value={mo.glide?.length ?? 0.1}
+              min={0.01}
+              max={0.8}
+              step={0.01}
+              {...glide}
+            />
+          </Section>
+        </>
+      )}
+      <Remove
+        label={mo.copy ? 'Remove copy' : 'Remove melody'}
+        onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+const SHORT: Record<string, string> = {
+  same: 'Same',
+  up: '8va↑',
+  down: '8va↓',
+  above: 'Harm↑',
+  below: 'Harm↓',
+};
+
+// ---------------------------------------------------------------------------------------------
+// Rows
+// ---------------------------------------------------------------------------------------------
+
+function rowCrumbs(piece: Piece, mo: Moment, m: MusicModel) {
+  const part = singlePart(piece, mo.target);
+  const ch = part !== null ? m.channels.find((c) => c.part === part) : undefined;
+  return (
+    <Crumbs
+      items={[
+        ['Song', null],
+        ...(ch ? ([[ch.name, { kind: 'channel', part: ch.part }]] as const) : []),
+      ]}
+    />
+  );
+}
+
+export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicModel }) {
+  const piece = usePlayer((s) => s.piece);
+  const kind = rhythmKind(mo) ?? 'pulse';
+  const unit = piece.view.gridBpm ? 60 / piece.view.gridBpm : 1;
+  const k = 'rh:' + mo.id + ':';
+  return (
+    <>
+      {rowCrumbs(piece, mo, m)}
+      <Head
+        kind="Rhythm"
+        title={kind === 'wander' ? 'Wander' : kind === 'arp' ? 'Arpeggio' : 'Pulse'}
+        kv={[
+          ['From', atWords(piece, mo.at)],
+          ['To', atWords(piece, mo.until)],
+        ]}
+      />
+      <Section title="Plays" extra="the chords under it" testId="rhythm-kind">
+        <Seg<RhythmKind | 'hold'>
+          label="Rhythm"
+          value={kind}
+          options={[
+            { id: 'hold', label: 'Hold' },
+            { id: 'pulse', label: 'Pulse' },
+            { id: 'arp', label: 'Arpeggio' },
+            { id: 'wander', label: 'Wander' },
+          ]}
+          onChange={(v) => {
+            if (musicEdit('Rhythm', (x) => setRhythmKind(x, mo.id, v)) !== null && v === 'hold') {
+              const part = singlePart(piece, mo.target);
+              selectMusic(part !== null ? { kind: 'channel', part } : null);
+            }
+          }}
+        />
+      </Section>
+      {mo.type === 'pulse' ? (
+        <>
+          <Section title="Rate" extra={piece.view.gridBpm ? 'beats per hit' : 'seconds'}>
+            <Seg<string>
+              label="Rate"
+              value={num(mo.step, 6)}
+              options={[
+                [1, '1'],
+                [0.5, '½'],
+                [1 / 3, '⅓'],
+                [0.25, '¼'],
+              ].map(([v, l]) => ({ id: num((v as number) * unit, 6), label: l as string }))}
+              onChange={(v) => musicEdit('Rate', (x) => setPulse(x, mo.id, { step: Number(v) }))}
+            />
+          </Section>
+          {kind === 'arp' && (
+            <Section title="Order" extra="which line plays each step">
+              <Seg<string>
+                label="Order"
+                value={mo.mode}
+                options={[
+                  { id: 'up', label: 'Up' },
+                  { id: 'down', label: 'Down' },
+                  { id: 'updown', label: 'Up-down' },
+                  { id: 'random', label: 'Random' },
+                  { id: 'order', label: 'Custom' },
+                ]}
+                onChange={(v) =>
+                  musicEdit('Order', (x) => setPulse(x, mo.id, { mode: v as PulseMoment['mode'] }))
+                }
+              />
+              {mo.mode === 'order' && (
+                <Seg<string>
+                  label="Custom order"
+                  value={(mo.order ?? []).join(',')}
+                  options={[
+                    [1, 2, 3],
+                    [1, 3, 2, 3],
+                    [1, 2, 3, 4, 3, 2],
+                    [3, 1, 2],
+                  ].map((o) => ({
+                    id: o.join(','),
+                    label: o.join(' '),
+                  }))}
+                  onChange={(v) =>
+                    musicEdit('Order', (x) =>
+                      setPulse(x, mo.id, { order: v.split(',').map(Number) }),
+                    )
+                  }
+                />
+              )}
+            </Section>
+          )}
+          <Section title="Accents" extra="loud and soft steps">
+            <Seg<string>
+              label="Accents"
+              value={mo.pattern.join(',')}
+              options={[[1], [1, 0.6], [1, 0.5, 0.7, 0.5], [1, 0, 0.6, 0], [1, 0.4, 0.4]].map(
+                (pt) => ({
+                  id: pt.join(','),
+                  label: pt.map((x) => (x >= 0.9 ? '■' : x > 0 ? '▪' : '·')).join(''),
+                }),
+              )}
+              onChange={(v) =>
+                musicEdit('Accents', (x) =>
+                  setPulse(x, mo.id, { pattern: v.split(',').map(Number) }),
+                )
+              }
+            />
+            <LExact
+              label="Decay"
+              value={mo.decay}
+              min={0.03}
+              max={1.5}
+              step={0.01}
+              {...sliderEdit(k + 'decay', 'Decay', (x, v) => setPulse(x, mo.id, { decay: v }))}
+            />
+            <LExact
+              label="Floor"
+              value={mo.floor}
+              min={0}
+              max={1}
+              step={0.01}
+              {...sliderEdit(k + 'floor', 'Floor', (x, v) => setPulse(x, mo.id, { floor: v }))}
+            />
+          </Section>
+        </>
+      ) : (
+        <Section
+          title="Wander"
+          extra={mo.fixed ? 'fixed notes' : 'seeded: re-roll for another walk'}
+          testId="rhythm-wander"
+        >
+          <LExact
+            label="Moves"
+            value={mo.density}
+            min={0.05}
+            max={1}
+            step={0.05}
+            {...sliderEdit(k + 'dens', 'Moves', (x, v) => setWander(x, mo.id, { density: v }))}
+          />
+          <Seg<string>
+            label="Steps over"
+            value={mo.over ?? 'key'}
+            options={[
+              { id: 'key', label: 'The key' },
+              { id: 'chord', label: 'Chord notes' },
+            ]}
+            onChange={(v) =>
+              musicEdit('Wander', (x) => setWander(x, mo.id, { over: v as WalkMoment['over'] }))
+            }
+          />
+          <div className="m-acts">
+            <Btn
+              testId="rhythm-reroll"
+              onClick={() => musicEdit('Re-roll', (x) => reroll(x, mo.id))}
+            >
+              Re-roll
+            </Btn>
+          </div>
+        </Section>
+      )}
+      <Remove
+        label="Remove (hold)"
+        onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+
+export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; m: MusicModel }) {
+  const piece = usePlayer((s) => s.piece);
+  const k = 'lv:' + mo.id + ':';
+  return (
+    <>
+      {rowCrumbs(piece, mo, m)}
+      <Head
+        kind="Volume"
+        title={`${Math.round(mo.gain * 100)}%`}
+        kv={[
+          ['At', atWords(piece, mo.at)],
+          ['Over', `${num(mo.over)} s`],
+        ]}
+      />
+      <Section title="Volume" extra="drag its point on the volume line" testId="level">
+        <LExact
+          label="Level"
+          value={mo.gain}
+          min={0}
+          max={1.5}
+          step={0.01}
+          testId="level-gain"
+          {...sliderEdit(k + 'gain', 'Volume', (x, v) => setLevel(x, mo.id, { gain: v }))}
+        />
+        <LExact
+          label="Ramp"
+          unit="s"
+          value={mo.over}
+          min={0}
+          max={12}
+          step={0.05}
+          {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v }))}
+        />
+      </Section>
+      <Remove
+        label="Remove"
+        onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+
+export function SoundPanel({ mo, m }: { mo: Extract<Moment, { type: 'timbre' }>; m: MusicModel }) {
+  const piece = usePlayer((s) => s.piece);
+  return (
+    <>
+      {rowCrumbs(piece, mo, m)}
+      <Head
+        kind="Sound change"
+        title={mo.preset}
+        kv={[
+          ['At', atWords(piece, mo.at)],
+          ['Fade', `${num(mo.fade ?? 0)} s`],
+        ]}
+      />
+      <Section title="Sound" testId="sound-change">
+        <SoundSelect
+          value={mo.preset}
+          testId="sound-preset"
+          onChange={(v) => musicEdit('Sound', (x) => setSound(x, mo.id, { preset: v }))}
+        />
+        <LExact
+          label="Fade"
+          unit="s"
+          value={mo.fade ?? 0}
+          min={0}
+          max={8}
+          step={0.05}
+          {...sliderEdit('snd:' + mo.id, 'Fade', (x, v) => setSound(x, mo.id, { fade: v }))}
+        />
+      </Section>
+      <Remove
+        label="Remove"
+        onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+
+export function KeyPanel({ mo }: { mo: Extract<Moment, { type: 'key' }> }) {
+  const piece = usePlayer((s) => s.piece);
+  const k = mo.key;
+  const mood = moodOfKey(k);
+  return (
+    <>
+      <Crumbs items={[['Song', null]]} />
+      <Head kind="Key change" title={keyName(k)} kv={[['At', atWords(piece, mo.at)]]} />
+      <Section title="Key note" testId="key-change-tonic">
+        <div className="m-keys">
+          {Array.from({ length: 12 }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              className={BLACK.has(i) ? 'bk' : undefined}
+              aria-pressed={i === tonicPc(k)}
+              onClick={() => musicEdit('Key change', (x) => setKeyChange(x, mo.id, { tonic: i }))}
+            >
+              {pretty(tonicName(i, k.scale))}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Mood">
+        <div className="m-modes">
+          {MOODS.map((md) => (
+            <button
+              key={md.id}
+              type="button"
+              className="m-mrow"
+              aria-pressed={md.id === mood}
+              onClick={() =>
+                musicEdit('Key change', (x) => setKeyChange(x, mo.id, { scale: md.scale }))
+              }
+            >
+              <i className="m-led" />
+              <b>{md.name}</b>
+              <span>{md.scale}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Remove
+        label="Remove"
+        onClick={() => musicActions.deleteSel({ kind: 'moment', id: mo.id })}
+      />
+    </>
+  );
+}
+
+/** A moment on the Other row: what it is, read only. */
+export function OtherPanel({ mo }: { mo: Moment }) {
+  const piece = usePlayer((s) => s.piece);
+  const fields = Object.entries(mo).filter(([k]) => !['id', 'type', 'at'].includes(k));
+  return (
+    <>
+      <Crumbs items={[['Song', null]]} />
+      <Head
+        kind="Moment"
+        tag="READ ONLY"
+        title={mo.label ?? mo.type}
+        kv={[
+          ['Type', mo.type],
+          ['At', atWords(piece, mo.at)],
+        ]}
+      />
+      <Section title="Fields" extra="this editor can’t edit it yet" testId="other-fields">
+        <dl className="m-fields">
+          {fields.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Span and BEAT bars
+// ---------------------------------------------------------------------------------------------
+
+export function SpanPanel({ a, b }: { a: number; b: number }) {
+  const piece = usePlayer((s) => s.piece);
+  const bpm = piece.view.gridBpm;
+  const bars = bpm ? (b - a) / ((60 / bpm) * (piece.view.meter ?? 4)) : 0;
+  return (
+    <>
+      <Crumbs items={[['Song', null]]} />
+      <Head
+        kind="Span"
+        title={`${atWords(piece, a)} → ${atWords(piece, b)}`}
+        kv={[
+          [
+            'Length',
+            `${bpm ? `${num(bars)} bar${Math.abs(bars - 1) < 1e-3 ? '' : 's'} · ` : ''}${num(b - a)} s`,
+          ],
+          [
+            'Moments',
+            String(piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length),
+          ],
+        ]}
+      />
+      <div className="m-acts" data-testid="span-acts">
+        <Btn testId="span-repeat" onClick={() => musicActions.span('repeat', a, b)}>
+          Repeat <kbd>⌘D</kbd>
+        </Btn>
+        <Btn testId="span-copy" onClick={() => musicActions.span('copy', a, b)}>
+          Copy <kbd>⌘C</kbd>
+        </Btn>
+        <Btn testId="span-paste" onClick={() => musicActions.span('paste', a, b)}>
+          Paste <kbd>⌘V</kbd>
+        </Btn>
+        <Btn testId="span-clear" onClick={() => musicActions.span('clear', a, b)}>
+          Clear
+        </Btn>
+        <Btn warn testId="span-delete" onClick={() => musicActions.span('delete', a, b)}>
+          Delete <kbd>⌫</kbd>
+        </Btn>
+      </div>
+      <p className="m-note">
+        A span carries every moment that starts in it: chords on every strip, melodies, rhythm,
+        volume and drum bars. Delete closes the gap; Clear leaves it empty.
+      </p>
+    </>
+  );
+}
+
+export function BeatPanel({ part, a, b }: { part: string; a: number; b: number }) {
+  const piece = usePlayer((s) => s.piece);
+  const d = piece.drums?.[part];
+  if (!d) return null;
+  const pid = d.bars[a] ?? null;
+  const pat = pid !== null ? d.patterns[pid] : undefined;
+  const uses = beatUses(d);
+  const same = pid !== null ? d.bars.flatMap((x, i) => (x === pid ? [i + 1] : [])) : [];
+  const bars = b > a ? `${a + 1}–${b + 1}` : String(a + 1);
+  return (
+    <>
+      <Crumbs
+        items={[
+          ['Song', null],
+          [part, { kind: 'channel', part }],
+        ]}
+      />
+      <Head
+        kind="Beat"
+        title={pat ? `${pid} · ${pat.name}` : 'Nothing'}
+        kv={[
+          ['Bars', bars],
+          ['Shared by', pid !== null ? `bars ${same.join(', ')}` : '—'],
+        ]}
+      />
+      <Section
+        title="Pattern"
+        extra="bars that share a pattern change together"
+        testId="beat-pattern"
+      >
+        <Seg<string>
+          label="Pattern"
+          value={pid ?? ''}
+          options={[
+            { id: '', label: 'None' },
+            ...Object.entries(d.patterns).map(([k, v]) => ({
+              id: k,
+              label: `${k} · ${v.name}`,
+              testId: `beat-use-${k}`,
+            })),
+          ]}
+          onChange={(v) => musicEdit('Beat', (x) => setBeat(x, part, a, b, v === '' ? null : v))}
+        />
+        <div className="m-acts">
+          <Btn
+            testId="beat-own"
+            onClick={() => musicEdit('Own beat', (x) => ownBeat(x, part, a, b))}
+          >
+            Make {b > a ? 'these bars' : 'this bar'} its own
+          </Btn>
+        </div>
+      </Section>
+      {pat && pid !== null && (
+        <Section
+          title="This pattern"
+          extra={(uses[pid] ?? 0) > 1 ? `shared by ${uses[pid]} bars` : 'this bar only'}
+          testId="beat-this"
+        >
+          <NameField
+            value={pat.name}
+            label="Pattern name"
+            onCommit={(v) => musicEdit('Name beat', (x) => nameBeat(x, part, pid, v))}
+          />
+          <div className="m-acts">
+            {Object.keys(BEATS).map((name) => (
+              <Btn
+                key={name}
+                testId={`beat-preset-${name}`}
+                onClick={() => musicEdit('Beat', (x) => presetBeat(x, part, pid, name))}
+              >
+                {name}
+              </Btn>
+            ))}
+          </div>
+          <p className="m-note">
+            Click cells on the BEAT row under the score to add or remove hits.
+          </p>
+        </Section>
+      )}
+    </>
+  );
+}

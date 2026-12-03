@@ -407,3 +407,65 @@ export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, 
     return o;
   });
 }
+
+// ------------------------------------------------------------------ note handles (board drags)
+/** A tune's sounding-note index n (among non-rests) of note i. */
+const soundingIndex = (score: CompiledScore, m: TuneMoment, i: number): number =>
+  tuneNotes(score, m)
+    .filter((x) => !x.rest)
+    .findIndex((x) => x.i === i);
+/** A tune to start at `at` (its notes keep their spacing). */
+export const moveTuneTo = (mu: Music, id: string, at: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m && !m.copy) m.at = Math.max(0, at);
+  });
+/**
+ * Note i of a tune to start at `t0`: it stays between the notes around it (at least 50 ms each)
+ * and keeps its end; a note before it that ran up to it still does.
+ */
+export const moveNoteTime = (mu: Music, id: string, i: number, t0: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m || m.copy) return;
+    const tl = timelineOf(d.score, m);
+    const n = soundingIndex(d.score, m, i);
+    if (n < 0) return;
+    const prev = tl[n - 1];
+    const next = tl[n + 1];
+    const lo = prev ? prev.t0 + 0.05 : 0;
+    const hi = next ? next.t0 - 0.05 : Infinity;
+    const end = tl[n].t0 + tl[n].len;
+    const t = Math.min(hi, Math.max(lo, t0));
+    // the note keeps its end when it starts later (shorter) and before the next when earlier
+    // a note before that ran up to it still does (the boundary slides); one that overlaps is cut
+    const joined = prev ? Math.abs(prev.t0 + prev.len - tl[n].t0) < 1e-3 : false;
+    tl[n] = { ...tl[n], t0: t, len: Math.max(0.05, next ? Math.min(end, next.t0) - t : end - t) };
+    if (prev && (joined || prev.t0 + prev.len > t)) prev.len = t - prev.t0;
+    setTuneTimeline(m, tl);
+  });
+/** Note i's length in seconds (the next notes move to follow when it grows into them). */
+export const setNoteSeconds = (mu: Music, id: string, i: number, len: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m || m.copy) return;
+    const tl = timelineOf(d.score, m);
+    const n = soundingIndex(d.score, m, i);
+    if (n < 0) return;
+    tl[n].len = Math.max(0.05, len);
+    for (let j = n + 1; j < tl.length; j++)
+      tl[j].t0 = Math.max(tl[j].t0, tl[j - 1].t0 + tl[j - 1].len);
+    setTuneTimeline(m, tl);
+  });
+/** Erase: the notes of a channel's own melodies inside [a, b) go (an emptied melody goes). */
+export const eraseNotes = (mu: Music, part: string, a: Seconds, b: Seconds): Piece =>
+  apply(mu, (d) => {
+    const E = 1e-6;
+    for (const m of d.p.moments.filter(
+      (x): x is TuneMoment => x.type === 'tune' && !x.copy && singlePart(d.p, x.target) === part,
+    )) {
+      const tl = timelineOf(d.score, m).filter((n) => n.t0 + n.len <= a + E || n.t0 >= b - E);
+      if (tl.length) setTuneTimeline(m, tl);
+      else d.p.moments.splice(d.p.moments.indexOf(m), 1);
+    }
+  });

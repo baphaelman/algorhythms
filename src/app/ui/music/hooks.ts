@@ -3,9 +3,10 @@
  * The hooks only say where things are; specs click and type like a person.
  */
 
+import { addChannel, addDrums, emptySong, music, prepare } from '../../music';
 import { pitchAt } from '../../../core/query';
 import { useMusic } from '../../music-selection';
-import { usePlayer } from '../../store';
+import { loadPiece, usePlayer } from '../../store';
 import { B, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
 import { opacityAt, supportsOklch, tokensOf } from '../../../render';
@@ -48,6 +49,13 @@ export interface MusicHooks {
   at(t: number, p: number): { x: number; y: number };
   /** The board canvas's style for a plain drawScore (fidelity checks). */
   scoreStyle(): unknown;
+  /** The hit boxes of one kind as drawn (client centre, size, data). */
+  hits(kind: string): { x: number; y: number; w: number; h: number; data: unknown }[];
+  rows(): { id: string; label: string; y: number; h: number }[];
+  /** Opens a new empty song (prototype v9) with channels of these kinds ('pad', 'lead', 'drums'…). */
+  newSong(tempo: boolean, kinds: string[]): void;
+  /** Client point at time t and board y. */
+  xy(t: number, y: number): { x: number; y: number };
   selection(): unknown;
   hz(): boolean;
   /** The board's canvas rect in page px. */
@@ -160,6 +168,25 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
         dpr: B.dpr,
       };
     },
+    hits: (kind) =>
+      B.hits
+        .filter((h) => h.kind === kind)
+        .map((h) => ({
+          ...client(h.x + h.w / 2, h.y + h.h / 2),
+          w: h.w,
+          h: h.h,
+          data: JSON.parse(JSON.stringify(h.data ?? null)),
+        })),
+    rows: () => B.rows.map((r) => ({ ...r })),
+    newSong(tempo, kinds) {
+      let mu = music(emptySong(tempo));
+      for (const k of kinds) {
+        const r = k === 'drums' ? addDrums(mu) : addChannel(mu, k);
+        mu = music(r.piece);
+      }
+      loadPiece(prepare(mu.piece).piece);
+    },
+    xy: (t, y) => client(X(t), y),
     selection: () => JSON.parse(JSON.stringify(useMusic.getState().sel)),
     hz: () => useMusic.getState().hz,
     rect: () => {

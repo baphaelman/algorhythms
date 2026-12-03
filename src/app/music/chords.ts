@@ -84,20 +84,41 @@ function addChordBlockD(d: Draft, strip: string, at: Seconds, symbol: string): s
 /** Add a chord block to a strip at `at` (Song: one moment per following channel, grouped). */
 export const addChordBlock = (mu: Music, strip: string, at: Seconds, symbol: string): Made =>
   applyMade(mu, (d) => addChordBlockD(d, strip, at, symbol));
+/** The step for + Chord: a bar with a tempo, else 2 s. */
+export const chordStep = (p: Piece): Seconds => (hasTempo(p) ? barSec(p) : 2);
 /**
- * + Chord after: a block after `id`'s with the usual next chord (NEXT), one bar long with a tempo;
- * the song grows when it would start at the end.
+ * Where + Chord puts a chord after block `b`: one step after its start, or halfway to the next
+ * block when that comes sooner. Null `b` (an empty strip): 0.
  */
+function stepAfter(p: Piece, strip: { blocks: { at: Seconds }[] }, b: { at: Seconds } | null) {
+  if (!b) return 0;
+  const step = chordStep(p);
+  const next = strip.blocks[strip.blocks.indexOf(b) + 1];
+  if (!next || b.at + step < next.at - 1e-3) return b.at + step;
+  return (b.at + next.at) / 2;
+}
+function addAfterD(d: Draft, mu: Music, stripId: string, after: string | null): string {
+  const strip = mu.model.strips.find((s) => s.id === stripId);
+  if (!strip) return '';
+  const b = after ? (blockOf(mu, after) ?? null) : (strip.blocks[strip.blocks.length - 1] ?? null);
+  const t = stepAfter(d.p, strip, b);
+  // the song grows only when the new chord starts at or past its end
+  if (t + 0.01 >= songEnd(d.p, d.score)) d.p.end = { ...d.p.end, at: t + chordStep(d.p) };
+  const sym = b?.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
+  return addChordBlockD(d, strip.id, t, nextSymbolAfter(sym, keyAtT(d.score, t)));
+}
+/**
+ * + Chord on a strip (step entry): after its last chord, one bar after that chord's start (no
+ * tempo: 2 s), with the usual next chord (NEXT); the song grows only when that is past its end.
+ * An empty strip starts at 0.
+ */
+export const addChordStep = (mu: Music, strip: string): Made =>
+  applyMade(mu, (d) => addAfterD(d, mu, strip, null));
+/** + Chord after `id`: as step entry, after that block (halfway to the next when it is closer). */
 export const addChordAfter = (mu: Music, id: string): Made =>
   applyMade(mu, (d) => {
     const strip = stripOf(mu, id);
-    const b = blockOf(mu, id);
-    if (!strip || !b) return '';
-    const len = hasTempo(d.p) ? barSec(d.p) : Math.max(1, b.end - b.at);
-    const t = b.end;
-    if (t + 0.01 >= songEnd(d.p, d.score)) d.p.end = { ...d.p.end, at: t + len };
-    const sym = b.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
-    return addChordBlockD(d, strip.id, t, nextSymbolAfter(sym, keyAtT(d.score, t)));
+    return strip ? addAfterD(d, mu, strip.id, id) : '';
   });
 
 /** The moments of the block holding `id` (a Song chord: one per channel), in the draft. */
