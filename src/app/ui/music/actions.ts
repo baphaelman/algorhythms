@@ -5,18 +5,23 @@
  */
 
 import type { MomentId, Piece } from '../../../core/types';
+import { announce } from '../../announce';
 import { auditionAfterEdit } from '../../audition';
 import { beginGesture, cancelGesture, edit, endGesture, updateGesture } from '../../editor/history';
 import {
   blockOf,
   chordLineFewer,
+  barSec,
+  beatSec,
   clearRange,
+  copyMelodyNotes,
   copyRange,
   deleteBlock,
   deleteRange,
   derive,
   hasDerived,
   pasteRange,
+  pastedSpan,
   prepare,
   removeMoment,
   removeNote,
@@ -34,7 +39,7 @@ import {
 import { musicNotice } from './Hints';
 import { announceEdit } from './keyboard';
 import { selectMusic, type MusicSel } from '../../music-selection';
-import { usePlayer } from '../../store';
+import { currentTime, seekTo, usePlayer } from '../../store';
 import { musicModel } from './model';
 
 /** The Music of the piece as it is now. */
@@ -100,15 +105,44 @@ export function hear(id: MomentId): void {
   auditionAfterEdit(id);
 }
 
-/** The span clipboard (Copy, then Paste on another span). */
+/** The clipboard: a span (song or channel) or a melody's notes. */
 let clip: Clip | null = null;
 
+const num = (v: number): string => String(Math.round(v * 100) / 100);
+/** A channel's name as the board shows it. */
+function channelName(part: string): string {
+  const { piece, compiled } = usePlayer.getState();
+  return musicModel(piece, compiled).channels.find((c) => c.part === part)?.name ?? part;
+}
+/** "4 bars of 808", "1 bar of the song", "3.5 s of Pad". */
+export function spanWords(a: number, b: number, part: string | null | undefined): string {
+  const p = usePlayer.getState().piece;
+  const bs = barSec(p);
+  const n = bs ? (b - a) / bs : 0;
+  const len = bs ? `${num(n)} bar${Math.abs(n - 1) < 1e-3 ? '' : 's'}` : `${num(b - a)} s`;
+  return `${len} of ${typeof part === 'string' ? channelName(part) : 'the song'}`;
+}
+/** Shows and announces what a span action did. */
+function told(text: string): void {
+  musicNotice(text);
+  announce(text);
+}
+
 export const musicActions = {
-  /** Span actions: Repeat (⌘D), Copy (⌘C), Paste (⌘V), Delete (later moments move back), Clear. */
-  span(op: 'repeat' | 'copy' | 'paste' | 'delete' | 'clear', a: number, b: number): void {
+  /**
+   * Span actions on the song or one channel (`part`): Repeat (⌘D), Copy (⌘C), Paste (⌘V), Delete
+   * (later moments move back; on a channel it clears), Clear.
+   */
+  span(
+    op: 'repeat' | 'copy' | 'paste' | 'delete' | 'clear',
+    a: number,
+    b: number,
+    part: string | null = null,
+  ): void {
+    if (b - a < 0.01) return;
     if (op === 'copy') {
-      clip = copyRange(currentMusic(), a, b);
-      musicNotice(`Copied ${clip.moments.length} moment${clip.moments.length === 1 ? '' : 's'}`);
+      clip = copyRange(currentMusic(), a, b, part);
+      told(`Copied ${spanWords(a, b, part)}`);
       return;
     }
     if (op === 'paste') {
@@ -117,22 +151,72 @@ export const musicActions = {
         musicNotice('Copy a span first (⌘C)');
         return;
       }
-      if (musicEdit('Paste', (x) => pasteRange(x, a, b, c)) !== null) {
-        selectMusic({ kind: 'span', a, b: a + c.len });
+      const onto = c.part === null ? null : (part ?? c.part);
+      if (musicEdit('Paste', (x) => pasteRange(x, a, b, c, onto)) !== null) {
+        const [pa, pb] = pastedSpan(c, a, b);
+        selectMusic({ kind: 'span', a: pa, b: pb, part: c.part === null ? null : onto });
+        told(`Pasted ${spanWords(pa, pb, onto)}`);
       }
       return;
     }
     if (op === 'repeat') {
-      if (musicEdit('Repeat', (x) => repeatRange(x, a, b)) !== null) {
-        selectMusic({ kind: 'span', a: b, b: b + (b - a) });
+      if (musicEdit('Repeat', (x) => repeatRange(x, a, b, part)) !== null) {
+        selectMusic({ kind: 'span', a: b, b: b + (b - a), part });
+        told(`Repeated ${spanWords(a, b, part)}`);
       }
       return;
     }
-    if (op === 'delete') {
+    if (op === 'delete' && part === null) {
       if (musicEdit('Delete span', (x) => deleteRange(x, a, b)) !== null) selectMusic(null);
       return;
     }
-    musicEdit('Clear span', (x) => clearRange(x, a, b));
+    if (musicEdit('Clear span', (x) => clearRange(x, a, b, part)) !== null) {
+      told(`Cleared ${spanWords(a, b, part)}`);
+    }
+  },
+
+  /** ⌘C on a melody: its notes (the selected note only, when one is), for ⌘V at the playhead. */
+  copyNotes(id: MomentId, note?: number): boolean {
+    const c = copyMelodyNotes(currentMusic(), id, note);
+    if (!c) return false;
+    clip = c;
+    const n = c.tunes[0]?.notes.length ?? 0;
+    told(`Copied ${n} note${n === 1 ? '' : 's'} of ${channelName(c.part ?? '')}`);
+    return true;
+  },
+
+  /**
+   * ⌘V away from a span: copied notes land at the playhead (on the beat, with a tempo) on their
+   * channel, and the playhead moves past them so the next ⌘V follows on. False: nothing to paste.
+   */
+  pasteAtPlayhead(): boolean {
+    const c = clip;
+    if (!c || c.kind !== 'notes' || c.part === null) {
+      musicNotice(c ? 'Select a span on the ruler to paste it (⌘V)' : 'Copy something first (⌘C)');
+      return false;
+    }
+    const p = usePlayer.getState().piece;
+    const beat = beatSec(p);
+    const t0 = currentTime();
+    const t = beat ? Math.round(t0 / beat) * beat : t0;
+    const part = c.part;
+    if (musicEdit('Paste notes', (x) => pasteRange(x, t, t + c.len, c, part)) === null)
+      return false;
+    const mu = currentMusic();
+    const m = mu.piece.moments.find(
+      (x) =>
+        x.type === 'tune' &&
+        !x.copy &&
+        singlePart(mu.piece, x.target) === part &&
+        tuneNotes(mu.score, x).some(
+          (n) => !n.rest && Math.abs(n.t0 - t - (c.tunes[0]?.notes[0]?.t0 ?? 0)) < 1e-3,
+        ),
+    );
+    if (m) selectMusic({ kind: 'moment', id: m.id });
+    if (usePlayer.getState().transport.status !== 'playing') seekTo(t + c.len);
+    const n = c.tunes[0]?.notes.length ?? 0;
+    told(`Pasted ${n} note${n === 1 ? '' : 's'} on ${channelName(part)}`);
+    return true;
   },
 
   /** A melody note up or down a step in the key (Shift: an octave). */
@@ -180,7 +264,7 @@ export const musicActions = {
     if (!s) return;
     const mu = currentMusic();
     if (s.kind === 'span') {
-      musicActions.span('delete', s.a, s.b);
+      musicActions.span('delete', s.a, s.b, s.part ?? null);
       return;
     }
     if (s.kind === 'beat') {

@@ -232,3 +232,11 @@ Music editor:
   - The slider runs ±2 octaves and snaps to the octave marks within 0.75 of a step.
   - The value shows as "+7". The octave form, "+1 oct", appears only in the tooltip, so the track doesn't jump while you drag.
 - **Normalisation.** Overall loudness still counts silent voices, a call by the rev 9 session. Making it level-aware would undo fades.
+- **Span scope (H2).** A ruler span takes the channel of what was selected (a channel, its note, melody, chord or row moment; a BEAT bar); with nothing or a Song chord selected it is the whole song. The span panel's **On: Song | channel** switches it.
+- **Channel ⌘D writes over the next bars (H2).** On a channel, Repeat pastes over the bars after the span and moves nothing; only a Song repeat inserts time. ⌫ on a channel span clears it (Delete would shift one channel against the rest).
+- **Paste fills the span (H2).** A channel copy pasted on a longer span repeats as many whole times as fit (1 bar on 4 bars: 4 copies); a Song paste keeps the old rule (replaces [a, b), a longer clip moves later moments on).
+- **Paste replaces, rhythms join (H2).** Paste and repeat cut what the target held in their scope (melody notes, rhythms over it), then neighbouring Pulses with the same settings join into one. A span copy carries the part of a rhythm that runs over it, and only the notes that start in it.
+- **Melody joins within 2 bars (H2).** Drawing, pasting or repeating notes that start within 2 bars (4 s without a tempo) after a melody's last note on the same channel extends that melody, so one Plays on covers a loop.
+- **⌘C / ⌘V on a melody (H2).** ⌘C on a melody (or one of its notes) copies its notes from the beat the first starts in; ⌘V away from a span pastes them at the playhead, on the beat, on their channel, and moves the playhead past them so ⌘V again follows on.
+- **Vertical scroll over the score pans pitch (H2).** Over the notes, a vertical wheel scrolls the pitches; Shift or a sideways scroll pans time; elsewhere on the board the wheel pans time as before. In Select, dragging the score's left edge (the octave names) scrolls pitch too; in Draw a press always draws. ⌘0 returns to the fitted view.
+- **Draw shows the channel's range (H2).** On entering Draw (or switching its channel) the pitch view becomes what sounds plus the channel's whole range, and holds until Draw ends.

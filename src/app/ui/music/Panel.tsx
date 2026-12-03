@@ -127,7 +127,7 @@ export function MusicPanel() {
   if (sel?.kind === 'channel') body = <ChannelPanel part={sel.part} m={m} />;
   else if (sel?.kind === 'note') body = <NotePanel sel={sel} m={m} />;
   else if (sel?.kind === 'moment') body = <MomentPanel id={sel.id} note={sel.note} m={m} />;
-  else if (sel?.kind === 'span') body = <SpanPanel a={sel.a} b={sel.b} />;
+  else if (sel?.kind === 'span') body = <SpanPanel a={sel.a} b={sel.b} part={sel.part ?? null} />;
   else if (sel?.kind === 'beat') body = <BeatPanel part={sel.part} a={sel.a} b={sel.b} />;
   else body = <SongPanel />;
   body ??= <SongPanel />;

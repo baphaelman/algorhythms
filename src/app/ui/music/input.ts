@@ -39,11 +39,12 @@ import {
   selectMusic,
   setCam,
   setDraw,
+  setPitchView,
   setTool,
   togglePanel,
   type MusicSel,
 } from '../../music-selection';
-import { loopRegion, seekTo, setLoop, toggleLoop, usePlayer } from '../../store';
+import { currentTime, loopRegion, seekTo, setLoop, toggleLoop, usePlayer } from '../../store';
 import { selectSection } from '../../screen-sync';
 import type { KeyMark, Section } from '../timeline';
 import {
@@ -73,8 +74,13 @@ import { workspaceShown } from '../../export-surface';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
-/** Zooms the board by `f` around board x (default: the score's middle). */
-export function zoom(f: number, x = B.G + (B.W - B.G) / 2): void {
+/** The board x keys zoom around: the playhead when it is in view, else the score's middle. */
+function zoomAnchor(): number {
+  const x = X(currentTime());
+  return x >= B.G && x <= B.W ? x : B.G + (B.W - B.G) / 2;
+}
+/** Zooms the board by `f` around board x (default: the playhead, or the score's middle). */
+export function zoom(f: number, x = zoomAnchor()): void {
   const D = axisEnd();
   const cam = useMusic.getState().cam;
   const anchor = T(x);
@@ -84,6 +90,22 @@ export function zoom(f: number, x = B.G + (B.W - B.G) / 2): void {
 }
 export function zoomFit(): void {
   setCam({ ...useMusic.getState().cam, fit: true, start: 0 });
+  setPitchView(null);
+}
+/** Scrolls the score's pitches by d semitones (up: higher notes come into view). */
+export function panPitch(d: number): void {
+  const v = B.view;
+  if (!v) return;
+  const [lo0, hi0] = useMusic.getState().pitchView ?? [v.pLo, v.pHi];
+  const span = hi0 - lo0;
+  const lo = clamp(lo0 + d, 0, 127 - span);
+  setPitchView([lo, lo + span]);
+}
+/** Semitones per board pixel on the score. */
+function semisPerPx(): number {
+  const v = B.view;
+  if (!v) return 0;
+  return (v.pHi - v.pLo) / Math.max(1, v.height - v.padT - v.padB);
 }
 
 const playing = (): boolean => usePlayer.getState().transport.status === 'playing';
@@ -299,8 +321,15 @@ export function attachBoardInput(
       case 'ruler': {
         const a = snapAt(T(p.x), alt);
         const s0 = useMusic.getState().sel;
+        // a span acts on the channel the selection was on (a channel, or its note or moment)
+        const part = spanScope(s0);
         if (e.shiftKey && s0?.kind === 'span') {
-          const span = { kind: 'span' as const, a: Math.min(s0.a, a), b: Math.max(s0.b, a) };
+          const span = {
+            kind: 'span' as const,
+            a: Math.min(s0.a, a),
+            b: Math.max(s0.b, a),
+            part,
+          };
           selectMusic(span);
           setRange(span.a, span.b);
           return;
@@ -312,7 +341,12 @@ export function attachBoardInput(
             if (Math.abs(q.x - p.x) > 4) {
               moved = true;
               const b = snapAt(T(q.x), alt);
-              selectMusic({ kind: 'span', a: Math.max(0, Math.min(a, b)), b: Math.max(a, b) });
+              selectMusic({
+                kind: 'span',
+                a: Math.max(0, Math.min(a, b)),
+                b: Math.max(a, b),
+                part,
+              });
             }
           },
           (q) => {
@@ -512,6 +546,19 @@ export function attachBoardInput(
         if (!playing() && pitch !== undefined) audition([{ voice: vi, pitch }], bar * bs);
         return;
       }
+      case 'guides': {
+        // drag the octave guides: the notes follow the pointer up or down
+        let y0 = p.y;
+        capture(
+          e,
+          (q) => {
+            panPitch((q.y - y0) * semisPerPx());
+            y0 = q.y;
+          },
+          () => undefined,
+        );
+        return;
+      }
       case 'tuneNote':
         tuneNoteDown(e, p, data as { id: MomentId; i: number });
         return;
@@ -560,9 +607,12 @@ export function attachBoardInput(
     const samples = [{ t: T(p.x), p: Py(p.y) }];
     O.stroke = samples;
     redraw();
+    // a press that hardly moves is a click: one note of Draw's length in the cell pressed
+    let far = 0;
     capture(
       e,
       (q) => {
+        far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y));
         samples.push({ t: T(q.x), p: Py(q.y) });
         redraw();
       },
@@ -571,7 +621,7 @@ export function attachBoardInput(
         redraw();
         const { piece, compiled } = usePlayer.getState();
         const step = drawStep(piece, useMusic.getState().drawLen);
-        const notes = strokeNotes(samples, step, (pp, t) =>
+        const notes = strokeNotes(far < 4 ? samples.slice(0, 1) : samples, step, (pp, t) =>
           snapDrawPitch(compiled, pp, t, e.shiftKey),
         );
         if (!notes.length) return;
@@ -743,11 +793,15 @@ export function attachBoardInput(
     } else askSectionName(canvas, X(t), t);
   };
 
+  /** Where the pointer rests over the board (client px; null: away or pressed). */
+  let rest: { x: number; y: number } | null = null;
   const move = (e: PointerEvent): void => {
     if (e.buttons) {
+      rest = null;
       onTip(null, 0, 0);
       return;
     }
+    rest = { x: e.clientX, y: e.clientY };
     const p = pt(e);
     const h = hitAt(p.x, p.y);
     onTip(h?.tip ?? null, e.clientX, e.clientY);
@@ -772,6 +826,7 @@ export function attachBoardInput(
     }
   };
   const leave = (): void => {
+    rest = null;
     onTip(null, 0, 0);
     if (O.ghost) {
       O.ghost = null;
@@ -789,11 +844,33 @@ export function attachBoardInput(
       zoom(Math.exp(-e.deltaY * 0.004), p.x);
       return;
     }
+    // over the score a vertical scroll moves the pitches (Shift, or a sideways scroll: time)
+    const sc = B.score;
+    const onScore = p.x >= sc.x && p.x <= sc.x + sc.w && p.y >= sc.y && p.y <= sc.y + sc.h;
+    const vertical = Math.abs(e.deltaY) >= Math.abs(e.deltaX);
+    if (onScore && vertical && !e.shiftKey) {
+      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? sc.h : 1;
+      panPitch(-e.deltaY * k * semisPerPx());
+      return;
+    }
     const cam = useMusic.getState().cam;
     if (cam.fit) return;
-    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const d = vertical ? e.deltaY : e.deltaX;
     setCam({ ...cam, start: B.start + d / B.pps });
   };
+  // An edit under a resting pointer (a key: Shift+↓ on a note) redraws the board: its tip is
+  // read again from what is now under the pointer, so it never names the old pitch.
+  const unTip = usePlayer.subscribe((s, prev) => {
+    if (s.piece === prev.piece || !rest) return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!rest) return;
+        const r = canvas.getBoundingClientRect();
+        const h = hitAt(rest.x - r.left, rest.y - r.top);
+        onTip(h?.tip ?? null, rest.x, rest.y);
+      }),
+    );
+  });
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', fingerMove);
   canvas.addEventListener('pointerup', fingerUp);
@@ -803,6 +880,7 @@ export function attachBoardInput(
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('dblclick', dbl);
   return () => {
+    unTip();
     canvas.removeEventListener('dblclick', dbl);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', fingerMove);
@@ -827,7 +905,11 @@ const takesText = (t: EventTarget | null): boolean => {
 /** The Music screen's keys (Esc, Delete, ← →, \, zoom). Returns the detach function. */
 export function attachMusicKeys(): () => void {
   const onKey = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || document.querySelector('dialog[open]') || takesText(e.target)) return;
+    const zoomKey = (e.metaKey || e.ctrlKey) && ['=', '+', '-', '0'].includes(e.key);
+    // zoom keys work from a list too (Draw's channel), never from a text field
+    const typing =
+      takesText(e.target) && !(zoomKey && (e.target as HTMLElement).tagName === 'SELECT');
+    if (e.defaultPrevented || document.querySelector('dialog[open]') || typing) return;
     // Poster and Video cover the board (it stays mounted, inert): its keys stand down there.
     if (workspaceShown()) return;
     const meta = e.metaKey || e.ctrlKey;
@@ -855,7 +937,23 @@ export function attachMusicKeys(): () => void {
     if (meta && s?.kind === 'span' && ['d', 'c', 'v'].includes(e.key.toLowerCase())) {
       e.preventDefault();
       const k = e.key.toLowerCase();
-      musicActions.span(k === 'd' ? 'repeat' : k === 'c' ? 'copy' : 'paste', s.a, s.b);
+      musicActions.span(
+        k === 'd' ? 'repeat' : k === 'c' ? 'copy' : 'paste',
+        s.a,
+        s.b,
+        s.part ?? null,
+      );
+      return;
+    }
+    // a melody (or one of its notes): ⌘C copies its notes; ⌘V pastes copied notes at the playhead
+    if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && !selectedText()) {
+      const tune = tuneSel(s);
+      if (tune && musicActions.copyNotes(tune.id, tune.note)) e.preventDefault();
+      return;
+    }
+    if (meta && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v') {
+      e.preventDefault();
+      musicActions.pasteAtPlayhead();
       return;
     }
     if (meta || e.altKey) return;
@@ -926,9 +1024,34 @@ export function attachMusicKeys(): () => void {
   return () => window.removeEventListener('keydown', onKey);
 }
 
+/** Text selected on the page (⌘C copies it, not the melody). */
+const selectedText = (): boolean => (window.getSelection()?.toString() ?? '') !== '';
+
+/** The melody a selection is on, with its note (a picked point on a melody's line: that note). */
+function tuneSel(s: MusicSel): { id: MomentId; note?: number } | null {
+  if (s?.kind !== 'moment' && s?.kind !== 'note') return null;
+  const m = momentOf(s.id);
+  if (m?.type !== 'tune') return null;
+  if (s.kind === 'moment') return { id: s.id, note: s.note };
+  const n = tuneNotes(usePlayer.getState().compiled, m).find(
+    (x) => !x.rest && s.t >= x.t0 - 1e-6 && s.t < x.t1,
+  );
+  return { id: s.id, note: n?.i };
+}
+
+/** The channel a new ruler span acts on: the selection's channel (none: the whole song). */
+function spanScope(s: MusicSel): string | null {
+  if (!s) return null;
+  if (s.kind === 'channel' || s.kind === 'beat') return s.part;
+  if (s.kind === 'span') return s.part ?? null;
+  return musicActions.partOf(s.id);
+}
+
 /** Esc goes up: note → its moment → its channel (or the song) → the song. */
 function escapeTo(s: MusicSel): MusicSel {
   if (!s) return null;
+  if (s.kind === 'span')
+    return typeof s.part === 'string' ? { kind: 'channel', part: s.part } : null;
   if (s.kind === 'note') return { kind: 'moment', id: s.id };
   if (s.kind === 'beat') return { kind: 'channel', part: s.part };
   if (s.kind === 'moment' && s.note !== undefined) return { kind: 'moment', id: s.id };
