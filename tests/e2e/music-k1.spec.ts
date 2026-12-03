@@ -56,7 +56,7 @@ type Win = {
     labels(): { row: string; y: number; text: string }[];
     selection(): { kind: string; id?: string; a?: number; b?: number; part?: string } | null;
     cam(): { start: number; window: number; fit: boolean };
-    overview(): { x: number; y: number; w: number; h: number; duration: number };
+    overview(): { x: number; y: number; w: number; h: number; duration: number; window: number };
     beatBar(part: string, bar: number): Pt;
   };
   __algorhythms: {
@@ -363,6 +363,11 @@ test('Shift-click extends a ruler span and BEAT bars past the view', async ({ pa
     await page.getByTestId('music-window-in').click();
   await expect(page.getByTestId('music-window')).toHaveText('8 bars');
   expect((await M(page, (m) => m.cam())).fit).toBe(false);
+  // `xy` maps through the last drawn frame: wait until the board has drawn the 8-bar window
+  await page.waitForFunction(() => {
+    const m = (window as unknown as Win).__music;
+    return Math.abs(m.overview().window - m.cam().window) < 1e-6;
+  });
   // a ruler span over bars 2–3, by a drag
   const r = await M(page, (m) => m.rect());
   const xy = (t: number) =>
