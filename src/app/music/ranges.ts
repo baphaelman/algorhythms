@@ -11,7 +11,8 @@ export interface Clip {
   moments: { m: Moment; off: Seconds; len: Seconds }[];
   drums: Record<string, (string | null)[]>;
 }
-const EPS = 1e-6;
+/** Times are stored to the millisecond (core/canonical.ts). */
+const EPS = 1e-3;
 /** Moments a range carries: those starting in it, not derived (drum pulses, copies follow). */
 const inRange = (m: Moment, a: Seconds, b: Seconds) =>
   m.at >= a - EPS && m.at < b - EPS && m.drums === undefined && !(isTune(m) && m.copy);

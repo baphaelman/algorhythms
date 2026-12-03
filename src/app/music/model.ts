@@ -1,9 +1,11 @@
 // The Music model read from a piece and its score (prototype v9 `buildModel`): channels (= parts),
 // the strips (Song and each channel's own) with their held blocks, and where every moment shows.
 // Nothing is ever dropped: a moment no row takes goes to Other.
-import { segmentIndexAt } from '../../core/query';
+import { nameChord } from '../../core/harmony';
+import { keyAt, segmentIndexAt } from '../../core/query';
 import type { CompiledScore, Glide, Moment, MomentType, Piece, Seconds } from '../../core/types';
 import { partsOf, singlePart, type Music } from './context';
+import { chordName, mod, pName, parsePick, pretty } from './theory';
 
 /** The moment types a chord strip holds. */
 export const CHORD_ROW: ReadonlySet<MomentType> = new Set<MomentType>([
@@ -351,4 +353,45 @@ export function noteOwner(mu: Music, voice: number, t: Seconds): string | undefi
     }
   }
   return best?.id ?? own;
+}
+
+// ------------------------------------------------------------------ labels
+const fmt = (v: number) => String(Math.round(v * 100) / 100);
+/** A strip moment's label: its chord's name in the key at its time, or what the shape does. */
+export function blockLabel(score: CompiledScore, m: Moment): string {
+  const key = keyAt(score, m.at);
+  switch (m.type) {
+    case 'chord': {
+      const n = m.notes;
+      if (n.kind === 'chord') {
+        const pk = parsePick(n.symbol);
+        return pk ? chordName(pk, key) : pretty(n.symbol);
+      }
+      if (n.kind === 'pitches') {
+        if (n.pitches.length === 1) return pName(n.pitches[0], key);
+        const pcs = [...new Set(n.pitches.map((x) => mod(Math.round(x), 12)))];
+        return pretty(nameChord(pcs, mod(Math.round(Math.min(...n.pitches)), 12), key));
+      }
+      if (n.kind === 'degrees') return 'deg ' + n.degrees.map((x) => x + 1).join(' ');
+      return 'same notes';
+    }
+    case 'unison':
+      return typeof m.pitch === 'number' ? pName(m.pitch, key) + ' unison' : 'unison ' + m.pitch;
+    case 'shift':
+      if (m.seq?.length) return 'steps';
+      return `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`;
+    case 'spread':
+      return m.factor < 0
+        ? 'upside down'
+        : m.factor > 1
+          ? `wider ×${fmt(m.factor)}`
+          : `closer ×${fmt(m.factor)}`;
+    case 'split':
+      return `split +${m.count}`;
+    case 'merge':
+      return `merge −${m.count}`;
+    case 'progression':
+      return m.chords.map((c) => pretty(c.notes)).join(' ');
+  }
+  return m.type;
 }

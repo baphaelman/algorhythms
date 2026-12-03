@@ -1,6 +1,7 @@
 // The Music model's context: a piece, its compiled score and the model read from them. Edits
 // are `(music, …) → piece`: they copy the piece, change the copy (a Draft) and return it. A
 // Draft's score and model are the ones before the edit (as the prototype's `change()` had).
+import { canonicalPiece } from '../../core/canonical';
 import { keyAt, chordAt } from '../../core/query';
 import { base62Id, hash32 } from '../../core/rng';
 import type {
@@ -58,17 +59,17 @@ export function draft(mu: Music): Draft {
   };
 }
 
-/** Runs `fn` on a draft of `mu.piece` and returns the edited piece. */
+/** Runs `fn` on a draft of `mu.piece` and returns the edited piece (numbers canonical, as stored). */
 export function apply(mu: Music, fn: (d: Draft) => void): Piece {
   const d = draft(mu);
   fn(d);
-  return d.p;
+  return canonicalPiece(d.p);
 }
 /** Runs `fn` on a draft and returns the edited piece with the id `fn` returned. */
 export function applyMade(mu: Music, fn: (d: Draft) => string): Made {
   const d = draft(mu);
   const id = fn(d);
-  return { piece: d.p, id };
+  return { piece: canonicalPiece(d.p), id };
 }
 
 // ------------------------------------------------------------------ time
