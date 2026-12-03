@@ -20,6 +20,7 @@ import {
   formatTime,
   levelAt,
   opacityAt,
+  pitchExtent,
   pitchToY,
   supportsOklch,
   tokensOf,
@@ -46,7 +47,7 @@ import {
   tuneNotes,
 } from '../../music';
 import { keyLabel } from '../../music/theory';
-import { setCam, useMusic, type MusicSel } from '../../music-selection';
+import { setCam, setPitchView, useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
 import { cameraOf, currentTime, loopRegion, usePlayer } from '../../store';
 import {
@@ -75,6 +76,7 @@ import {
 import { musicModel, type MusicModel, type Strip } from './model';
 import { drawBoardScore, type ScoreBox, type ScoreLight } from './score';
 import { KB } from './keyboard';
+import { drawChannel } from './draw';
 
 export type { Hit };
 
@@ -85,6 +87,8 @@ export type { Hit };
 /** The ruler band: bar numbers (key markers, the range), then the sections. */
 export const BAND = { ruler: 13, sections: 15, h: 28 };
 export const SONG_H = 18;
+/** The strip at the score's left edge (the octave guides' names) that scrolls pitch when dragged. */
+export const GUIDE_W = 16;
 export const OPEN_H = 18;
 export const THIN_H = 4;
 /** The canvas's name in the timeline's label record (`DRAWN`). */
@@ -163,6 +167,40 @@ export function stripOrder(m: MusicModel): Strip[] {
     if (s && s.id !== 'song') out.push(s);
   }
   return out;
+}
+
+/** The pitches a channel's lines can sound (the union of their ranges), padded as the score pads. */
+function channelRange(part: string): [number, number] | null {
+  const vs = usePlayer.getState().piece.voices.filter((v) => (v.part ?? '') === part);
+  if (!vs.length) return null;
+  return [
+    Math.min(...vs.map((v) => v.range[0])) - 1.5,
+    Math.max(...vs.map((v) => v.range[1])) + 1.5,
+  ];
+}
+const union = (a: [number, number], b: [number, number] | null): [number, number] =>
+  b ? [Math.min(a[0], b[0]), Math.max(a[1], b[1])] : a;
+/**
+ * Draw's pitch window: from the moment Draw starts on a channel, the score shows what it showed
+ * plus that channel's whole range, and holds it while drawing (strokes never move the view).
+ */
+let drawLock: { part: string; range: [number, number] } | null = null;
+/** The pitch window the score draws (null: the lines that sound, the renderer's fit). */
+function pitchWindow(): [number, number] | undefined {
+  if (O.pitchRange) return O.pitchRange;
+  const ms = useMusic.getState();
+  if (ms.tool !== 'draw') drawLock = null;
+  else {
+    const part = drawChannel();
+    if (part !== null && drawLock?.part !== part) {
+      // the renderer's fit of what sounds now, plus the channel's range
+      const range = union(pitchExtent(usePlayer.getState().compiled), channelRange(part));
+      drawLock = { part, range };
+      // a window panned by hand still widens to the channel's range
+      if (ms.pitchView) setPitchView(union(ms.pitchView, channelRange(part)));
+    }
+  }
+  return ms.pitchView ?? drawLock?.range ?? undefined;
 }
 
 /** While the song's end drags, the axis holds this length (0: not held), so the end stays under the pointer. */
@@ -955,6 +993,9 @@ function drawOverlays(
   const mo = id ? piece.moments.find((x) => x.id === id) : undefined;
   if (mo?.type === 'tune' && B.view) {
     const copy = !!mo.copy;
+    // in Draw a press always draws: the handles show but don't take the pointer
+    const drawing = useMusic.getState().tool === 'draw';
+    const ends: Hit[] = [];
     const noteSel = sel?.kind === 'moment' ? sel.note : undefined;
     for (const n of tuneNotes(compiled, mo)) {
       if (n.rest) continue;
@@ -972,32 +1013,37 @@ function drawOverlays(
         g.strokeStyle = k.accent;
         g.strokeRect(x - 6, y - 6, 12, 12);
       }
-      B.hits.push({
-        x: x - 6,
-        y: y - 6,
-        w: 12,
-        h: 12,
-        kind: 'tuneNote',
-        data: { id: mo.id, i: n.i },
-        cursor: copy ? 'ns-resize' : 'move',
-        tip: `${pName(n.p, keyAtT(compiled, n.t0))} · drag: pitch${copy ? '' : ' and time'}`,
-      });
+      if (!drawing)
+        B.hits.push({
+          x: x - 6,
+          y: y - 6,
+          w: 12,
+          h: 12,
+          kind: 'tuneNote',
+          data: { id: mo.id, i: n.i },
+          cursor: copy ? 'ns-resize' : 'move',
+          tip: `${pName(n.p, keyAtT(compiled, n.t0))} · drag: pitch${copy ? '' : ' and time'}`,
+        });
       if (!copy && x1 - x > 14) {
         // the note's end: drag for its length
         g.fillStyle = k.ink2;
         g.fillRect(x1 - 2, y - 3, 2, 6);
-        B.hits.push({
-          x: x1 - 4,
-          y: y - 5,
-          w: 7,
-          h: 10,
-          kind: 'tuneLen',
-          data: { id: mo.id, i: n.i },
-          cursor: 'ew-resize',
-          tip: 'Drag for the note’s length',
-        });
+        // inside the note's end, and after every start handle: it wins where the next note's
+        // start handle (right after it) overlaps
+        if (!drawing)
+          ends.push({
+            x: x1 - 7,
+            y: y - 5,
+            w: 7,
+            h: 10,
+            kind: 'tuneLen',
+            data: { id: mo.id, i: n.i },
+            cursor: 'ew-resize',
+            tip: 'Drag for the note’s length',
+          });
       }
     }
+    B.hits.push(...ends);
   }
   if (O.ghost && B.view) {
     const { t, p } = O.ghost;
@@ -1268,9 +1314,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       dpr,
       {
         compiled,
-        cam: O.pitchRange
-          ? { start: B.start, window: B.window, pitchRange: O.pitchRange }
-          : { start: B.start, window: B.window },
+        cam: { start: B.start, window: B.window, pitchRange: pitchWindow() },
         tokens,
         dark,
         colors: view.colors,
@@ -1302,6 +1346,17 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       g.restore();
     }
     B.hits.push({ ...B.score, kind: 'score' });
+    // the octave guides' edge: drag up or down to scroll the pitches (in Select: Draw draws)
+    if (ms.tool === 'select')
+      B.hits.push({
+        x: B.score.x,
+        y: B.score.y,
+        w: GUIDE_W,
+        h: B.score.h,
+        kind: 'guides',
+        cursor: 'ns-resize',
+        tip: 'Drag up or down to scroll the notes',
+      });
     drawBand(g, k, ms.sel);
     drawStrips(g, k, m, ms.sel);
     drawRows(g, k, m, focusPart(m, ms.focus), ms.sel);

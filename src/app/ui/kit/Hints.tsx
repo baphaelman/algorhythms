@@ -49,7 +49,9 @@ export function HintLine({
     <div
       ref={el}
       id={id}
-      className={notice ? 'kit-hints notice' : 'kit-hints'}
+      // not `.notice`: the app's page notices (a box with a border) use that class
+      className={notice ? 'kit-hints kit-notice' : 'kit-hints'}
+      data-notice={notice ? '' : undefined}
       data-testid={testId}
       role="status"
       aria-live="off"

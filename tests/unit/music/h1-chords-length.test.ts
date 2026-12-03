@@ -164,16 +164,18 @@ describe("the song's length (B4)", () => {
     return edit(mu, (x) => layStroke(x, 'Lead', [{ t0: bar + 0.1, len: 0.5, pitch: 74 }]));
   }
 
-  it('range delete, repeat, paste, + Drums and a rhythm to the end keep it', () => {
+  it('repeat, paste, + Drums and a rhythm to the end keep it; a Song delete takes its bars', () => {
     const mu0 = base();
     const bar = barSec(mu0.piece);
     const end = mu0.piece.end.at!;
     expect(end).toBeCloseTo(4 * bar, 3);
     const same = (mu: Music) => expect(mu.piece.end.at).toBeCloseTo(end, 3);
-    same(edit(mu0, (x) => deleteRange(x, bar, 2 * bar)));
-    // delete the last two bars, then repeat bar 1 twice: chords on bars 1–3 again, 4 bars long
+    // Delete span removes time from the song (integrator, 2026-12-03)
+    expect(edit(mu0, (x) => deleteRange(x, bar, 2 * bar)).piece.end.at).toBeCloseTo(3 * bar, 2);
+    // delete the last two bars, then repeat bar 1 twice: chords on bars 1–4 again, 4 bars long
     let mu = edit(mu0, (x) => deleteRange(x, 2 * bar, 4 * bar));
-    same(mu);
+    expect(mu.piece.end.at).toBeCloseTo(2 * bar, 2);
+    mu = edit(mu, (x) => repeatRange(x, 0, bar));
     mu = edit(mu, (x) => repeatRange(x, 0, bar));
     same(mu);
     same(edit(mu0, (x) => pasteRange(x, 2 * bar, 3 * bar, copyRange(mu0, 0, bar))));

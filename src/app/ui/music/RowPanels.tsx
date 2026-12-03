@@ -61,11 +61,11 @@ import {
   type ChordsFrom,
   type RhythmKind,
 } from '../../music';
-import { selectMusic, setDraw, setTool } from '../../music-selection';
+import { selectMusic, setDraw, setTool, useMusic } from '../../music-selection';
 import { currentTime, usePlayer } from '../../store';
 import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { musicActions, musicEdit, sliderEdit } from './actions';
-import type { MusicModel } from './model';
+import { musicModel, type MusicModel } from './model';
 import { atWords, Crumbs, Head } from './Panel';
 
 const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
@@ -1012,47 +1012,78 @@ export function OtherPanel({ mo }: { mo: Moment }) {
 // Span and BEAT bars
 // ---------------------------------------------------------------------------------------------
 
-export function SpanPanel({ a, b }: { a: number; b: number }) {
+export function SpanPanel({ a, b, part }: { a: number; b: number; part: string | null }) {
   const piece = usePlayer((s) => s.piece);
+  const compiled = usePlayer((s) => s.compiled);
+  const focus = useMusic((s) => s.focus);
   const bpm = piece.view.gridBpm;
   const bars = bpm ? (b - a) / ((60 / bpm) * (piece.view.meter ?? 4)) : 0;
+  const chs = musicModel(piece, compiled).channels;
+  // the channel it can act on: its own, else the focused one
+  const ch = chs.find((c) => c.part === (part ?? focus)) ?? null;
+  const on = (p: string | null): void => selectMusic({ kind: 'span', a, b, part: p });
+  const n = piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length;
   return (
     <>
-      <Crumbs items={[['Song', null]]} />
+      <Crumbs
+        items={
+          part !== null && ch
+            ? [
+                ['Song', null],
+                [ch.name, { kind: 'channel', part: ch.part }],
+              ]
+            : [['Song', null]]
+        }
+      />
       <Head
         kind="Span"
+        tag={part !== null && ch ? ch.name : undefined}
         title={`${atWords(piece, a)} → ${atWords(piece, b)}`}
         kv={[
           [
             'Length',
             `${bpm ? `${num(bars)} bar${Math.abs(bars - 1) < 1e-3 ? '' : 's'} · ` : ''}${num(b - a)} s`,
           ],
-          [
-            'Moments',
-            String(piece.moments.filter((x) => x.at >= a - 1e-6 && x.at < b - 1e-6).length),
-          ],
+          ...(part === null ? ([['Moments', String(n)]] as [string, string][]) : []),
         ]}
       />
+      {ch && (
+        <Row label="On">
+          <Seg<string>
+            label="The span acts on"
+            testId="span-scope"
+            value={part === null ? '' : ch.part}
+            options={[
+              { id: '', label: 'Song', testId: 'span-scope-song' },
+              { id: ch.part, label: ch.name, testId: 'span-scope-channel' },
+            ]}
+            onChange={(v) => on(v === '' ? null : v)}
+          />
+        </Row>
+      )}
       <div className="m-acts" data-testid="span-acts">
-        <Btn testId="span-repeat" onClick={() => musicActions.span('repeat', a, b)}>
+        <Btn testId="span-repeat" onClick={() => musicActions.span('repeat', a, b, part)}>
           Repeat <kbd>⌘D</kbd>
         </Btn>
-        <Btn testId="span-copy" onClick={() => musicActions.span('copy', a, b)}>
+        <Btn testId="span-copy" onClick={() => musicActions.span('copy', a, b, part)}>
           Copy <kbd>⌘C</kbd>
         </Btn>
-        <Btn testId="span-paste" onClick={() => musicActions.span('paste', a, b)}>
+        <Btn testId="span-paste" onClick={() => musicActions.span('paste', a, b, part)}>
           Paste <kbd>⌘V</kbd>
         </Btn>
-        <Btn testId="span-clear" onClick={() => musicActions.span('clear', a, b)}>
-          Clear
+        <Btn testId="span-clear" onClick={() => musicActions.span('clear', a, b, part)}>
+          Clear{part !== null && <kbd>⌫</kbd>}
         </Btn>
-        <Btn warn testId="span-delete" onClick={() => musicActions.span('delete', a, b)}>
-          Delete <kbd>⌫</kbd>
-        </Btn>
+        {part === null && (
+          <Btn warn testId="span-delete" onClick={() => musicActions.span('delete', a, b)}>
+            Delete <kbd>⌫</kbd>
+          </Btn>
+        )}
       </div>
       <p className="m-note">
-        A span carries every moment that starts in it: chords on every strip, melodies, rhythm,
-        volume and drum bars. Delete closes the gap; Clear leaves it empty.
+        {part === null
+          ? 'A span on the Song carries every moment that starts in it: chords on every strip, melodies, rhythm, volume and drum bars. Delete closes the gap; Clear leaves it empty.'
+          : `A span on ${ch?.name ?? part} carries only its chords, melodies, rhythm, volume, sound and drum bars. Repeat writes over the bars after it; Paste replaces what it held there (a shorter copy fills it as many times as fit).`}
       </p>
     </>
   );

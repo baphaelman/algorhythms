@@ -4,6 +4,7 @@ import { usePlayer } from '../../store';
 import { HintLine } from '../kit';
 import { DRAW_LENS, drawChannel } from './draw';
 import { musicModel } from './model';
+import { spanWords } from './actions';
 
 // ---------------------------------------------------------------------------------------------
 // Notices: a short message in the hint line for a couple of seconds (nothing pops over the work)
@@ -56,6 +57,8 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
           [[], 'drag a handle: up and down for pitch, across for time'],
           [['←', '→'], 'notes'],
           [['↑', '↓'], 'step'],
+          [['⌘C'], sel.note !== undefined ? 'copy the note' : 'copy its notes'],
+          [['⌘V'], 'paste notes at the playhead'],
           [['⌫'], sel.note !== undefined ? 'remove the note' : 'remove'],
           [['Esc'], 'back'],
         ],
@@ -83,14 +86,15 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
     ];
   }
   if (sel?.kind === 'span') {
+    const chan = typeof sel.part === 'string';
     return [
       'SPAN',
       [
+        [['⌘C'], `copy ${spanWords(sel.a, sel.b, sel.part)}`],
         [['⌘D'], 'repeat'],
-        [['⌘C'], 'copy'],
         [['⌘V'], 'paste'],
-        [['⌫'], 'delete'],
-        [['Esc'], 'song'],
+        [['⌫'], chan ? 'clear' : 'delete'],
+        [['Esc'], chan ? 'channel' : 'song'],
       ],
     ];
   }
@@ -196,7 +200,7 @@ function DrawHints({ notice }: { notice: string | null }) {
       ))}
       <small>{piece.view.gridBpm ? 'beat' : '× ½ s'}</small>
     </span>,
-    <span key="drag">drag to write notes</span>,
+    <span key="drag">click for a note, drag for a run</span>,
     <span key="sh">
       <kbd>⇧</kbd>any note
     </span>,

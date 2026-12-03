@@ -20,6 +20,8 @@ export interface MusicHooks {
     strips: { id: string; y: number; h: number; open: boolean }[];
     start: number;
     window: number;
+    /** The score's pitch window [low, high] as drawn (null before the first frame). */
+    pitch: [number, number] | null;
   };
   /** A strip's blocks as drawn (board x), with their spans and labels. */
   blocks(strip: string): {
@@ -127,6 +129,7 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       strips: B.strips.map((s) => ({ ...s })),
       start: B.start,
       window: B.window,
+      pitch: B.view ? [B.view.pLo, B.view.pHi] : null,
     }),
     blocks(strip) {
       const s = findStrip(strip);

@@ -7,6 +7,7 @@ import type {
   DrumPattern,
   Piece,
   PulseMoment,
+  Seconds,
   Timbre,
   VoiceDef,
 } from '../../core/types';
@@ -527,3 +528,83 @@ export const makeDrums = (mu: Music, parts: string[]): Made =>
     p.drums = { ...p.drums, [name]: dp };
     return name;
   });
+
+// ------------------------------------------------------------------ grid pulses in ranges
+const nextId = (used: Set<string>): string => {
+  let k = 0;
+  while (used.has(String.fromCharCode(65 + k))) k++;
+  return String.fromCharCode(65 + k);
+};
+const patKey = (pat: DrumPattern): string =>
+  JSON.stringify([pat.rows[PULSE_ROW] ?? [], pat.rolls?.[PULSE_ROW] ?? []]);
+/**
+ * A grid pulse's grid seen from `dt` s after its start, over `bars` bars (`dt` rounds to a 16th):
+ * a whole number of bars keeps the patterns; otherwise each new bar gets its cells, equal bars
+ * sharing a pattern.
+ */
+export function shiftGrid(p: Piece, beat: DrumPart, dt: Seconds, bars: number): DrumPart {
+  const bs = barSec(p);
+  if (!(bs > 0) || !beat.bars.length) return clone(beat);
+  const n = Math.max(1, bars);
+  const c = Math.round(dt / (bs / STEPS));
+  if (c % STEPS === 0) {
+    const ids = Array.from({ length: n }, (_, i) => barPattern(beat, c / STEPS + i, true));
+    const patterns: DrumPart['patterns'] = {};
+    for (const id of ids) if (id !== null) patterns[id] = clone(beat.patterns[id]!);
+    return { patterns, bars: ids };
+  }
+  const patterns: DrumPart['patterns'] = {};
+  const seen = new Map<string, string>();
+  const out: (string | null)[] = [];
+  for (let i = 0; i < n; i++) {
+    const row = Array<number>(STEPS).fill(0);
+    const rolls = Array<number>(STEPS).fill(0);
+    for (let j = 0; j < STEPS; j++) {
+      const g = c + i * STEPS + j;
+      const pid = barPattern(beat, Math.floor(g / STEPS), true);
+      const pat = pid !== null ? beat.patterns[pid] : undefined;
+      row[j] = pat?.rows[PULSE_ROW]?.[g % STEPS] ?? 0;
+      rolls[j] = pat?.rolls?.[PULSE_ROW]?.[g % STEPS] ?? 0;
+    }
+    const pat: DrumPattern = { name: '', rows: { [PULSE_ROW]: row } };
+    if (rolls.some((x) => x === 2 || x === 3)) pat.rolls = { [PULSE_ROW]: rolls };
+    const key = patKey(pat);
+    let id = seen.get(key);
+    if (!id) {
+      id = nextId(new Set(seen.values()));
+      seen.set(key, id);
+      pat.name = seen.size === 1 ? 'Main' : `Rhythm ${seen.size}`;
+      patterns[id] = pat;
+    }
+    out.push(id);
+  }
+  return { patterns, bars: out };
+}
+/**
+ * Two grid pulses end to end as one grid: `a`'s bars (spelled over its span, which must be whole
+ * bars) then `b`'s; `b`'s patterns keep an equal pattern of `a`'s id, else get a new one. Null
+ * when `a` doesn't end on a bar of its own.
+ */
+export function joinGrids(p: Piece, a: PulseMoment, b: PulseMoment): DrumPart | null {
+  const bs = barSec(p);
+  if (!a.beat || !b.beat || !(bs > 0)) return null;
+  const na = (a.until - a.at) / bs;
+  if (Math.abs(na - Math.round(na)) > 1e-3 / bs || Math.round(na) < 1) return null;
+  const out = shiftGrid(p, a.beat, 0, Math.round(na));
+  const keys = new Map(Object.entries(out.patterns).map(([id, pat]) => [patKey(pat), id]));
+  const map = new Map<string, string>();
+  for (const [id, pat] of Object.entries(b.beat.patterns)) {
+    let to = keys.get(patKey(pat));
+    if (!to) {
+      to = nextId(new Set(Object.keys(out.patterns)));
+      out.patterns[to] = clone(pat);
+      keys.set(patKey(pat), to);
+    }
+    map.set(id, to);
+  }
+  for (let i = 0; i < pulseBars(p, b); i++) {
+    const pid = barPattern(b.beat, i, true);
+    out.bars.push(pid === null ? null : (map.get(pid) ?? null));
+  }
+  return out;
+}

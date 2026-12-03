@@ -16,6 +16,7 @@ import type {
 import {
   apply,
   applyMade,
+  barSec,
   beatSec,
   clone,
   harmonyAtT,
@@ -143,29 +144,62 @@ export function timelineOf(score: CompiledScore, m: TuneMoment): TimedNote[] {
 }
 
 // ------------------------------------------------------------------ Draw
-function layStrokeD(d: Draft, part: string, notes: TimedNote[]): string {
+/** A drawing this close after a melody's last note (on the same channel) extends that melody. */
+export const joinGap = (p: Piece): Seconds => (hasTempo(p) ? 2 * barSec(p) : 4);
+/** The end of a tune's last sounding note (its trailing rest left out). */
+export function lastNoteEnd(m: TuneMoment): Seconds {
+  let t = m.at;
+  let end = m.at;
+  for (const n of m.notes) {
+    t += n.len;
+    if (!n.rest) end = t;
+  }
+  return end;
+}
+/** A channel's own melodies (not copies). */
+export const ownTunes = (p: Piece, part: string): TuneMoment[] =>
+  p.moments.filter(
+    (m): m is TuneMoment => m.type === 'tune' && !m.copy && singlePart(p, m.target) === part,
+  );
+/**
+ * Lays notes on a channel's melody: spliced into a melody they overlap (its notes under them go),
+ * else added to a melody that ends at most `joinGap` before them (a rest between), else a new
+ * melody. Returns the melody's id and whether it is new.
+ */
+export function layNotesD(
+  d: Draft,
+  part: string,
+  notes: TimedNote[],
+): { id: string; made: boolean } {
   const p = d.p;
   const a = notes[0].t0;
   const last = notes[notes.length - 1];
   const z = last.t0 + last.len;
-  const own = p.moments.filter(
-    (m): m is TuneMoment => m.type === 'tune' && !m.copy && singlePart(p, m.target) === part,
-  );
+  const own = ownTunes(p, part);
   const E = 1e-3; // times are stored to the millisecond
-  const hit = own.find((m) => m.at < z - E && tuneEnd(m) > a + E);
+  let hit = own.find((m) => m.at < z - E && tuneEnd(m) > a + E);
+  if (!hit) {
+    const gap = joinGap(p);
+    hit = own
+      .filter((m) => lastNoteEnd(m) <= a + E && a - lastNoteEnd(m) <= gap + E)
+      .sort((x, y) => lastNoteEnd(y) - lastNoteEnd(x))[0];
+  }
   if (hit) {
-    // notes before the stroke stay (cut where it starts), notes under it go, later ones stay
+    // notes before the new ones stay (cut where they start), notes under them go, later ones stay
     const keep = timelineOf(d.score, hit)
       .filter((n) => n.t0 < a - E || n.t0 >= z - E)
       .map((n) => (n.t0 < a && n.t0 + n.len > a ? { ...n, len: a - n.t0 } : n));
     setTuneTimeline(hit, [...keep, ...notes]);
-    return hit.id;
+    return { id: hit.id, made: false };
   }
   ensureVoices(p, part, 1);
   const m: TuneMoment = { id: d.id(), type: 'tune', at: a, target: { part }, notes: [] };
   setTuneTimeline(m, notes);
   p.moments.push(m);
-  return m.id;
+  return { id: m.id, made: true };
+}
+function layStrokeD(d: Draft, part: string, notes: TimedNote[]): string {
+  return layNotesD(d, part, notes).id;
 }
 /** Draw: lay a stroke's notes on a channel's melody (a new tune, or spliced into one it overlaps). */
 export const layStroke = (mu: Music, part: string, notes: TimedNote[]): Made =>

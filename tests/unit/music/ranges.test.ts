@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Piece } from '../../../src/core/types';
+import type { Piece, TuneMoment } from '../../../src/core/types';
 import {
   addChannel,
   addChordBlock,
@@ -16,6 +16,7 @@ import {
   repeatRange,
   setLength,
   setPlaysOn,
+  timelineOf,
   toggleHit,
   type Music,
 } from '../../../src/app/music';
@@ -60,11 +61,16 @@ describe('bar ranges', () => {
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
     // the last chord now starts at the old end: the song grows to the next whole bar
     expect(mu.piece.end.at).toBeCloseTo(mu0.piece.end.at! + BAR, 2);
-    // the tune and its copy came along, the copy re-keyed to the new tune
+    // the tune's notes came along; within 2 bars of its end they extend the same melody, so its
+    // copy (Plays on) follows them too
     const tunes = mu.piece.moments.filter((m) => m.type === 'tune');
-    expect(tunes).toHaveLength(4);
-    for (const c of tunes)
-      if (c.copy) expect(tunes.some((t) => t.id === c.copy!.of && !t.copy)).toBe(true);
+    expect(tunes).toHaveLength(2);
+    const src = tunes.find((t) => !t.copy)!;
+    const on = timelineOf(mu.score, src as TuneMoment).map((n) => +(n.t0 / BAR).toFixed(3));
+    expect(on).toEqual([+((BAR + 0.1) / BAR).toFixed(3), +((2 * BAR + 0.1) / BAR).toFixed(3)]);
+    const cp = tunes.find((t) => t.copy)!;
+    expect(cp.copy!.of).toBe(src.id);
+    expect(timelineOf(mu.score, cp as TuneMoment)).toHaveLength(2);
     // the rhythm over all four bars now runs over five
     const rh = mu.piece.moments.find((m) => m.type === 'pulse' && !m.drums)!;
     expect(near((rh as { until: number }).until, 5 * BAR)).toBe(true);
@@ -79,6 +85,21 @@ describe('bar ranges', () => {
     const rh = mu.piece.moments.find((m) => m.type === 'pulse' && !m.drums)!;
     expect(near((rh as { until: number }).until, 3 * BAR)).toBe(true);
     expect(mu.piece.drums!.Drums.bars).toHaveLength(3);
+    // the song loses the bar too
+    expect(mu.piece.end.at).toBeCloseTo(mu0.piece.end.at! - BAR, 2);
+  });
+
+  it('delete: the end never goes before the last start plus a bar; an automatic end stays', () => {
+    const mu0 = base();
+    // a chord past the end (bar 6 of a 4-bar song) moves back to bar 5: the end stays at 4 bars
+    const past = step(addChordBlock(mu0, 'song', 5 * BAR, 'G'));
+    expect(step(deleteRange(past, 0, BAR)).piece.end.at).toBeCloseTo(4 * BAR, 2);
+    // delete bars 2–4: the D at 0 is the last start, so the song keeps one bar
+    expect(step(deleteRange(mu0, BAR, 4 * BAR)).piece.end.at).toBeCloseTo(BAR, 2);
+    const auto = step({ ...mu0.piece, end: { ...mu0.piece.end, at: undefined } });
+    expect(step(deleteRange(auto, BAR, 2 * BAR)).piece.end.at).toBeUndefined();
+    // a channel span's clear keeps the length
+    expect(step(clearRange(mu0, 0, BAR, 'Pad')).piece.end.at).toBe(mu0.piece.end.at);
   });
 
   it('copy bar 1, paste over bar 3; clear bar 4', () => {

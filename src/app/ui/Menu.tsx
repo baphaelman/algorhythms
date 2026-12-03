@@ -338,7 +338,10 @@ function MusicHelp() {
           ['Click a line', 'Pick that note (stopped: hear it)'],
           ['Click a chord block', 'Pick the chord; drag it to move it (Alt: no snapping)'],
           ['+ on a strip', 'Add the next chord'],
-          ['Click or drag the ruler', 'Move the playhead, or select a span (Shift: extend it)'],
+          [
+            'Click or drag the ruler',
+            'Move the playhead, or select a span (Shift: extend it). With a channel, or its note or chord, selected, the span acts on that channel only',
+          ],
           ['Double-click the sections band', 'Name a section'],
           ['Click the Rhythm row', 'Add a rhythm (with a tempo: a grid of 16 cells a bar)'],
           ['Click a grid cell', 'BEAT row or a Pulse grid: loud, then soft, then off'],
@@ -353,10 +356,25 @@ function MusicHelp() {
           [['Delete', '⌫'], 'Delete the selection (a chord’s note: one line fewer)'],
           [['Esc'], 'Up a level: note → chord or melody → channel → song'],
           [['↑', '↓'], 'On a melody’s note: a step in the key (Shift: an octave)'],
-          [['D'], 'Draw melodies (Shift: any semitone; Alt: erase); V or Esc: Select'],
+          [
+            ['D'],
+            'Draw melodies: drag for notes, click for one note (Shift: any semitone; Alt: erase); V or Esc: Select',
+          ],
           [['1', '–', '5'], 'Draw’s note length'],
-          [[MOD, 'D'], 'Repeat the selected span (C copy, V paste)'],
-          [[MOD, '+'], 'Zoom in (− out, 0 the whole song); scroll pans'],
+          ['Draw near a melody', 'Within 2 bars after its end, the notes extend it'],
+          [
+            [MOD, 'D'],
+            'Repeat the selected span (C copy, V paste: replaces what the span held; a shorter copy fills it)',
+          ],
+          [
+            [MOD, 'C'],
+            'On a melody or one of its notes: copy the notes; V pastes them at the playhead',
+          ],
+          [[MOD, '+'], 'Zoom in (− out, 0 the whole song and all the notes)'],
+          [
+            'Scroll',
+            'Over the notes: up and down (Shift, or sideways: in time); elsewhere: in time. Or drag the octave names',
+          ],
           [['\\'], 'Show or hide the panel'],
           ...UNDO,
         ]}

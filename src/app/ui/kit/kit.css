@@ -302,6 +302,21 @@
   border: 1px solid var(--rule);
 }
 
+.kit-hints.kit-notice {
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+
+.kit-hints.kit-notice::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 1px 0;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
 .kit-hints .sep {
   opacity: 0.7;
 }

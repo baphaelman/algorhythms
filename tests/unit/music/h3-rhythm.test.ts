@@ -14,6 +14,8 @@ import {
   barPattern,
   beatUses,
   chordsFromOf,
+  clearRange,
+  copyRange,
   cycleHit,
   derive,
   emptySong,
@@ -21,10 +23,12 @@ import {
   makeDrums,
   music,
   ownBeat,
+  pasteRange,
   prepare,
   presetBeat,
   PULSE_ROW,
   removeMoment,
+  repeatRange,
   rollHit,
   setChordsFrom,
   setLevel,
@@ -433,5 +437,87 @@ describe('older pieces', () => {
       const q = prepare(p).piece;
       expect(jsonEqual(q.moments, p.moments), rel).toBe(true);
     }
+  });
+});
+
+describe('channel spans carry grid pulses, rolls and fades (with H2)', () => {
+  /** Pad with a 4-bar grid Pulse: bars A, B, A, C (B: a roll on cell 5, C: cell 13). */
+  function gridSong(): { mu: Music; id: string } {
+    let mu = padSong();
+    const r = addRhythm(mu, 'Pad', 0, 4 * BAR);
+    mu = step(r);
+    const ref = { part: 'Pad', pulse: r.id };
+    const b = ownBeat(mu, ref, 1, 1);
+    mu = step(b);
+    mu = step(rollHit(mu, ref, b.id, '', 5));
+    const c = ownBeat(mu, ref, 3, 3);
+    mu = step(c);
+    mu = step(cycleHit(mu, ref, c.id, '', 13));
+    return { mu, id: r.id };
+  }
+  // hit times to 0.01 of a 16th (a split region's start is stored to the ms)
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const padHits = (mu: Music) =>
+    hits(
+      mu,
+      mu.piece.voices.findIndex((v) => v.part === 'Pad'),
+    ).map(r2);
+  const inBar = (mu: Music, n: number) =>
+    padHits(mu)
+      .filter((x) => x >= n * 16 - 0.01 && x < n * 16 + 16 - 0.01)
+      .map((x) => r2(x - n * 16));
+  const pulses = (mu: Music) =>
+    mu.piece.moments.filter((m): m is PulseMoment => m.type === 'pulse' && !!m.beat);
+
+  it('copy bar 2 of a grid Pulse on its channel and paste it over bar 4', () => {
+    const { mu: mu0 } = gridSong();
+    const bar2 = inBar(mu0, 1);
+    expect(bar2).toContain(5.5); // the roll
+    expect(inBar(mu0, 3)).toContain(13);
+    const clip = copyRange(mu0, BAR, 2 * BAR, 'Pad');
+    expect(clip.moments).toHaveLength(1);
+    const mu = step(pasteRange(mu0, 3 * BAR, 4 * BAR, clip, 'Pad'));
+    // bar 4 now plays bar 2's cells, roll included; bars 1–3 are as they were
+    expect(inBar(mu, 3)).toEqual(bar2);
+    for (const n of [0, 1, 2]) expect(inBar(mu, n)).toEqual(inBar(mu0, n));
+    // one Pulse again, its grid joined: bars 2 and 4 share a pattern
+    const ps = pulses(mu);
+    expect(ps).toHaveLength(1);
+    expect(ps[0]!.beat!.bars[3]).toBe(ps[0]!.beat!.bars[1]);
+    expect(derive(mu.piece)).toBe(mu.piece);
+  });
+
+  it('a channel repeat and clear keep every other bar’s cells', () => {
+    const { mu: mu0 } = gridSong();
+    // repeat bar 2 over bar 3
+    const mu = step(repeatRange(mu0, BAR, 2 * BAR, 'Pad'));
+    expect(inBar(mu, 2)).toEqual(inBar(mu0, 1));
+    expect(inBar(mu, 3)).toEqual(inBar(mu0, 3));
+    expect(inBar(mu, 0)).toEqual(inBar(mu0, 0));
+    // clear bar 2: silent there, bars 3 and 4 still right (the tail's grid moved with it)
+    const cl = step(clearRange(mu, BAR, 2 * BAR, 'Pad'));
+    expect(inBar(cl, 1)).toEqual([]);
+    expect(inBar(cl, 2)).toEqual(inBar(mu0, 1));
+    expect(inBar(cl, 3)).toEqual(inBar(mu0, 3));
+  });
+
+  it('a fade in travels with its point; a mid-bar cut keeps the cells in place', () => {
+    let { mu } = gridSong();
+    const lv = addLevel(mu, 'Pad', BAR, 1);
+    mu = step(lv);
+    mu = step(setLevel(mu, lv.id, { from: 0, over: 2 * BEAT }));
+    const clip = copyRange(mu, BAR, 2 * BAR, 'Pad');
+    expect(clip.moments.some((c) => c.m.type === 'level' && c.m.fromOf)).toBe(false);
+    mu = step(pasteRange(mu, 2 * BAR, 3 * BAR, clip, 'Pad'));
+    const levels = mu.piece.moments.filter((m): m is LevelMoment => m.type === 'level');
+    const points = levels.filter((m) => m.fromOf === undefined);
+    expect(points.map((m) => r3(m.at / BAR))).toEqual([1, 2]);
+    expect(points.every((m) => m.from === 0)).toBe(true);
+    expect(levels.filter((m) => m.fromOf !== undefined)).toHaveLength(2);
+    // clearing beats 2–3 of bar 1 splits the Pulse mid-bar; later cells stay where they were
+    const before = padHits(mu).filter((x) => x >= 12);
+    const cut = step(clearRange(mu, BEAT, 3 * BEAT, 'Pad'));
+    expect(padHits(cut).filter((x) => x >= 12)).toEqual(before);
+    expect(padHits(cut).filter((x) => x >= 4 && x < 12)).toEqual([]);
   });
 });

@@ -21,7 +21,8 @@ export type MusicSel =
   | { kind: 'note'; voice: number; id: MomentId; t: number }
   /** A moment; on a melody, `note` is the selected note's index (its handle). */
   | { kind: 'moment'; id: MomentId; note?: number }
-  | { kind: 'span'; a: number; b: number }
+  /** A ruler range; `part`: the channel its Repeat, Copy and Paste act on (absent: the song). */
+  | { kind: 'span'; a: number; b: number; part?: string | null }
   /**
    * Bars `a`…`b` (0-based) on a drum channel's BEAT row, or (`pulse`) of a grid pulse's bars on
    * the Rhythm row, counted from the pulse's start.
@@ -52,6 +53,11 @@ export interface MusicState {
   drawPart: string | null;
   /** Draw's note length: beats with a tempo, else half-seconds. */
   drawLen: number;
+  /**
+   * The score's pitch window [low, high] after a vertical pan (null: the lines that sound, and in
+   * Draw the drawn channel's range too). ⌘0 and opening a piece go back to null.
+   */
+  pitchView: [number, number] | null;
 }
 
 const HZ_KEY = 'algorhythms.music.hz';
@@ -72,6 +78,7 @@ export const useMusic = create<MusicState>()(() => ({
   tool: 'select',
   drawPart: null,
   drawLen: 1,
+  pitchView: null,
 }));
 
 /** The single part a moment's target names, or null (all, several parts, odd selectors). */
@@ -132,6 +139,10 @@ export function setCam(cam: MusicCam): void {
   useMusic.setState({ cam });
 }
 
+export function setPitchView(pitchView: [number, number] | null): void {
+  useMusic.setState({ pitchView });
+}
+
 let mirroring = false;
 let syncing = false;
 
@@ -170,6 +181,9 @@ usePlayer.subscribe((s, prev) => {
   const parts = new Set(s.piece.voices.map((v) => v.part ?? ''));
   const patch: Partial<MusicState> = {};
   if ((sel?.kind === 'channel' || sel?.kind === 'beat') && !parts.has(sel.part)) patch.sel = null;
+  if (sel?.kind === 'span' && typeof sel.part === 'string' && !parts.has(sel.part)) {
+    patch.sel = { ...sel, part: null };
+  }
   if (
     sel?.kind === 'beat' &&
     sel.pulse !== undefined &&
@@ -194,5 +208,6 @@ onLoadPiece(() => {
     cam: { start: 0, window: 30, fit: true },
     tool: 'select',
     drawPart: null,
+    pitchView: null,
   });
 });
