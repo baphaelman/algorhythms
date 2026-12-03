@@ -152,6 +152,20 @@ export const Yp = (p: number): number => B.score.y + pitchToY(B.view!, p);
 export const Py = (y: number): number => yToPitch(B.view!, y - B.score.y);
 const axis = (): Axis => ({ X, T, x0: B.G, x1: B.W });
 
+/** (S4) An edge handle's width where its edge meets the board's left or right edge. */
+export const EDGE_IN = 12;
+/**
+ * (S4) The hit span of an edge handle at board x: `w` px about x, or, where x sits at the board's
+ * right edge (a block ending at the song end, or at the window's end) or its left edge (the
+ * gutter), `EDGE_IN` px wholly inside the board, so the edge can always be grabbed. An edge
+ * beyond the board keeps its span off the board.
+ */
+export function edgeSpan(x: number, w = 8): { x: number; w: number } {
+  if (x >= B.W - w / 2 && x <= B.W + 1.5) return { x: B.W - EDGE_IN, w: EDGE_IN };
+  if (x <= B.G + w / 2 && x >= B.G - 1.5) return { x: B.G, w: EDGE_IN };
+  return { x: x - w / 2, w };
+}
+
 /** The focused channel: its strip opens with labels, its rows show under the score. */
 export function focusPart(m: MusicModel, focus: string | null): string | null {
   if (focus !== null && m.channels.some((c) => c.part === focus)) return focus;
@@ -392,9 +406,8 @@ function drawBand(
     g.fillStyle = k.accent;
     g.fillRect(se - 1, y0, 2, BAND.ruler);
     B.hits.push({
-      x: se - 4,
+      ...edgeSpan(se),
       y: y0,
-      w: 8,
       h: BAND.ruler,
       kind: 'end',
       cursor: 'ew-resize',
@@ -528,9 +541,8 @@ function drawStrips(
         if (i === 0) return;
         const L = B.drawn[B.drawn.length - hits.length + i]!;
         B.hits.push({
-          x: L.x0 - 4,
+          ...edgeSpan(L.x0),
           y,
-          w: 8,
           h,
           kind: 'blockEdge',
           data: hit.data,
@@ -700,8 +712,12 @@ function drawRhythmRow(
       '9.5px',
     );
   }
+  // (S4) a rhythm stored past the song's end draws (and grabs) its end at the song's end
+  const { piece, compiled } = usePlayer.getState();
+  const se = songEnd(piece, compiled);
   for (const mo of list) {
-    const until = 'until' in mo && typeof mo.until === 'number' ? mo.until : mo.at;
+    const stored = 'until' in mo && typeof mo.until === 'number' ? mo.until : mo.at;
+    const until = Math.max(mo.at, Math.min(stored, se));
     const a = X(mo.at);
     const z = X(until);
     if (z < B.G || a > B.W) continue;
@@ -735,14 +751,24 @@ function drawRhythmRow(
       hk,
       cursor: 'grab',
     });
+    // (S4) its end: inside the block where the end meets the board's edge; on a grid pulse it
+    // also covers the bar names under the block (not the cells), so it can be found there too
+    const grid = r0.h > 14 && isGridPulse(mo);
+    const eh = grid ? 14 + 13 : r.h;
+    const es = edgeSpan(z);
+    if (z <= B.W + 1.5 && (on === mo.id || B.hover === hk)) {
+      g.fillStyle = on === mo.id ? k.accent : k.ink;
+      g.fillRect(Math.min(z, B.W) - 3, r.y + 2, 2, eh - 4);
+    }
     B.hits.push({
-      x: z - 4,
+      ...es,
       y: r.y,
-      w: 8,
-      h: r.h,
+      h: eh,
       kind: 'regionEnd',
       data: { id: mo.id },
       cursor: 'ew-resize',
+      tip: `${regionLabel(mo)} · ends ${timeLabel(until, tempoOf(m.mu.piece))} · drag`,
+      hk,
     });
   }
 }
@@ -806,9 +832,8 @@ function drawLevelRow(
       g.textAlign = 'left';
     }
     B.hits.push({
-      x: x1 - 6,
+      ...edgeSpan(x1, 12),
       y: y - 6,
-      w: 12,
       h: 12,
       kind: 'levelPt',
       data: { id: mo.id },

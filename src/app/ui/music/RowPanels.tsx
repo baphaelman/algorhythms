@@ -55,6 +55,8 @@ import {
   setPlaysOn,
   setPulse,
   setRhythmKind,
+  setRhythmFrom,
+  setRhythmUntil,
   setSound,
   setTuneGlide,
   setWander,
@@ -200,10 +202,32 @@ function AtField({
   t,
   onCommit,
   testId,
+  label = 'At',
 }: {
   t: number;
   onCommit: (t: number) => void;
   testId?: string;
+  label?: string;
+}) {
+  return (
+    <label className="m-at">
+      <span>{label}</span>
+      <AtInput t={t} onCommit={onCommit} testId={testId} label={label} />
+    </label>
+  );
+}
+
+/** AtField's input and unit alone (S4: the rhythm's From and To in its head). */
+function AtInput({
+  t,
+  onCommit,
+  testId,
+  label,
+}: {
+  t: number;
+  onCommit: (t: number) => void;
+  testId?: string;
+  label: string;
 }) {
   const piece = usePlayer((s) => s.piece);
   const bpm = piece.view.gridBpm;
@@ -222,13 +246,12 @@ function AtField({
     return ((bar - 1) * (piece.view.meter ?? 4) + (bt - 1)) * beat;
   };
   return (
-    <label className="m-at">
-      <span>At</span>
+    <span className="m-at-in">
       <input
         key={text}
         className="m-title-in"
         defaultValue={text}
-        aria-label={bpm ? 'At (bar:beat)' : 'At (seconds)'}
+        aria-label={bpm ? `${label} (bar:beat)` : `${label} (seconds)`}
         spellCheck={false}
         data-testid={testId}
         onKeyDown={(e) => {
@@ -246,7 +269,7 @@ function AtField({
         }}
       />
       <small>{bpm ? 'bar:beat' : 's'}</small>
-    </label>
+    </span>
   );
 }
 
@@ -746,8 +769,26 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
         kind="Rhythm"
         title={kind === 'wander' ? 'Wander' : kind === 'arp' ? 'Arpeggio' : 'Pulse'}
         kv={[
-          ['From', atWords(piece, mo.at)],
-          ['To', atWords(piece, mo.until)],
+          [
+            'From',
+            <AtInput
+              key="from"
+              t={mo.at}
+              label="From"
+              testId="rhythm-from"
+              onCommit={(t) => musicEdit('Rhythm start', (x) => setRhythmFrom(x, mo.id, t))}
+            />,
+          ],
+          [
+            'To',
+            <AtInput
+              key="to"
+              t={mo.until}
+              label="To"
+              testId="rhythm-to"
+              onCommit={(t) => musicEdit('Rhythm length', (x) => setRhythmUntil(x, mo.id, t))}
+            />,
+          ],
         ]}
       />
       <Section title="Plays" extra="the chords under it" testId="rhythm-kind">

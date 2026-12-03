@@ -25,6 +25,7 @@ import {
   momentById,
   partVoices,
   singlePart,
+  songEnd,
   type Draft,
   type Made,
   type Music,
@@ -169,11 +170,19 @@ export const setRhythmKind = (mu: Music, id: string, kind: RhythmKind | 'hold'):
     }
     p.moments[i] = n;
   });
-/** A rhythm's end (dragged edge). */
+/** A rhythm's end (dragged edge, typed To): at most the song's end (S4), past its start. */
 export const setRhythmUntil = (mu: Music, id: string, until: Seconds): Piece =>
   apply(mu, (d) => {
     const m = momentById(d.p, id);
-    if (m && (m.type === 'pulse' || m.type === 'walk')) m.until = Math.max(m.at + 0.1, until);
+    if (m && (m.type === 'pulse' || m.type === 'walk'))
+      m.until = Math.max(m.at + 0.1, Math.min(until, songEnd(d.p, d.score)));
+  });
+/** (S4) A rhythm's start, typed: its end stays (at least 0.1 s after the start). */
+export const setRhythmFrom = (mu: Music, id: string, at: Seconds): Piece =>
+  apply(mu, (d) => {
+    const m = momentById(d.p, id);
+    if (m && (m.type === 'pulse' || m.type === 'walk'))
+      m.at = Math.max(0, Math.min(at, m.until - 0.1));
   });
 /** Pulse fields the panel edits. */
 export const setPulse = (

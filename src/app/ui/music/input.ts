@@ -510,7 +510,10 @@ export function attachBoardInput(
           e,
           (q, ev) => {
             const gain = Math.round(gainAt(r, q.y) * 100) / 100;
-            const at = Math.max(0, snapAt(T(q.x), ev.altKey, [id]) - over);
+            // (S4) its arrival stays within the song, so it can be grabbed again at the end
+            const { piece, compiled } = usePlayer.getState();
+            const lim = Math.max(over, songEnd(piece, compiled));
+            const at = Math.max(0, Math.min(lim, snapAt(T(q.x), ev.altKey, [id])) - over);
             drag.update((mu) => setLevel(mu, id, { gain, at }));
           },
           () => drag.end(),
