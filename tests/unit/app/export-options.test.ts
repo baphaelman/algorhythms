@@ -180,7 +180,15 @@ describe('video', () => {
       videoFollowAt: null,
       videoHud: DEFAULT_HUD,
     });
-    const look = { ...EXPORT_LOOK, theme: 'dark' as const, hudLayout: {} };
+    // The video look (V-B): no playhead line, One row's lines by part.
+    const look = {
+      ...EXPORT_LOOK,
+      playhead: false,
+      theme: 'dark' as const,
+      hudLayout: {},
+      colors: 'custom',
+      colours: { lines: { kind: 'part', colors: p.voices.map(() => expect.any(String)) } },
+    };
     expect(videoOptions(form({ format: 'video' }), p, ctx)).toEqual({
       aspect: '16:9',
       size: '1080',
@@ -192,7 +200,7 @@ describe('video', () => {
       theme: 'dark',
       hud: true,
       thickness: true,
-      colors: 'pitch',
+      colors: 'custom',
       customColors: p.voices.map((v) => v.color),
       look,
       frame: 'row',
@@ -263,7 +271,12 @@ describe('look', () => {
   const light = { dark: false, colors: 'pitch' as const };
   it('defaults to EXPORT_LOOK with the current theme; video HUD today, poster none', () => {
     const { hud: _h, theme: _t, colors: _c, ...rest } = EXPORT_LOOK;
-    expect(DEFAULT_LOOK_FORM).toEqual({ ...rest, theme: 'current', colours: DEFAULT_COLOURS });
+    expect(DEFAULT_LOOK_FORM).toEqual({
+      ...rest,
+      playhead: false,
+      theme: 'current',
+      colours: DEFAULT_COLOURS,
+    });
     expect(DEFAULT_LOOK_FORM).toMatchObject({
       guides: false,
       beats: 'off',
@@ -273,11 +286,13 @@ describe('look', () => {
     });
     expect(lookOf(form(), 'video', light)).toEqual({
       ...EXPORT_LOOK,
+      playhead: false,
       theme: 'light',
       hudLayout: {},
     });
     expect(lookOf(form(), 'poster', { dark: true, colors: 'pitch' })).toEqual({
       ...EXPORT_LOOK,
+      playhead: false,
       theme: 'dark',
       hud: [],
       hudLayout: {},
@@ -288,10 +303,13 @@ describe('look', () => {
     const p = piece('Clip');
     p.voices[0]!.color = '#ff00aa';
     const inkApp = { window: 10, dark: false, colors: 'ink' as const };
-    const v = videoOptions(form(), p, inkApp);
+    const v = lookOf(form(), 'video', inkApp);
     expect(v.colors).toBe('ink');
-    expect(v.look!.colors).toBe('ink');
-    expect('lineInk' in v.look!).toBe(false); // the theme's ink, as the app draws
+    expect('lineInk' in v).toBe(false); // the theme's ink, as the app draws
+    // The video look (V-B): One row draws 'app' lines by part, a line's own colour first.
+    const row = videoOptions(form(), p, inkApp);
+    expect(row.colors).toBe('custom');
+    expect(row.look!.colours?.lines).toMatchObject({ kind: 'part' });
     const c = posterOptions(form(), p, { dark: true, colors: 'custom' });
     expect(c.look!.colors).toBe('custom');
     expect(c.customColors).toEqual(p.voices.map((x) => x.color));
@@ -459,7 +477,7 @@ describe('poster', () => {
       thickness: true,
       colors: 'pitch',
       customColors: p.voices.map((v) => v.color),
-      look: { ...EXPORT_LOOK, theme: 'dark', hud: [], hudLayout: {} },
+      look: { ...EXPORT_LOOK, playhead: false, theme: 'dark', hud: [], hudLayout: {} },
     });
     expect(exportFileName(p, form({ format: 'poster' }))).toBe('Kite-Day.png');
     expect(exportFileName(p, form({ format: 'poster', posterFormat: 'svg' }))).toBe('Kite-Day.svg');

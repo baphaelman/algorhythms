@@ -77,21 +77,24 @@ function frameHash(o: VideoOptions, k: number): string {
 
 const FRAMES = [0, 900, 2400, 5000];
 
-/** SVG hashes at a3a68ec, per case, for FRAMES; re-pinned in phase 1 O5 for the HUD's "notes" → "lines" only. */
+/**
+ * SVG hashes per case for FRAMES: pinned at a3a68ec, re-pinned in phase 1 O5 (the HUD's "notes"
+ * → "lines") and for the video look (V-B, 2026-12-03: brighter, room, readout, title blocks).
+ */
 const GOLDEN: Record<string, string[]> = {
-  follow: ['54ddd3270d0516f0', '2b83cc516afcbe1b', 'b897553db59efd4f', '7071503038052a29'],
-  whole: ['1a14b1400e7c997c', '87f76cda0fcbd25b', '7a66937663a43d93', '30f5e90a22bec856'],
-  auto: ['50416568d5b068fe', '26c7267cce93988d', '0fc60d4e25088081', '30f5e90a22bec856'],
-  portrait: ['c9fd0e6061632a9f', 'de8da611140f7d4b', 'a1aadc00b885d2e1', 'c2e847e79c1a4890'],
-  square: ['a5a77e70ddc7c3ba', '57f7c634d153d86f', 'a0dd04101ce845bf', 'cad1fe57a22d06d8'],
-  keys: ['0547581949b988d6', '5ca82503570dd9b5', '81a8f62a0a4e43c0', '7a9bb4ab645b1cdf'],
-  section: ['d1e9e2bf3b2f95df', 'b2ec7e6174ac6fc0', 'acd5113afd5e9ba2', 'acd5113afd5e9ba2'],
-  look: ['6cde4645707848cf', 'e0fd7f38a33f94ba', '59c37c1d0359e3cc', '0411bdc3480e1324'],
-  bookends: ['bc9780d9748fa9db', 'c289289184191455', 'a54e381e7ced79f5', 'cc6efe3725360e6a'],
+  follow: ['64d58438d09d70e5', '38070c6781bd28d7', 'ea541addaaeeb11c', '34d4fee7c6684a6d'],
+  whole: ['77b11a234cdcfc54', '08f4cb2d539683ad', '8442dab419202d4f', '9e7e2ae3fca5bc6b'],
+  auto: ['3e77c6fdb5a48a08', '81e30f0961c4d597', '0e763ef5db0b69e6', '9e7e2ae3fca5bc6b'],
+  portrait: ['e98c12224a5d86a0', '6ae4401c87e8d70f', 'ff5c9c996dc52daa', 'a7bac1b542ed8536'],
+  square: ['198bdccd8502a886', '366f6c1574942712', 'fd653ba83bd02089', 'ca687285aa33dec9'],
+  keys: ['8220a0246cf838dd', '7d47c7bb508c2c51', '80d5e838488c7f26', '6e007565dc7af718'],
+  section: ['c54f9bb21aa3a573', 'cdc1fdd3b0a0c30d', 'b3ffd356f4ae71a9', 'b3ffd356f4ae71a9'],
+  look: ['ff5b33a13c8582de', '0c7793600b8fffec', '294fac5821dfdfcd', '944552a948957d73'],
+  bookends: ['e5ef04d0dabe591f', 'e63a3414a7830977', '0d9c8278c7174f8f', '9b24010604d0853e'],
 };
-/** The thumbnail, re-pinned for the clean title (a film title, no scrim, outlined over lines; build log 2026-12-03). */
-const THUMB = '3e5a35d70261f124';
-const END = 'cc6efe3725360e6a';
+/** The thumbnail: the video look's title block (V-B), outlined in the background's colour. */
+const THUMB = '45ec5ac6792d3751';
+const END = '9b24010604d0853e';
 
 describe('One row draws today’s frames', () => {
   it('with no poster, every case is the same SVG as before M15', () => {
