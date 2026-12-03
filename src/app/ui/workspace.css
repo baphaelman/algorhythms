@@ -51,7 +51,7 @@
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) clamp(264px, 20vw, 300px);
+  grid-template-columns: auto minmax(0, 1fr) clamp(284px, 21vw, 308px);
   grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     'layers stage side'
@@ -1576,8 +1576,16 @@
   border-radius: 0;
 }
 
+/* Look segments wrap onto a second line when the panel is narrow (as the prototype's). */
+.poster-ws .export-panel .seg.look-seg {
+  flex-wrap: wrap;
+}
+
 .poster-ws .seg.look-seg label {
-  padding: 7px 6px;
+  flex: 1 1 auto;
+  padding: 7px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
 }
 
 .poster-ws :is(.seg.radios, .seg.look-seg) label + label,
@@ -1617,6 +1625,13 @@
   text-transform: uppercase;
   color: var(--ink);
   border: 1px solid var(--rule);
+}
+
+/* One readout per row in the HUD list. */
+.poster-ws .export-panel .hud-inner > .look-switch.look-switch {
+  display: flex;
+  align-self: stretch;
+  width: 100%;
 }
 
 .poster-ws .export-panel .field > label.look-switch {

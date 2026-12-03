@@ -212,8 +212,8 @@ test('keys by keyboard: Tab reaches the markers; arrows move; Delete removes; fo
 }) => {
   await load(page, { mode: 'keys', keys: KEYS });
   await openVideo(page);
-  // M15: the markers are on the timeline, after the Section's controls.
-  await dialog(page).getByTestId('export-section').locator('input:checked').focus();
+  // Phase 2: the markers are on the strip's Camera row, after the preview's playhead and cards.
+  await page.getByTestId('timeline-playhead').focus();
   // WebKit (macOS) tabs to buttons with Option-Tab only (build log, M11 interactions pass).
   const first = markers(page).nth(0);
   for (let i = 0; i < 12 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
