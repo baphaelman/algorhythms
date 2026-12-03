@@ -206,6 +206,17 @@ const momentBase = {
     )
     .optional()
     .describe('Per-voice hand edits of a point moment (dot drags); its lines may cross.'),
+  songChord: id
+    .optional()
+    .describe(
+      'Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.',
+    ),
+  drums: z
+    .string()
+    .optional()
+    .describe(
+      'Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.',
+    ),
 };
 
 const D = MOMENT_DEFAULTS;
@@ -277,6 +288,12 @@ const MOMENT_SCHEMAS = {
       .optional()
       .describe(
         'Shift sequence (M13): shift by each step in turn, step k at `at` + the lengths before it; `by` is then ignored (absent or empty: one shift by `by`).',
+      ),
+    section: z
+      .boolean()
+      .optional()
+      .describe(
+        'Editor (phase 2): a section marker, a shift by 0 that only carries its `label`. The lines are unchanged.',
       ),
   }),
   spread: z.looseObject({
@@ -479,6 +496,21 @@ const MOMENT_SCHEMAS = {
       .describe(
         'The notes are a melody fitted to the chords under the tune; the editor redraws them when the chords or key there change (absent: hand-written notes). Playback ignores it.',
       ),
+    copy: z
+      .looseObject({
+        of: id.describe("The source tune's id."),
+        shift: z
+          .enum(['same', 'up', 'down', 'above', 'below'])
+          .describe('Same notes, an octave up or down, or the nearest chord tone above or below.'),
+        over: z
+          .record(z.string(), pitch)
+          .optional()
+          .describe("Notes edited on this copy alone: the source note's index → pitch."),
+      })
+      .optional()
+      .describe(
+        'Editor (phase 2): a copy of another tune. Its `at`, glide, `writtenIn` and notes are regenerated from the source before every compile. Playback reads the notes as usual.',
+      ),
   }),
   progression: z.looseObject({
     type: z.literal('progression'),
@@ -561,6 +593,14 @@ export const VoiceSchema = z.looseObject({
   sends: z
     .looseObject({ reverb: nonNegative.optional(), delay: nonNegative.optional() })
     .optional(),
+  melody: z
+    .boolean()
+    .optional()
+    .describe('Editor (phase 2): the part plays melodies only, not the Song chords.'),
+  drum: z
+    .string()
+    .optional()
+    .describe("Editor (phase 2): a drum line, by kit piece ('kick', 'snare', 'hats')."),
 });
 
 const T = TIMBRE_DEFAULTS;
@@ -1163,6 +1203,28 @@ export const PieceSchema = z
     poster: PosterSchema.optional().describe('The poster (M14); absent = the defaults.'),
     posterSaved: PosterSchema.optional().describe("The poster's save point (M14)."),
     video: VideoSchema.optional().describe("The video (M17); absent = the viewer's options."),
+    drums: z
+      .record(
+        z.string(),
+        z.looseObject({
+          patterns: z.record(
+            z.string(),
+            z.looseObject({
+              name: z.string(),
+              rows: z
+                .record(z.string(), z.array(unitInterval))
+                .describe('Voice id → 16 step levels (0 = rest).'),
+            }),
+          ),
+          bars: z
+            .array(z.string().nullable())
+            .describe('The pattern each bar plays, from bar 1 (null: silent).'),
+        }),
+      )
+      .optional()
+      .describe(
+        "Editor (phase 2): drum parts by part name; each part's pulses are regenerated from its patterns. Playback ignores it.",
+      ),
   })
   .superRefine(checkPiece);
 

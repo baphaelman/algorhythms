@@ -193,6 +193,16 @@ export interface VoiceDef {
    * the mix default. Extension of §5 for the send-based FX in §8.6.
    */
   sends?: { reverb?: number; delay?: number };
+  /**
+   * Phase 2 editor (`src/app/music`): this part plays melodies only and does not follow the Song
+   * chords. The compiler ignores it.
+   */
+  melody?: boolean;
+  /**
+   * Phase 2 editor: a drum line, by kit piece ('kick', 'snare', 'hats'); its part's hits come from
+   * `Piece.drums`. The compiler ignores it.
+   */
+  drum?: string;
 }
 
 /** Which voices a moment acts on, resolved at the moment's time (§6.1). */
@@ -273,6 +283,17 @@ export interface MomentBase {
    * cross). Key, level and walk moments ignore them.
    */
   overrides?: VoiceOverride[];
+  /**
+   * Phase 2 editor: the Song-strip chord this moment belongs to. A Song chord is one moment per
+   * part that follows the Song strip, all with the same group id. The compiler ignores it.
+   */
+  songChord?: string;
+  /**
+   * Phase 2 editor: the drum part (a key of `Piece.drums`) this moment plays. Its line chord is
+   * written once; its pulses are regenerated from the drum patterns before every compile. The
+   * compiler ignores it.
+   */
+  drums?: string;
 }
 
 /** One per-voice override of a point moment's move (§11.3). */
@@ -380,6 +401,12 @@ export interface ShiftMoment extends MomentBase {
    * to the first step's). Absent or empty: one shift by `by`.
    */
   seq?: ShiftStep[];
+  /**
+   * Phase 2 editor: a section marker. A shift by 0 that only carries its `label` (a section name
+   * where no other moment starts): the lines are unchanged, and the compiler keeps it in
+   * `momentSpans`, so poster rows by sections and video chapters read it as any labelled moment.
+   */
+  section?: boolean;
 }
 
 /** One step of a shift sequence (M13): shift by `by` units, then hold `len` seconds. */
@@ -626,6 +653,26 @@ export interface TuneMoment extends MomentBase {
    */
   restOut?: Seconds;
   restIn?: Seconds;
+  /**
+   * Phase 2 editor: this tune is a copy of another tune ("Plays on"). Its `at`, `glide`,
+   * `writtenIn` and notes are regenerated from the source before every compile
+   * (`src/app/music/derive.ts`), so they are written but never edited by hand. The compiler
+   * reads the notes as usual and ignores this field.
+   */
+  copy?: TuneCopy;
+}
+
+/** How a tune copy plays its source (Phase 2 editor). */
+export type TuneCopyShift = 'same' | 'up' | 'down' | 'above' | 'below';
+
+/** A tune copy (Phase 2 editor): the source tune and how to play it. */
+export interface TuneCopy {
+  /** The source tune's id. A copy whose source is gone is removed. */
+  of: MomentId;
+  /** Same notes, an octave up or down, or the nearest chord tone above or below. */
+  shift: TuneCopyShift;
+  /** Notes edited on this copy alone: note index (in the source's notes) → pitch. */
+  over?: Record<string, Pitch>;
 }
 
 /** A tune's fit to the chords (M10b-5). */
@@ -1316,6 +1363,26 @@ export interface Piece {
   /** The poster's save point (M14): Save stores a copy, Revert returns to it. Not in share links. */
   posterSaved?: PosterDoc; /** The video (§15 M17); absent = the viewer's remembered video options. */
   video?: PieceVideo;
+  /**
+   * Phase 2 editor: drum parts, by part name. Each part's pulse moments (`drums` set) are
+   * regenerated from its patterns before every compile. The compiler ignores this field.
+   */
+  drums?: Record<string, DrumPart>;
+}
+
+/** A drum part's beat (Phase 2 editor): patterns of 16 steps per bar, chosen per bar. */
+export interface DrumPart {
+  /** Patterns by id. */
+  patterns: Record<string, DrumPattern>;
+  /** The pattern each bar plays, from bar 1 (null: silent). Needs a tempo. */
+  bars: (string | null)[];
+}
+
+/** One bar of drums: for each drum line, 16 sixteenth-note steps of hit levels (0 = rest). */
+export interface DrumPattern {
+  name: string;
+  /** Voice id → 16 levels (0..1). */
+  rows: Record<VoiceId, number[]>;
 }
 
 // ---------------------------------------------------------------------------------------------
