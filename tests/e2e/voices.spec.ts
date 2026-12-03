@@ -37,11 +37,11 @@ test('lines drawer edits the line count, mute and sound, and undo restores them'
   const n = before.length;
   const second = before[1];
 
-  await expect(page.getByTestId('voices-toggle')).toHaveText('Lines');
+  await expect(page.getByTestId('voices-toggle')).toHaveText('Channels');
   await page.getByTestId('voices-toggle').click();
   const drawer = page.getByTestId('voices-drawer');
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('heading', { name: 'Lines' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Channels' })).toBeVisible();
   const rows = drawer.locator('tr[data-voice]');
   await expect(rows).toHaveCount(n);
   // A line row: colour, gain, mute, solo (no parts: no Part column); no sound, pan, sends, range.
@@ -106,7 +106,7 @@ test("a part's line count and sends act on that part only", async ({ page }) => 
   const before = await voices(page);
   const last = before.at(-1)!.id;
   await drawer.getByTestId('new-part').click();
-  await drawer.getByTestId(`part-${last}`).selectOption({ label: 'New part…' });
+  await drawer.getByTestId(`part-${last}`).selectOption({ label: 'New channel…' });
   const p2 = drawer.locator('[data-testid="part-group"][data-part="Channel 2"]');
   await expect(p2.locator('tr[data-voice]')).toHaveCount(1);
 

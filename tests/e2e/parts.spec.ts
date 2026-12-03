@@ -50,20 +50,23 @@ test('parts: build, choose in the inspector, rename, whole-part timbre', async (
   await expect(drawer.getByTestId('part-group')).toHaveCount(1);
   await expect(drawer.getByTestId('part-group')).toHaveAttribute('data-part', '');
   await expect(drawer.getByTestId('part-name')).toHaveCount(0);
-  await expect(drawer.getByRole('columnheader', { name: 'Part' })).toHaveCount(0);
+  await expect(drawer.getByRole('columnheader', { name: 'Channel' })).toHaveCount(0);
 
   // New part puts every line in Channel 1; the last two move to a new part, Channel 2.
   const vs = await voices(page);
   const [a, b] = [vs.at(-2)!.id, vs.at(-1)!.id];
   await drawer.getByTestId('new-part').click();
   await expect(drawer.getByTestId('part-group')).toHaveCount(1);
-  await drawer.getByTestId(`part-${a}`).selectOption({ label: 'New part…' });
+  await drawer.getByTestId(`part-${a}`).selectOption({ label: 'New channel…' });
   await drawer.getByTestId(`part-${b}`).selectOption('Channel 2');
   const groups = drawer.getByTestId('part-group');
   await expect(groups).toHaveCount(2);
   const p2 = drawer.locator('[data-testid="part-group"][data-part="Channel 2"]');
   await expect(p2.locator('tr[data-voice]')).toHaveCount(2);
-  expect((await voices(page)).filter((v) => v.part === 'Channel 2').map((v) => v.id)).toEqual([a, b]);
+  expect((await voices(page)).filter((v) => v.part === 'Channel 2').map((v) => v.id)).toEqual([
+    a,
+    b,
+  ]);
 
   // Inspector: choose Channel 2; header and lane tooltip name it.
   const chooser = insp.getByTestId('insp-part');

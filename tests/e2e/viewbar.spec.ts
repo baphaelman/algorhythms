@@ -197,7 +197,7 @@ test('phase 1 cuts: no zoom buttons or slider, Camera, Typing, Keep lines in ord
   ])
     await expect(page.getByTestId(id), id).toHaveCount(0);
   await expect(page.getByTestId('zoom-fit')).toBeVisible();
-  await expect(page.getByTestId('voices-toggle')).toHaveText('Lines');
+  await expect(page.getByTestId('voices-toggle')).toHaveText('Channels');
   await page.getByTestId('view-options').click();
   await expect(page.getByTestId('hover-sound-toggle')).toBeVisible();
 });
