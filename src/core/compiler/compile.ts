@@ -37,7 +37,7 @@ import { harmonyLabel } from '../harmony';
 import { tuneHarmony, type DriverRecord } from './tune-harmony';
 import { mod } from '../math';
 import { inPartScope, partScope, scopeName, type PartScope } from '../parts';
-import { isStruck, isTimbreName, timbreNamed } from '../timbres';
+import { isStruck, isTimbreName, ringsOut, timbreNamed } from '../timbres';
 import {
   nextPulseIndex,
   nextPulseOrder,
@@ -2299,7 +2299,7 @@ export class Compiler {
    */
   private restIn(m: TuneMoment, run: VoiceRun, t: Seconds): Seconds {
     if (m.restIn !== undefined) {
-      if (ringCap(m) > 0 && this.struckAt(run, t)) return REST_ATTACK; // L1: the strike enters
+      if (ringCap(m) > 0 && ringsOut(this.timbreAt(run, t))) return REST_ATTACK; // L1: the strike enters
       return fadeLength(m.restIn, this.fades.restIn);
     }
     return this.struckAt(run, t) ? REST_ATTACK : this.fades.restIn;
@@ -2320,13 +2320,13 @@ export class Compiler {
   /**
    * L1: how long tune `m`'s struck line rings on at a rest starting at t (`TuneMoment.ring`):
    * its articulation's decay × 1.5, at least its `restOut`, at most `ring`; 0 for no ring (no
-   * `ring`, an unstruck timbre, or a line a pulse drives).
+   * `ring`, a timbre that doesn't ring out (`ringsOut`), or a line a pulse drives).
    */
   private ringLength(m: TuneMoment, run: VoiceRun, t: Seconds): Seconds {
     const cap = ringCap(m);
     if (!(cap > 0) || run.pulseOwner >= 0) return 0;
     const tb = this.timbreAt(run, t);
-    if (!isStruck(tb)) return 0;
+    if (!ringsOut(tb)) return 0;
     const decay = (tb?.articulation?.decay ?? 0) * 1.5;
     return Math.min(cap, Math.max(this.restOut(m), decay));
   }

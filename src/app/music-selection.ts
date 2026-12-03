@@ -58,11 +58,6 @@ export interface MusicState {
   drawPart: string | null;
   /** Draw's note length: beats with a tempo, else half-seconds. */
   drawLen: number;
-  /**
-   * The score's pitch window [low, high] after a vertical pan (null: the lines that sound, and in
-   * Draw the drawn channel's range too). ⌘0 and opening a piece go back to null.
-   */
-  pitchView: [number, number] | null;
 }
 
 const HZ_KEY = 'algorhythms.music.hz';
@@ -83,7 +78,6 @@ export const useMusic = create<MusicState>()(() => ({
   tool: 'select',
   drawPart: null,
   drawLen: 1,
-  pitchView: null,
 }));
 
 /** The single part a moment's target names, or null (all, several parts, odd selectors). */
@@ -146,10 +140,6 @@ export function togglePanel(): void {
 
 export function setCam(cam: MusicCam): void {
   useMusic.setState({ cam });
-}
-
-export function setPitchView(pitchView: [number, number] | null): void {
-  useMusic.setState({ pitchView });
 }
 
 let mirroring = false;
@@ -258,7 +248,6 @@ onLoadPiece(() => {
     cam: openCam(),
     tool: 'select',
     drawPart: null,
-    pitchView: null,
   });
   loading = false;
 });

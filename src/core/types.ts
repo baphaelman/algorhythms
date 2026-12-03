@@ -680,7 +680,7 @@ export interface TuneMoment extends MomentBase {
   restOut?: Seconds;
   restIn?: Seconds;
   /**
-   * Phase 2 L1: on a struck timbre (`timbres.ts isStruck`, at the rest's time), its rests and its
+   * Phase 2 L1: on a timbre that rings out (`timbres.ts ringsOut`, at the rest's time), its rests and its
    * end don't cut the ringing note: the line decays (pulse envelope, (1 − u)³) and fades out
    * together over its articulation's decay × 1.5, at least `restOut` and at most `ring` s (and
    * never past the next note). Its notes then come in on their strike (`restIn` applies to

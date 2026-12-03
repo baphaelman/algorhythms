@@ -51,6 +51,12 @@ body,
   height: 100%;
 }
 
+/* no rubber-band bounce of the whole page on a trackpad (S1: the editor never moves vertically) */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   background: var(--paper);

@@ -5,7 +5,7 @@
  * (`musicEdit`; sliders through `sliderEdit`).
  */
 
-import type { ComponentProps } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import type { Moment, Piece, PulseMoment, TuneMoment, WalkMoment } from '../../../core/types';
 import { BUILTIN_TIMBRES } from '../../../core/timbres';
 import {
@@ -130,18 +130,50 @@ export function NameField({
   onCommit: (v: string) => void;
   testId?: string;
 }) {
+  // a textarea that wraps and grows to its text, so a long name shows whole (S1); Enter commits
+  const fit = (el: HTMLTextAreaElement | null): void => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    fit(el);
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        fit(el);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
   return (
-    <input
+    <textarea
+      ref={ref}
       key={value}
-      className="m-title-in"
+      className="m-title-in m-name-in"
+      rows={1}
       defaultValue={value}
       aria-label={label}
       spellCheck={false}
       data-testid={testId}
+      onInput={(e) => {
+        const el = e.currentTarget;
+        if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' ');
+        fit(el);
+      }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
         if (e.key === 'Escape') {
           e.currentTarget.value = value;
+          fit(e.currentTarget);
           e.currentTarget.blur();
         }
         e.stopPropagation();
@@ -149,7 +181,10 @@ export function NameField({
       onBlur={(e) => {
         const v = e.currentTarget.value.trim();
         if (v && v !== value) onCommit(v);
-        else e.currentTarget.value = value;
+        else {
+          e.currentTarget.value = value;
+          fit(e.currentTarget);
+        }
       }}
     />
   );

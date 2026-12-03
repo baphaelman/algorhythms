@@ -48,7 +48,7 @@ import {
   tuneNotes,
 } from '../../music';
 import { keyLabel } from '../../music/theory';
-import { resetCam, setCam, setPitchView, useMusic, type MusicSel } from '../../music-selection';
+import { resetCam, setCam, useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
 import { cameraOf, currentTime, loopRegion, usePlayer } from '../../store';
 import {
@@ -89,8 +89,6 @@ export type { Hit };
 /** The ruler band under the overview (`top`): bar numbers (key markers, the range), then the sections. */
 export const BAND = { top: OV_H + OV_GAP, ruler: 13, sections: 15, h: OV_H + OV_GAP + 28 };
 export const SONG_H = 18;
-/** The strip at the score's left edge (the octave guides' names) that scrolls pitch when dragged. */
-export const GUIDE_W = 16;
 export const OPEN_H = 18;
 export const THIN_H = 4;
 /** The canvas's name in the timeline's label record (`DRAWN`). */
@@ -198,11 +196,9 @@ function pitchWindow(): [number, number] | undefined {
       // the renderer's fit of what sounds now, plus the channel's range
       const range = union(pitchExtent(usePlayer.getState().compiled), channelRange(part));
       drawLock = { part, range };
-      // a window panned by hand still widens to the channel's range
-      if (ms.pitchView) setPitchView(union(ms.pitchView, channelRange(part)));
     }
   }
-  return ms.pitchView ?? drawLock?.range ?? undefined;
+  return drawLock?.range ?? undefined;
 }
 
 /** While the song's end drags, the axis holds this length (0: not held), so the end stays under the pointer. */
@@ -597,12 +593,35 @@ function drawRows(
       kind: 'row',
       data: { row: r.id, part: fp },
     });
+    // a row's content stays right of the gutter, its hits too (S1: a window starting mid-bar)
+    const n0 = B.hits.length;
+    g.save();
+    g.beginPath();
+    g.rect(B.G, r.y, B.W - B.G, r.h);
+    g.clip();
     if (r.id === 'other') drawOtherRow(g, k, m, r, sel);
-    if (!ch) continue;
-    if (r.id === 'rhythm') drawRhythmRow(g, k, m, r, ch, sel);
-    else if (r.id === 'level') drawLevelRow(g, k, m, r, ch, sel);
-    else if (r.id === 'beat') drawBeatRow(g, k, r, ch, sel);
+    else if (ch && r.id === 'rhythm') drawRhythmRow(g, k, m, r, ch, sel);
+    else if (ch && r.id === 'level') drawLevelRow(g, k, m, r, ch, sel);
+    else if (ch && r.id === 'beat') drawBeatRow(g, k, r, ch, sel);
+    g.restore();
+    clipHits(n0);
+    if (ch && r.id === 'beat') drawBeatNames(g, k, r, ch);
   }
+}
+
+/** Hits from index n0 on, cut at the gutter's edge (those wholly under it dropped). */
+function clipHits(n0: number): void {
+  let j = n0;
+  for (let i = n0; i < B.hits.length; i++) {
+    const h = B.hits[i]!;
+    if (h.x < B.G) {
+      const w = h.w - (B.G - h.x);
+      if (w <= 0) continue;
+      B.hits[i] = { ...h, x: B.G, w };
+    }
+    B.hits[j++] = B.hits[i]!;
+  }
+  B.hits.length = j;
 }
 
 /** A grid pulse's bars and cells under the Rhythm row's blocks. */
@@ -845,7 +864,7 @@ function drawPulseGrid(
       g,
       'rhythm',
       pat ? [`${pid} · ${pat.name}`, pid!] : ['–'],
-      a + 1,
+      Math.max(a, B.G) + 1,
       z - 1,
       y0 + 7,
       pat ? k.ink : k.ink2,
@@ -941,7 +960,7 @@ function drawBeatRow(
       g,
       'beat',
       pat ? [`${pid} · ${pat.name}`, pid!] : ['–'],
-      a + 1,
+      Math.max(a, B.G) + 1,
       z - 1,
       r.y + 8,
       pat ? k.ink : k.ink2,
@@ -981,8 +1000,18 @@ function drawBeatRow(
       });
     });
   }
-  // one name per line, centred on it; a name with no room (a short board) is left out
-  lines.forEach((ids, j) => {
+}
+
+/** The BEAT row's line names in the gutter: one per line, centred on it. */
+function drawBeatNames(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  r: RowBox,
+  ch: { part: string; voices: number[] },
+): void {
+  const { piece } = usePlayer.getState();
+  // a name with no room (a short board) is left out
+  beatLines(ch).forEach((ids, j) => {
     const y = r.y + 16 + j * BEAT_LINE_H + BEAT_LINE_H / 2;
     if (y + 5 > r.y + r.h || y > B.H - 4) return;
     const n = piece.voices.find((v) => v.id === ids[0])?.name ?? 'drum';
@@ -1442,17 +1471,6 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       g.restore();
     }
     B.hits.push({ ...B.score, kind: 'score' });
-    // the octave guides' edge: drag up or down to scroll the pitches (in Select: Draw draws)
-    if (ms.tool === 'select')
-      B.hits.push({
-        x: B.score.x,
-        y: B.score.y,
-        w: GUIDE_W,
-        h: B.score.h,
-        kind: 'guides',
-        cursor: 'ns-resize',
-        tip: 'Drag up or down to scroll the notes',
-      });
     drawBand(g, k, ms.sel, m, t, dark);
     drawStrips(g, k, m, ms.sel);
     drawRows(g, k, m, focusPart(m, ms.focus), ms.sel);

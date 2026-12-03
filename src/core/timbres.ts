@@ -239,6 +239,17 @@ export function isStruck(t: Timbre | undefined): boolean {
 }
 
 /**
+ * True for a struck timbre that dies away, so a melody's phrase ends can ring out (L1 `ring`): its
+ * strike falls to a held level under half (articulation amount > 0.5: pluck, piano, mallets) or
+ * it has partials that ring down (bells). A crisp attack on a held tone (a moog lead at 0.5, a
+ * flute) does not ring.
+ */
+export function ringsOut(t: Timbre | undefined): boolean {
+  if (!t || !isStruck(t)) return false;
+  return (t.articulation?.amount ?? 0) > 0.5 || (t.strikePartials?.length ?? 0) > 0;
+}
+
+/**
  * The definition a timbre name resolves to (a piece's own first), or undefined. A compiled vowel
  * name (`<timbre>~<vowel>`, core/syllables.ts) resolves to its timbre singing that vowel.
  */

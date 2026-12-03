@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { compile } from '../../../src/core/compiler/compile';
 import { createIncrementalCompiler } from '../../../src/core/compiler/incremental';
 import { REST_ATTACK } from '../../../src/core/compiler/rests';
+import { BUILTIN_TIMBRES, isStruck, ringsOut } from '../../../src/core/timbres';
 import { moveMomentsBy } from '../../../src/app/editor/ops';
 import type { LevelMoment, Piece, TuneMoment, TuneNote } from '../../../src/core/types';
 import { levelAt } from '../../../src/render/level';
@@ -22,6 +23,7 @@ import {
   setTempo,
   setTitle,
   setTuneFades,
+  struckChannel,
   tuneFades,
   type Music,
 } from '../../../src/app/music';
@@ -144,6 +146,43 @@ describe('the compiler: entry fade and ring', () => {
     const a = leadLives(pieceWith('flute', { ...EDITOR_FADES }));
     const b = leadLives(pieceWith('flute', { restOut: 0.2, restIn: 0.06 }));
     expect(a).toEqual(b);
+  });
+
+  it('a crisp attack on a held tone (a moog lead) does not ring: its fades apply (S1)', () => {
+    const moog = (p: Piece): Piece => ({
+      ...p,
+      timbres: {
+        ...p.timbres,
+        moog: {
+          ...BUILTIN_TIMBRES.reed!,
+          articulation: { amount: 0.5, attack: 0.015, decay: 0.35, crisp: true },
+        },
+      },
+    });
+    const a = leadLives(moog(pieceWith('moog', { ...EDITOR_FADES })));
+    const b = leadLives(moog(pieceWith('moog', { restOut: 0.2, restIn: 0.06 })));
+    expect(a).toEqual(b);
+    expect(a[1]!.fadeIn).toBeCloseTo(0.06, 6);
+  });
+
+  it('which timbres ring out: plucked, piano, mallets, bells; not crisp held tones (S1)', () => {
+    const rings = (n: string) => ringsOut(BUILTIN_TIMBRES[n]);
+    expect(['pluck', 'epiano', 'marimba', 'bell'].filter(rings)).toHaveLength(4);
+    expect(['sine', 'flute', 'reed', 'organ', 'choir', 'brass'].some(rings)).toBe(false);
+    const held = {
+      ...BUILTIN_TIMBRES.reed!,
+      articulation: { amount: 0.5, attack: 0.01, decay: 0.35, crisp: true },
+    };
+    expect(isStruck(held)).toBe(true);
+    expect(ringsOut(held)).toBe(false);
+    const ps = (timbre: string) => {
+      const p = withChannels('lead').piece;
+      p.timbres = { ...p.timbres, held };
+      for (const v of p.voices) v.timbre = timbre;
+      return p;
+    };
+    expect(struckChannel(ps('held'), 'Lead')).toBe(false);
+    expect(struckChannel(ps('bell'), 'Lead')).toBe(true);
   });
 
   it('the incremental compile resumes inside and after a ringing rest with the same result', () => {

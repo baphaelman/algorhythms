@@ -3,7 +3,9 @@
 /** A value as the field shows it: up to `digits` decimals, trailing zeros dropped, − for minus. */
 export function formatExact(v: number, digits = 2): string {
   if (!Number.isFinite(v)) return '';
-  const s = v.toFixed(digits).replace(/\.?0+$/, '');
+  const f = v.toFixed(digits);
+  // trailing zeros of the decimals only (40 stays 40)
+  const s = f.includes('.') ? f.replace(/\.?0+$/, '') : f;
   return (s === '-0' ? '0' : s).replace('-', '−');
 }
 
