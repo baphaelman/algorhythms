@@ -15,7 +15,11 @@ interface AuditionHook {
 const hook = (page: Page) =>
   page.evaluate(() => {
     const h = window.__algorhythms as unknown as AuditionHook;
-    return { count: h.audition.count, suppressed: h.audition.suppressed, active: h.audition.active };
+    return {
+      count: h.audition.count,
+      suppressed: h.audition.suppressed,
+      active: h.audition.active,
+    };
   });
 interface MusicHook {
   blocks(strip: string): { label: string }[];

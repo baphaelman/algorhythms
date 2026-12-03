@@ -16,7 +16,8 @@ interface Region {
   on?: boolean;
 }
 interface MusicHook {
-  layout(): { score: { w: number } };
+  layout(): { score: { w: number }; strips: { id: string }[] };
+  chordAt(strip: string, n: number): { x: number; y: number };
   xy(t: number, y: number): { x: number; y: number };
 }
 type Win = Window & { __music: MusicHook };
@@ -96,9 +97,9 @@ test('dragging the ruler sets the range without seeking; Shift-click extends it;
   // A plain click on the ruler moves the playhead and keeps the range.
   const q = await onRuler(page, 15);
   await page.mouse.click(q.x, q.y);
-  await expect.poll(async () => (await page.getByTestId('time').textContent()) ?? '').toMatch(
-    /^00:1[45]\.\d$/,
-  );
+  await expect
+    .poll(async () => (await page.getByTestId('time').textContent()) ?? '')
+    .toMatch(/^00:1[45]\.\d$/);
   near(await region(page), 3, 11);
 });
 
@@ -199,10 +200,7 @@ test('undo of an edit keeps the loop region', async ({ page }) => {
   const before = await count();
   // An edit: select a strip's second chord and delete it.
   const pt = await page.evaluate(() => {
-    const m = (window as unknown as { __music: MusicHook & {
-      layout(): { strips: { id: string }[] };
-      chordAt(strip: string, n: number): { x: number; y: number };
-    } }).__music;
+    const m = (window as unknown as Win).__music;
     return m.chordAt(m.layout().strips[0]!.id, 2);
   });
   await page.mouse.click(pt.x, pt.y);

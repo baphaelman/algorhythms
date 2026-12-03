@@ -465,7 +465,8 @@ test('the wide layout shows the Music screen; the player layout shows the score 
   await page.setViewportSize({ width: 800, height: 800 });
   await expect(page.locator('.app')).toHaveAttribute('data-layout', 'player');
   await expect(page.getByTestId('music')).toHaveCount(0);
-  for (const id of ['stage', 'scrubber', 'zoom-fit']) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ['stage', 'scrubber', 'zoom-fit'])
+    await expect(page.getByTestId(id)).toBeVisible();
 });
 
 test('phone viewport shows the player-only layout', async ({ page }) => {

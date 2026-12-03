@@ -24,13 +24,10 @@ const frame = (page: Page) =>
     const m = (window as unknown as Win).__music;
     const r = m.rect();
     const L = m.layout();
-    const pitches = window
-      .__algorhythms!.store.getState()
-      .compiled.voices.flatMap((x) =>
-        (x as unknown as { segments: { p0: number }[] }).segments.length
-          ? [(x as unknown as { segments: { p0: number }[] }).segments[0]!.p0]
-          : [],
-      );
+    const compiled = window.__algorhythms!.store.getState().compiled as unknown as {
+      voices: { segments: { p0: number }[] }[];
+    };
+    const pitches = compiled.voices.flatMap((x) => (x.segments.length ? [x.segments[0]!.p0] : []));
     return {
       box: { top: r.y + L.score.y, bottom: r.y + L.score.y + L.score.h, h: L.score.h },
       ys: pitches.map((p) => ({ p, y: m.at(L.start, p).y })),
