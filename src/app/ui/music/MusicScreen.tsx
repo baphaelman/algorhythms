@@ -16,6 +16,7 @@ import { installMusicHooks } from './hooks';
 import { KB, boardFocused, followSelection } from './keyboard';
 import { attachBoardInput, attachMusicKeys, zoom, zoomFit } from './input';
 import { musicModel } from './model';
+import { attachMidiDrop } from './MidiImport';
 import { MusicPanel } from './Panel';
 import './music.css';
 
@@ -51,6 +52,7 @@ export function MusicScreen() {
           window: () => (useMusic.getState().cam.fit ? axisEnd() : B.window),
         })
       : () => {};
+    const undrop = board.current ? attachMidiDrop(board.current, el) : () => {};
     // Keyboard focus shows the cursor (a pointer focus does not, until an arrow key).
     const onFocus = (): void => boardFocused(el.matches(':focus-visible'));
     const onBlur = (): void => {
@@ -63,6 +65,7 @@ export function MusicScreen() {
       el.removeEventListener('focus', onFocus);
       el.removeEventListener('blur', onBlur);
       unpinch();
+      undrop();
       unfollow();
       hideTip();
       unhook();

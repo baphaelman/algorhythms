@@ -5006,6 +5006,16 @@ This is the *input* form: fields with defaults are optional here.
                       "type": "number",
                       "description": "Fractional MIDI note number; 69 = A4."
                     }
+                  },
+                  "from": {
+                    "description": "Plays only the source's notes starting at or after this time (absent: from the start). Playback ignores it.",
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "until": {
+                    "description": "Plays only the source's notes starting before this time (absent: to the end). Playback ignores it.",
+                    "type": "number",
+                    "minimum": 0
                   }
                 },
                 "required": [

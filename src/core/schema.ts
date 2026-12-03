@@ -544,6 +544,16 @@ const MOMENT_SCHEMAS = {
           .record(z.string(), pitch)
           .optional()
           .describe("Notes edited on this copy alone: the source note's index → pitch."),
+        from: seconds
+          .optional()
+          .describe(
+            "Plays only the source's notes starting at or after this time (absent: from the start). Playback ignores it.",
+          ),
+        until: seconds
+          .optional()
+          .describe(
+            "Plays only the source's notes starting before this time (absent: to the end). Playback ignores it.",
+          ),
       })
       .optional()
       .describe(

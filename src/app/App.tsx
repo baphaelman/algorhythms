@@ -20,6 +20,7 @@ import { Menu } from './ui/Menu';
 import { Library } from './ui/Library';
 import { NamePrompt } from './ui/NamePrompt';
 import { ShareDialog } from './ui/ShareDialog';
+import { MidiImportDialog } from './ui/music/MidiImport';
 import { Notices, SilentHint } from './ui/Notices';
 import { ScoreView } from './ui/ScoreView';
 import { Scrubber, Transport } from './ui/Transport';
@@ -141,6 +142,7 @@ export function App() {
       <Library />
       <NamePrompt />
       <ShareDialog />
+      <MidiImportDialog />
       <SilentHint />
       <Notices />
       {poster && <WorkspaceSync />}
