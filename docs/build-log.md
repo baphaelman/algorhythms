@@ -766,3 +766,22 @@ F's 90210 verse made again on main dbbd9d2 (H1–H3), through the UI only, from 
   - a button reads "Make these bars its own";
   - a 2-line channel with no chords still follows the Song.
 - **Committed:** this entry only. The existing hooks were enough.
+
+## Phase 2 I2: strokes, grids, menus, small bugs (2026-12-03, branch `p2-i2`)
+Blockers 2, 3, 5 and 6 and bugs N5–N10 from F2's 90210 rerun. Product calls: `docs/owner-decisions.md`, "(I2)".
+- **Blocker 2 (stroke):** `stroke.ts strokeNotes`: a cell takes the pitch at its centre crossing (the last crossing; of the two samples either side, the nearer); a cell the stroke doesn't cross takes its last sample. A jump never leaves an in-between note; a jump before a cell's centre changes that cell.
+- **Blocker 3 (menus, Space):**
+  - `ui/popover-place.ts`: `placePopover` (below, else above, else the roomier side with its own scroll; left clamped) and `usePopoverPlace`. + Channel's menu is `position: fixed`, placed by it, and now closes on Escape and an outside press. `.m-wrap` resets any scroll (focus inside it scrolled the board up 200 px).
+  - `space-key.ts popoverControl`: Space passes to a checkbox, radio, button or menu item inside `[role=menu]`, `[role=listbox]` or `[data-popover]` (the Menu panel and `BarPopover` now carry it).
+  - Other Music-screen popovers: the Menu panel already had a max-height and scroll; Draw's channel list is a native select; the drawers aren't popovers.
+- **Blocker 5 (N3):** `drums.ts spell` writes a pulse's cycling bars out through its last bar before any bar edit, so a longer stored cycle never changes another bar.
+- **Blocker 6 (grid):** `nextLevel(v, loud, soft, shift)`: on/off, Shift soft. `clickedLevel` + `paintHits`; `input.ts paintDrag` collects the cells crossed (interpolated, so a fast drag skips none) into one `musicDrag('Hit')`. Layers: `DrumPart.layers` (optional, editor-only, schema + `file-format.md`), set by `makeDrums` for a channel's lines with equal cells; `drumRows` groups them while they still match; `cycleHit`, `rollHit`, `paintHits` and `presetBeat` write the whole row. The board draws one row per group, "Name · layers: n"; the `drumCell` hook maps a layer to its row.
+- **N5:** the rhythm bars panel and the bar tip use ruler bar numbers. A pulse's start is stored to the ms (5.714 for 5.7143), so bar numbers are read with a 2 ms tolerance (`floor((at + 0.002) / bar)`).
+- **N6:** `Exact` takes `typed` (a typed value's precision, default the slider's step). Ramp (beats and s) and Sound Fade type to 0.001; Ramp in beats stores `over` rounded to the ms (0.05 beats at 84 bpm: 0.036 s).
+- **N7:** "Make this bar its own" / "Make these bars their own"; copies `copyName` → "Main 2".
+- **N8:** `model.ts melodyOnly` drops the one-line condition. Editor-only: compiled output unchanged.
+- **N9:** no double handler found: `addChord` is pointerdown-only on the canvas (no click or touch path calls it). The bug file's time puts it after F2's step `01a`; the driver reopens the run's piece each batch, so `01a` run again on a piece that already held Bm would give Bm + Em (likely, not proven). The e2e checks Length + Enter, then one + click → one chord.
+- **N10:** the channel panel's Level max is `levelMax` (3, or the loudest line's gain rounded up to 0.05); the Channels drawer's gain sliders reach `max(2, gain)`. Not fixed: the channel Level sets every line to one gain, so moving it flattens a kit's balance.
+- **Help:** painting, Shift for soft, layers, the stroke rule, Space in menus.
+- **Scope note:** `core/types.ts` and `schema.ts` gain `DrumPart.layers`; `kit/Kit.tsx` gains `Exact.typed`; `VoicesDrawer.tsx` gain max.
+- **Tests:** unit `music-draw.test.ts` (synthetic paths: hand slide, jump before/after a centre, one-cell stroke, backwards), `space-key.test.ts`, `popover-place.test.ts`, `music/i2-grids.test.ts` (N3 from F2's A B C D state, names, paint, Shift, layers, melody-only, levelMax); H3 and drums tests updated for on/off. e2e `music-i2.spec.ts` (7); `music-h3` updated. Chromium-dev and firefox-dev: `music-i2`, `music-edit`, `music-h1`, `music-h3`, `music-draw`, `music-access`, `space-key` pass. WebKit-dev (muted): `music-i2` passes; `music-draw` "whole range" failed once (the octave-guide drag didn't move) and passed on rerun. Full `pnpm test`: 3528 passed.

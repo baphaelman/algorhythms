@@ -23,7 +23,10 @@ interface Mo {
   copy?: unknown;
   songChord?: string;
   notes?: { pitch?: number; len: number; rest?: boolean }[];
-  beat?: { patterns: Record<string, { rows: Record<string, number[]> }>; bars: (string | null)[] };
+  beat?: {
+    patterns: Record<string, { name: string; rows: Record<string, number[]> }>;
+    bars: (string | null)[];
+  };
 }
 interface PieceLike {
   moments: Mo[];
@@ -299,7 +302,7 @@ test('rhythm bars: ruler bar numbers; "its own" / "their own"; copies named shor
   await page.getByTestId('beat-own').click();
   await settle(page);
   const pu = (await piece(page)).moments.find((m) => m.type === 'pulse' && m.beat)!;
-  const names = Object.values(pu.beat!.patterns).map((x) => (x as { name: string }).name);
+  const names = Object.values(pu.beat!.patterns).map((x) => x.name);
   expect(names).toEqual(['Main', 'Main 2']);
   // a drag across both bars: their own
   await drag(page, [await pulseBar(first), await pulseBar(first + 1)], 4);
