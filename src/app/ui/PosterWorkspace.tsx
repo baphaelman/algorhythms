@@ -62,6 +62,7 @@ import {
   LayersList,
   MarginsField,
   RefitHint,
+  select,
   SelectionPanel,
   ToolRow,
   workspaceKey,
@@ -70,6 +71,7 @@ import { GradientHandles } from './GradientHandles';
 import { DetailsButton, DetailsPanel } from './PosterDetails';
 import type { DetailsId } from '../poster-details';
 import { PosterStrip } from './WorkspaceStrips';
+import { selectChannel, selectionChannel, useScreenSync } from '../screen-sync';
 import './workspace.css';
 
 /** Back to the editor; focus returns to the menu button (where Export was chosen). */
@@ -420,41 +422,32 @@ function PosterOptions({ form, disabled }: { form: ExportForm; disabled: boolean
   );
 }
 
-/** What a click on the bottom bar leaves to its own controls (not a toggle of the drawer). */
-const BAR_CONTROLS = 'button, input, label, select, textarea, a, [role="status"], .ws-drawer';
-
 /**
- * The bottom bar: the tool row; a click on its empty part or its caret slides the Layers list up
- * over the bottom of the artboard (again, or Escape, slides it back).
+ * The line under the strip: the tools (Select, Text, QR, align, snap) and the Layers caret, which
+ * opens the Layers column at the left (`layers`: its element's id).
  */
-function BottomBar() {
-  const open = useWorkspace((s) => s.layersOpen);
-  const id = useId();
-  const drawer = useRef<HTMLDivElement>(null);
-  // Closed, the list stays in the DOM (so it can slide) but is inert and hidden.
-  useLayoutEffect(() => {
-    if (drawer.current) drawer.current.inert = !open;
-  }, [open]);
+function UnderLine({ layers }: { layers: string }) {
   return (
-    <section
-      className="ws-bottom ws-toolbar export-panel"
-      aria-label="Tools and layers"
-      data-open={open}
-      onClick={(e) => {
-        if ((e.target as Element).closest(BAR_CONTROLS)) return;
-        setLayersOpen(!open);
-      }}
-    >
-      <ToolRow drawer={id} />
-      <div
-        ref={drawer}
-        id={id}
-        className={open ? 'ws-drawer open' : 'ws-drawer'}
-        data-testid="layers-drawer"
-      >
-        <LayersList />
-      </div>
+    <section className="ws-under ws-toolbar" aria-label="Tools">
+      <ToolRow drawer={layers} />
     </section>
+  );
+}
+
+/** The Layers column (phase 2): channels, then groups, then text; open with the caret. */
+function LayersColumn({ id }: { id: string }) {
+  const open = useWorkspace((s) => s.layersOpen);
+  // Closed, it stays in the DOM (hidden), as the caret's aria-controls target.
+  return (
+    <aside
+      id={id}
+      className="ws-layers-col"
+      aria-label="Layers"
+      data-testid="layers-drawer"
+      hidden={!open}
+    >
+      <LayersList />
+    </aside>
   );
 }
 
@@ -465,12 +458,38 @@ export function PosterWorkspace() {
   const runtime = useRuntime(true);
   const root = useRef<HTMLElement>(null);
   const running = run.status === 'running';
+  const layersId = useId();
+  const layersOpen = useWorkspace((s) => s.layersOpen);
   useFocusRescue(root, true);
   useEffect(
     () => () =>
       useWorkspace.setState({ selected: null, editing: null, layout: null, guides: null }),
     [],
   );
+  // One channel on every screen: a channel's (or a line's) layer selects its channel; a channel
+  // selected elsewhere selects its layer here.
+  useEffect(() => {
+    const follow = (ch: string | null) => {
+      const ws = useWorkspace.getState();
+      if (ch === null || !ws.layout) return;
+      if (selectionChannel(ws.selected, usePlayer.getState().piece) === ch) return;
+      const id = `part:${ch}`;
+      if (ws.layout.layers.some((l) => l.id === id)) select({ kind: 'layer', id });
+    };
+    const u1 = useWorkspace.subscribe((s, p) => {
+      if (s.selected !== p.selected) {
+        const ch = selectionChannel(s.selected, usePlayer.getState().piece);
+        if (ch !== undefined) selectChannel(ch);
+      } else if (s.layout && !p.layout && !s.selected) follow(useScreenSync.getState().channel);
+    });
+    const u2 = useScreenSync.subscribe((s, p) => {
+      if (s.channel !== p.channel) follow(s.channel);
+    });
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
 
   // Escape: blur a focused control, else (nothing focused or selected) back to music.
   useEffect(() => {
@@ -494,10 +513,10 @@ export function PosterWorkspace() {
         (!focused ||
           focused === document.body ||
           focused === root.current ||
-          focused.closest('.ws-toolbar') !== null)
+          focused.closest('.ws-toolbar, .ws-layers-col') !== null)
       ) {
         e.preventDefault();
-        const inside = focused?.closest('.ws-drawer');
+        const inside = focused?.closest('.ws-layers-col');
         setLayersOpen(false);
         if (inside)
           root.current?.querySelector<HTMLElement>('[data-testid="layers-toggle"]')?.focus();
@@ -524,6 +543,7 @@ export function PosterWorkspace() {
   return (
     <main
       className="poster-ws"
+      data-layers={layersOpen}
       ref={root}
       tabIndex={-1}
       aria-label="Poster workspace"
@@ -562,7 +582,8 @@ export function PosterWorkspace() {
           </div>
         </div>
       </aside>
-      <BottomBar />
+      <UnderLine layers={layersId} />
+      <LayersColumn id={layersId} />
     </main>
   );
 }

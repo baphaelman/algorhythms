@@ -20,6 +20,7 @@ import { useQrCodes } from '../poster-qr';
 import { bookendsOf, type ExportForm } from '../export-options';
 import { previewFit } from '../video-timeline';
 import { usePlayer } from '../store';
+import { channelVoices, useScreenSync } from '../screen-sync';
 import { canFullscreen } from '../fullscreen';
 import { useKeyView } from './CameraKeys';
 import { FullIcon } from './FullIcon';
@@ -108,6 +109,9 @@ export function VideoPreview({
   const v = Math.min(Math.max(clock.from, t), clock.to);
   const span = clock.span;
   const time = Math.min(Math.max(span.start, v), span.end);
+  // The channel selected on any screen, lit in the preview (the renderer's own highlight).
+  const channel = useScreenSync((s) => s.channel);
+  const lit = useMemo(() => channelVoices(piece, channel), [piece, channel]);
   const bookends = bookendsOf(form, piece) !== undefined;
   const shown = bookends ? v - clock.from : v;
 
@@ -129,6 +133,7 @@ export function VideoPreview({
         videoContext(),
         v,
         pxW / px.width,
+        lit,
       );
       const prev = useExportUi.getState().hudPlace;
       if (!prev || JSON.stringify(prev) !== JSON.stringify(place)) {
@@ -148,7 +153,21 @@ export function VideoPreview({
         run?.();
       });
     }
-  }, [runtime, piece, compiled, form, v, pxW, pxH, px.width, appView, avail.w, pictures, qrCodes]);
+  }, [
+    runtime,
+    piece,
+    compiled,
+    form,
+    v,
+    pxW,
+    pxH,
+    px.width,
+    appView,
+    avail.w,
+    pictures,
+    qrCodes,
+    lit,
+  ]);
   useEffect(
     () => () => {
       cancelAnimationFrame(frame.current);

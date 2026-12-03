@@ -1,6 +1,6 @@
 /**
- * The owner's poster notes, round 3 (2026-11-26): the bottom panel is its bar, the Layers list
- * slides up over the artboard; text editing shows the words drawn (no `{meta}`); snap guides land
+ * The owner's poster notes, round 3 (2026-11-26): the Layers list (phase 2: a left column, opened
+ * by the caret on the tool line); text editing shows the words drawn (no `{meta}`); snap guides land
  * on the edges drawn; a part hidden in one row (Delete on a row piece, mixed eyes in Layers).
  */
 
@@ -104,55 +104,42 @@ test.beforeEach(async ({ page }, info) => {
     .toBe(true);
 });
 
-test('the bottom panel is its bar; the caret or the bar slides the layers up; Escape; remembered', async ({
+test('the Layers caret opens the Layers column at the left; Escape; remembered', async ({
   page,
 }) => {
+  // Phase 2 (owner): Layers is a left column listing channels, then groups and text; the caret
+  // on the line under the strip opens it (it was a list sliding up from the bottom bar).
   const caret = page.getByTestId('layers-toggle');
   const layers = page.getByTestId('poster-layers');
   await expect(layers).toBeHidden();
   await expect(caret).toHaveAttribute('aria-expanded', 'false');
   await expect(caret).toContainText('˄');
-  // The artboard takes the space down to the bar.
-  const bar = (await page.getByRole('region', { name: 'Tools and layers' }).boundingBox())!;
+  // The artboard takes the space down to the strip; the tool line is short.
+  const bar = (await page.getByRole('region', { name: 'Tools' }).boundingBox())!;
   const art = (await page.getByTestId('poster-artboard').boundingBox())!;
-  expect(Math.abs(art.y + art.height - bar.y)).toBeLessThanOrEqual(2);
+  const strip = (await page.getByTestId('poster-strip').boundingBox())!;
+  expect(Math.abs(art.y + art.height - strip.y)).toBeLessThanOrEqual(2);
   expect(bar.height).toBeLessThan(80);
 
-  // A click on the bar's empty part opens it, over the bottom of the artboard.
-  // (A spot on the bar that no control covers.)
-  const gap = await page.getByTestId('poster-tools').evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    for (let fx = 0.98; fx > 0.02; fx -= 0.01) {
-      for (const fy of [0.5, 0.15, 0.85]) {
-        const x = r.left + r.width * fx;
-        const y = r.top + r.height * fy;
-        const hit = document.elementFromPoint(x, y);
-        if (hit && el.contains(hit) && !hit.closest('button, input, label, select, [role=status]'))
-          return { x, y };
-      }
-    }
-    return null;
-  });
-  expect(gap).not.toBeNull();
-  await page.mouse.click(gap!.x, gap!.y);
+  await caret.click();
   await expect(caret).toHaveAttribute('aria-expanded', 'true');
   await expect(caret).toContainText('˅');
   await expect(layers).toBeVisible();
-  await expect
-    .poll(async () => {
-      const l = (await layers.boundingBox())!;
-      return Math.abs(l.y + l.height - bar.y);
-    })
-    .toBeLessThanOrEqual(2);
-  expect((await layers.boundingBox())!.y).toBeGreaterThan(art.y);
+  // At the left of the artboard, from the top; channels first, then groups, then text.
+  const l = (await layers.boundingBox())!;
+  const art2 = (await page.getByTestId('poster-artboard').boundingBox())!;
+  expect(l.x + l.width).toBeLessThanOrEqual(art2.x + 2);
+  expect(l.y).toBeLessThanOrEqual(art2.y + 2);
+  const heads = await layers.locator('.ws-layers-head').allTextContents();
+  expect(heads).toEqual(['Channels', 'Groups', 'Text']);
 
-  // The bar's own buttons still work (Snap guides), and leave the list where it is.
+  // The tool line's own buttons still work (Snap guides), and leave the column where it is.
   const snap = page.getByTestId('tool-snap');
   await snap.click();
   await expect(snap).not.toBeChecked();
   await expect(caret).toHaveAttribute('aria-expanded', 'true');
 
-  // Selecting from the list; Escape slides it away (the selection stays), focus on the caret.
+  // Selecting from the list; Escape closes it (the selection stays), focus on the caret.
   const part = page.getByTestId('layer-part').nth(0);
   await part.locator('.ws-layer-name').click();
   expect(await selected(page)).toMatchObject({ kind: 'layer' });
@@ -171,17 +158,9 @@ test('the bottom panel is its bar; the caret or the bar slides the layers up; Es
   await openPoster(page);
   await expect(page.getByTestId('layers-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('poster-layers')).toBeVisible();
-  // A click on the bar again slides it down.
-  await page.mouse.click(gap!.x, gap!.y);
+  // The caret closes it.
+  await page.getByTestId('layers-toggle').click();
   await expect(page.getByTestId('poster-layers')).toBeHidden();
-});
-
-test('the slide is short, and none under reduced motion', async ({ page }) => {
-  const dur = () =>
-    page.getByTestId('poster-layers').evaluate((el) => getComputedStyle(el).transitionDuration);
-  expect((await dur()).split(',').map((s) => parseFloat(s))[0]).toBeCloseTo(0.18, 2);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect((await dur()).split(',').every((s) => parseFloat(s) === 0)).toBe(true);
 });
 
 test('text editing shows the words drawn; an unchanged box keeps its tokens; an edit is plain', async ({

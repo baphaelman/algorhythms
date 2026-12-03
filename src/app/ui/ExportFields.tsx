@@ -929,6 +929,7 @@ export function SectionField({
   form,
   disabled,
   timeline = false,
+  only,
 }: {
   form: ExportForm;
   disabled: boolean;
@@ -937,6 +938,11 @@ export function SectionField({
    * moving a handle makes the section Custom.
    */
   timeline?: boolean;
+  /**
+   * Video (phase 2): 'choice' is the panel's part (Whole / Range / Custom, Start and End, the
+   * summary); 'track' the strip's (the range with its handles and the preview's playhead).
+   */
+  only?: 'choice' | 'track';
 }) {
   const id = useId();
   const piece = usePlayer((s) => s.piece);
@@ -1053,133 +1059,149 @@ export function SectionField({
     );
   };
 
+  const choice = only !== 'track';
+  const trackShown = only !== 'choice';
   return (
-    <div className="section-field" data-testid="export-section-field">
-      <Radios
-        legend="Section"
-        name={`${id}-section`}
-        value={kind}
-        options={kinds}
-        disabled={disabled}
-        testId="export-section"
-        onChange={(section) => {
-          if (section === 'custom' && !useExportUi.getState().form.sectionSpan) {
-            patch({ section, sectionSpan: defaultCustomSpan(D, cameraOf(), loop, grid) });
-          } else patch({ section });
-        }}
-      />
+    <div
+      className={only === 'track' ? 'section-field section-track' : 'section-field'}
+      data-testid={only === 'track' ? 'export-section-track' : 'export-section-field'}
+    >
+      {choice && (
+        <Radios
+          legend="Section"
+          name={`${id}-section`}
+          value={kind}
+          options={kinds}
+          disabled={disabled}
+          testId="export-section"
+          onChange={(section) => {
+            if (section === 'custom' && !useExportUi.getState().form.sectionSpan) {
+              patch({ section, sectionSpan: defaultCustomSpan(D, cameraOf(), loop, grid) });
+            } else patch({ section });
+          }}
+        />
+      )}
       {ranged && (
         <>
-          <div
-            ref={track}
-            className={disabled ? 'section-range disabled' : 'section-range'}
-            data-testid="section-range"
-            style={{ height: `${OVERVIEW_H}px` }}
-            onPointerDown={(e) => {
-              const t = timeAt(e.clientX);
-              if (timeline) {
-                // On the timeline the strip is how you get around: a press moves the preview.
-                if (disabled || e.button !== 0) return;
-                e.preventDefault();
-                seeking.current = true;
-                track.current?.setPointerCapture(e.pointerId);
-                scrubPreview(t);
-                return;
-              }
-              // A press on the track moves the nearer handle there.
-              startDrag(e, Math.abs(t - cspan.start) <= Math.abs(t - cspan.end) ? 'start' : 'end');
-            }}
-            onPointerMove={onMove}
-            onPointerUp={() => {
-              drag.current = null;
-              seeking.current = false;
-            }}
-            onPointerCancel={() => {
-              drag.current = null;
-              seeking.current = false;
-            }}
-          >
-            <canvas
-              ref={canvas}
-              className="section-overview"
-              role="img"
-              aria-label="The piece in miniature"
-              data-testid="section-overview"
-            />
-            <div className="section-shade" style={{ left: 0, width: pct(cspan.start) }} />
-            <div className="section-shade" style={{ left: pct(cspan.end), right: 0 }} />
+          {trackShown && (
             <div
-              className="section-sel"
-              style={{
-                left: pct(cspan.start),
-                width: `calc(${pct(cspan.end)} - ${pct(cspan.start)})`,
-              }}
-            />
-            {timeline && (
-              <div
-                className="section-playhead"
-                role="slider"
-                tabIndex={disabled ? -1 : 0}
-                aria-label="Preview time"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(D * 10) / 10}
-                aria-valuenow={Math.round(previewT * 10) / 10}
-                aria-valuetext={formatTime(Math.max(0, previewT))}
-                aria-describedby={`${id}-seek`}
-                data-testid="timeline-playhead"
-                data-t={previewT.toFixed(3)}
-                style={{ left: pct(previewT) }}
-                onKeyDown={(e) => {
-                  if (disabled) return;
-                  const c = clockNow(form);
-                  const step = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
-                  const now = previewT;
-                  let t: number | null = null;
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') t = now + step;
-                  else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') t = now - step;
-                  else if (e.key === 'PageUp') t = now + 10;
-                  else if (e.key === 'PageDown') t = now - 10;
-                  else if (e.key === 'Home') t = c.from;
-                  else if (e.key === 'End') t = c.to;
-                  if (t === null) return;
+              ref={track}
+              className={disabled ? 'section-range disabled' : 'section-range'}
+              data-testid="section-range"
+              style={only === 'track' ? undefined : { height: `${OVERVIEW_H}px` }}
+              onPointerDown={(e) => {
+                const t = timeAt(e.clientX);
+                if (timeline) {
+                  // On the timeline the strip is how you get around: a press moves the preview.
+                  if (disabled || e.button !== 0) return;
                   e.preventDefault();
+                  seeking.current = true;
+                  track.current?.setPointerCapture(e.pointerId);
                   scrubPreview(t);
+                  return;
+                }
+                // A press on the track moves the nearer handle there.
+                startDrag(
+                  e,
+                  Math.abs(t - cspan.start) <= Math.abs(t - cspan.end) ? 'start' : 'end',
+                );
+              }}
+              onPointerMove={onMove}
+              onPointerUp={() => {
+                drag.current = null;
+                seeking.current = false;
+              }}
+              onPointerCancel={() => {
+                drag.current = null;
+                seeking.current = false;
+              }}
+            >
+              <canvas
+                ref={canvas}
+                className="section-overview"
+                role="img"
+                aria-label="The piece in miniature"
+                data-testid="section-overview"
+              />
+              <div className="section-shade" style={{ left: 0, width: pct(cspan.start) }} />
+              <div className="section-shade" style={{ left: pct(cspan.end), right: 0 }} />
+              <div
+                className="section-sel"
+                style={{
+                  left: pct(cspan.start),
+                  width: `calc(${pct(cspan.end)} - ${pct(cspan.start)})`,
                 }}
               />
-            )}
-            {handle('start')}
-            {handle('end')}
-          </div>
-          {timeline && (
+              {timeline && (
+                <div
+                  className="section-playhead"
+                  role="slider"
+                  tabIndex={disabled ? -1 : 0}
+                  aria-label="Preview time"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(D * 10) / 10}
+                  aria-valuenow={Math.round(previewT * 10) / 10}
+                  aria-valuetext={formatTime(Math.max(0, previewT))}
+                  aria-describedby={`${id}-seek`}
+                  data-testid="timeline-playhead"
+                  data-t={previewT.toFixed(3)}
+                  style={{ left: pct(previewT) }}
+                  onKeyDown={(e) => {
+                    if (disabled) return;
+                    const c = clockNow(form);
+                    const step = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
+                    const now = previewT;
+                    let t: number | null = null;
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') t = now + step;
+                    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') t = now - step;
+                    else if (e.key === 'PageUp') t = now + 10;
+                    else if (e.key === 'PageDown') t = now - 10;
+                    else if (e.key === 'Home') t = c.from;
+                    else if (e.key === 'End') t = c.to;
+                    if (t === null) return;
+                    e.preventDefault();
+                    scrubPreview(t);
+                  }}
+                />
+              )}
+              {handle('start')}
+              {handle('end')}
+            </div>
+          )}
+          {timeline && trackShown && (
             <small className="visually-hidden" id={`${id}-seek`}>
               Arrow keys move the preview by a second, Shift by ten, Alt by a tenth; Home and End go
               to the video&apos;s start and end. Click or drag the strip to move it.
             </small>
           )}
-          <small className="visually-hidden" id={`${id}-keys`}>
-            {grid
-              ? 'Arrow keys move by a bar, Shift by four bars, Alt by a tenth of a second.'
-              : 'Arrow keys move by a second, Shift by ten, Alt by a tenth.'}
-          </small>
-          <div className="field-row section-times">
-            <ClockInput
-              label="Start"
-              value={cspan.start}
-              disabled={disabled}
-              testId="section-start-text"
-              onCommit={(t) => setSpan(typeHandle(cspan, 'start', t, D))}
-            />
-            <ClockInput
-              label="End"
-              value={cspan.end}
-              disabled={disabled}
-              testId="section-end-text"
-              onCommit={(t) => setSpan(typeHandle(cspan, 'end', t, D))}
-            />
-          </div>
+          {trackShown && (
+            <small className="visually-hidden" id={`${id}-keys`}>
+              {grid
+                ? 'Arrow keys move by a bar, Shift by four bars, Alt by a tenth of a second.'
+                : 'Arrow keys move by a second, Shift by ten, Alt by a tenth.'}
+            </small>
+          )}
+          {choice && (
+            <div className="field-row section-times">
+              <ClockInput
+                label="Start"
+                value={cspan.start}
+                disabled={disabled}
+                testId="section-start-text"
+                onCommit={(t) => setSpan(typeHandle(cspan, 'start', t, D))}
+              />
+              <ClockInput
+                label="End"
+                value={cspan.end}
+                disabled={disabled}
+                testId="section-end-text"
+                onCommit={(t) => setSpan(typeHandle(cspan, 'end', t, D))}
+              />
+            </div>
+          )}
         </>
       )}
-      {kind !== 'whole' && (
+      {choice && kind !== 'whole' && (
         <small className="export-hint" data-testid="section-summary">
           {sectionText(span, D)} ({Math.round((span.end - span.start) * 10) / 10} s)
           {grid ? (custom ? '. Snaps to bars; hold Alt to place freely.' : '') : ''}

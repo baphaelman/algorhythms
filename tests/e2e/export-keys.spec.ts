@@ -139,17 +139,21 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     await page.keyboard.press(TAB);
   }
   const ids = stops.map((s) => s.id);
-  // Every group in order (M15): the stage (HUD boxes, play, full screen), the options panel top to bottom
-  // (the look is Poster's), then the timeline (its playhead moves the preview), ending on Export MP4.
+  // Every group in order (M15, phase 2): the stage (HUD boxes, play, full screen), the strip under
+  // it (its playhead moves the preview), then the options panel top to bottom (the look is
+  // Poster's), ending on Export MP4.
   const order = [
     'hud-box-formula',
     'preview-play',
     'preview-fullscreen',
+    'timeline-playhead',
+    'card-music',
     'export-preset',
     'export-aspect',
     'export-vsize',
     'export-quality',
     'export-loudness',
+    'export-section',
     'video-frame',
     'export-camera',
     'look-future',
@@ -157,9 +161,6 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     'hud-formula',
     'export-thumbnail',
     'export-description',
-    'export-section',
-    'timeline-playhead',
-    'card-music',
     'export-run',
   ];
   const at = order.map((id) => ids.indexOf(id));
@@ -172,7 +173,7 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
   // Each stop shows a ring.
   expect(stops.filter((s) => !s.ring).map((s) => s.id)).toEqual([]);
   // The options panel reads top to bottom.
-  const opts = stops.slice(ids.indexOf('export-preset'), ids.indexOf('export-section'));
+  const opts = stops.slice(ids.indexOf('export-preset'), ids.indexOf('export-run'));
   for (let k = 1; k < opts.length; k++) {
     expect(opts[k].y, `${opts[k - 1].id} → ${opts[k].id}`).toBeGreaterThanOrEqual(
       opts[k - 1].y - 40,
@@ -643,8 +644,8 @@ test('the poster workspace by keyboard alone: order, visible focus, Escape back 
     'tool-select',
     'tool-qr',
     'layers-toggle',
-    'layer-text-row',
     'layer-part-row',
+    'layer-text-row',
   ];
   const at = order.map((id) => ids.indexOf(id));
   expect(
@@ -776,20 +777,20 @@ for (const [w, h] of SIZES) {
         await openDialog(page, format);
         await page.getByTestId('look-hud-button').click();
         await selectCard(page, 'opening');
-        // M15: the stage, the options panel and the timeline never overlap; nothing sticks out.
+        // M15: the stage, the options panel and the strip never overlap; nothing sticks out.
         const m = await page.evaluate(() => {
           const d = document.querySelector<HTMLElement>('[data-testid=video-workspace]')!;
           d.scrollTop = 0;
           const box = (sel: string) => d.querySelector(sel)!.getBoundingClientRect();
           const stage = box('.video-stage');
           const side = box('.ws-side');
-          const bottom = box('.ws-bottom');
+          const bottom = box('.ws-strip');
           const meets = (a: DOMRect, b: DOMRect) =>
             a.right > b.left + 0.5 &&
             a.left < b.right - 0.5 &&
             a.bottom > b.top + 0.5 &&
             a.top < b.bottom - 0.5;
-          const over = ['.ws-side', '.ws-bottom'].flatMap((sel) => {
+          const over = ['.ws-side', '.ws-strip'].flatMap((sel) => {
             const r = box(sel);
             return [...d.querySelector(sel)!.querySelectorAll<HTMLElement>('*')]
               .filter((el) => el.getClientRects().length > 0 && !el.closest('.visually-hidden'))

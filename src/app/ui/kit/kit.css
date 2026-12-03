@@ -306,6 +306,17 @@
   opacity: 0.7;
 }
 
+/* Shield the line from the app's global .hint (accent) and kbd (rounded) rules. */
+.kit-hints .hint {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.kit-hints kbd {
+  border-radius: 0;
+}
+
 /* The hover tip (one for the page). */
 .kit-tip {
   position: fixed;
@@ -349,6 +360,8 @@
 
 .kit-mini button[aria-pressed='true'] {
   position: relative;
+  /* Not the app's global ink fill for pressed buttons. */
+  background: none;
   color: var(--ink);
   border-color: var(--ink-2);
 }

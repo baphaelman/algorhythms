@@ -124,6 +124,7 @@ import {
   type WorkspaceTool,
 } from '../poster-workspace';
 import { noteQrSeed, qrLinkLength } from '../poster-qr';
+import { channelsOf } from '../music';
 import { currentTime, usePlayer } from '../store';
 import { Swatch } from './ColoursGroup';
 import { Radios, Switch } from './export-controls';
@@ -1929,14 +1930,11 @@ function Eye({
       data-testid={testId}
       onClick={() => onChange(mixed || !shown)}
     >
+      <span className={shown || mixed ? 'kit-led on' : 'kit-led'} aria-hidden="true" />
       {mixed ? (
-        <>
-          <span aria-hidden="true">◐</span> Some rows
-        </>
-      ) : shown ? (
-        'Shown'
+        <small>Some rows</small>
       ) : (
-        'Hidden'
+        <span className="visually-hidden">{shown ? 'Shown' : 'Hidden'}</span>
       )}
     </button>
   );
@@ -1984,6 +1982,8 @@ export function LayersList() {
   const sel = useWorkspace((s) => s.selected);
   const layout = useWorkspace((s) => s.layout);
   const parts = posterLayers({ voices });
+  const piece = usePlayer((s) => s.piece);
+  const colours = new Map(channelsOf(piece).map((c) => [c.part, c.color]));
   // Part layers in drawing order (back to front), as the layout ordered them.
   const order = layout
     ? layout.layers.filter((l) => l.kind === 'part').map((l) => l.id)
@@ -2017,52 +2017,7 @@ export function LayersList() {
 
   return (
     <div className="ws-layers" aria-label="Layers" data-testid="poster-layers">
-      <h4 className="ws-layers-head">Text</h4>
-      <ul>
-        {textsOf(doc).map((t) => {
-          const s: PosterSelection = { kind: 'text', id: t.id };
-          return (
-            <li key={t.id} className="ws-layer" data-testid="layer-text" data-id={t.id}>
-              <Row
-                name={textName(t)}
-                meta={t.box ? 'placed' : 'auto'}
-                on={isSel(s)}
-                testId="layer-text-row"
-                onSelect={() => select(s)}
-              >
-                <Eye
-                  shown={!t.hidden}
-                  name={textName(t)}
-                  testId="layer-eye"
-                  onChange={(shown) =>
-                    editPoster(
-                      (d) => {
-                        const cur = textOf(d, t.id);
-                        if (!cur) return d;
-                        const { hidden: _h, ...rest } = cur;
-                        return putText(d, shown ? rest : { ...rest, hidden: true });
-                      },
-                      shown ? 'Show' : 'Hide',
-                    )
-                  }
-                />
-              </Row>
-            </li>
-          );
-        })}
-        {doc?.qr && (
-          <li className="ws-layer" data-testid="layer-qr">
-            <Row
-              name="QR code"
-              meta={doc.qr.box ? 'placed' : 'auto'}
-              on={isSel({ kind: 'qr' })}
-              testId="layer-qr-row"
-              onSelect={() => select({ kind: 'qr' })}
-            />
-          </li>
-        )}
-      </ul>
-      <h4 className="ws-layers-head">Parts</h4>
+      <h4 className="ws-layers-head">Channels</h4>
       <ul>
         {ordered.map((l, i) => {
           const id = `part:${l.part}`;
@@ -2091,6 +2046,7 @@ export function LayersList() {
                     onClick={() => toggle(l.part)}
                   >
                     <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                    <i className="ws-swatch" style={{ background: colours.get(l.part) }} />
                   </button>
                 }
               >
@@ -2184,6 +2140,7 @@ export function LayersList() {
           );
         })}
       </ul>
+      <h4 className="ws-layers-head">Groups</h4>
       {(
         [
           ['Labels', LABEL_GROUPS],
@@ -2192,7 +2149,7 @@ export function LayersList() {
         ] as const
       ).map(([head, groups]) => (
         <div key={head}>
-          <h4 className="ws-layers-head">{head}</h4>
+          <h5 className="ws-layers-sub">{head}</h5>
           <ul>
             {groups.map((g: PosterGroup) => {
               const s: PosterSelection = { kind: 'group', group: g };
@@ -2223,6 +2180,51 @@ export function LayersList() {
           </ul>
         </div>
       ))}
+      <h4 className="ws-layers-head">Text</h4>
+      <ul>
+        {textsOf(doc).map((t) => {
+          const s: PosterSelection = { kind: 'text', id: t.id };
+          return (
+            <li key={t.id} className="ws-layer" data-testid="layer-text" data-id={t.id}>
+              <Row
+                name={textName(t)}
+                meta={t.box ? 'placed' : 'auto'}
+                on={isSel(s)}
+                testId="layer-text-row"
+                onSelect={() => select(s)}
+              >
+                <Eye
+                  shown={!t.hidden}
+                  name={textName(t)}
+                  testId="layer-eye"
+                  onChange={(shown) =>
+                    editPoster(
+                      (d) => {
+                        const cur = textOf(d, t.id);
+                        if (!cur) return d;
+                        const { hidden: _h, ...rest } = cur;
+                        return putText(d, shown ? rest : { ...rest, hidden: true });
+                      },
+                      shown ? 'Show' : 'Hide',
+                    )
+                  }
+                />
+              </Row>
+            </li>
+          );
+        })}
+        {doc?.qr && (
+          <li className="ws-layer" data-testid="layer-qr">
+            <Row
+              name="QR code"
+              meta={doc.qr.box ? 'placed' : 'auto'}
+              on={isSel({ kind: 'qr' })}
+              testId="layer-qr-row"
+              onSelect={() => select({ kind: 'qr' })}
+            />
+          </li>
+        )}
+      </ul>
     </div>
   );
 }
