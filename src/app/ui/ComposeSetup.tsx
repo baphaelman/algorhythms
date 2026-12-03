@@ -185,7 +185,7 @@ export function ComposeSetup() {
               onChange={(speed) => setComposeAnswers({ speed })}
             />
             <fieldset className="setup-q" data-testid="compose-parts">
-              <legend>Parts</legend>
+              <legend>Channels</legend>
               <div className="chips">
                 <label className={a.parts === SURPRISE ? 'on' : undefined}>
                   <input

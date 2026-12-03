@@ -267,7 +267,6 @@ export function Menu({ view = false }: { view?: boolean }) {
   );
 }
 
-
 const COLORS = [
   ['ink', 'Ink'],
   ['pitch', 'By pitch'],

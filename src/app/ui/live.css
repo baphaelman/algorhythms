@@ -83,6 +83,7 @@
 /* Musical typing on: a clear indicator (with the octave): the accent hairline and text, and an
    LED square before it (the kit's look, not a filled switch). */
 .typing-toggle[data-on] {
+  background: transparent;
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -125,6 +126,7 @@
 }
 
 .live-record[aria-pressed='true'] {
+  background: transparent;
   border-color: var(--accent);
   color: var(--accent);
 }

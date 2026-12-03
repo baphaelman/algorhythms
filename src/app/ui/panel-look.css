@@ -62,7 +62,13 @@
 }
 
 /* Fields. */
-:root .kit-look :is(select, textarea, input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'])) {
+:root
+  .kit-look
+  :is(
+    select,
+    textarea,
+    input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'])
+  ) {
   border-radius: 0;
   font-family: var(--f-mono);
   color: var(--ink);
@@ -248,4 +254,16 @@
   background: transparent;
   color: var(--ink);
   border-color: var(--ink-2);
+}
+
+/* Library cards: the title as written (13px), the meta small and dim. */
+:root .kit-look button.library-card {
+  font: 500 13px/1.3 var(--f-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root .kit-look button.library-card small {
+  font-size: 11px;
+  color: var(--ink-2);
 }
