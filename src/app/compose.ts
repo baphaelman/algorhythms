@@ -222,7 +222,10 @@ function frame(now: number): void {
     if (!composeView.detail) {
       composeView.detail = true;
       composeView.reveal = undefined;
-      if (usePlayer.getState().transport.status !== 'playing') fitWindow();
+      if (usePlayer.getState().transport.status !== 'playing') {
+        fitWindow();
+        composeView.fits++;
+      }
     }
     composeView.pen = beat.penFrom;
   } else {
@@ -274,6 +277,7 @@ export function finish(): void {
   // The fit needs the finished piece's length: compile it now (edits compile a frame later).
   recompileNow();
   fitWindow();
+  composeView.fits++;
 }
 
 /** Stop: keeps what has been built so far (an ordinary piece with an automatic end). */

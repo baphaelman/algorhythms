@@ -33,9 +33,9 @@ import { LiveTrailBuffer } from '../../live-trail';
 import { live, writeText } from '../../dom';
 import { barSec, blockRamp, hasTempo, keyAtT, pName, songEnd, STEPS, tuneNotes } from '../../music';
 import { keyLabel } from '../../music/theory';
-import { useMusic, type MusicSel } from '../../music-selection';
+import { setCam, useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
-import { currentTime, loopRegion, usePlayer } from '../../store';
+import { cameraOf, currentTime, loopRegion, usePlayer } from '../../store';
 import {
   DRAWN,
   beginLabels,
@@ -999,6 +999,8 @@ export function hitLine(
 // ---------------------------------------------------------------------------------------------
 
 let dirty = true;
+/** composeView.fits last seen (compose's "whole piece in view" moments). */
+let seenFits = composeView.fits;
 /** Asks for a redraw on the next frame. */
 export function redraw(): void {
   dirty = true;
@@ -1079,6 +1081,21 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
         live.status,
         `${keyLabel(keyAt(compiled, t))} · ${activeAt(compiled, t).length} / ${compiled.voices.length} lines`,
       );
+    }
+    // Compose for me, watched: the board follows the composer's pen as compose.ts steers the
+    // player's camera; its detail sweep and its finish show the whole piece.
+    if (composeView.fits !== seenFits) {
+      seenFits = composeView.fits;
+      const c = useMusic.getState().cam;
+      if (!c.fit) setCam({ ...c, fit: true, start: 0 });
+      dirty = true;
+    } else if (Number.isFinite(composeView.pen) && !composeView.detail && !playing) {
+      const c = useMusic.getState().cam;
+      const pc = cameraOf();
+      if (c.fit || c.window !== pc.window)
+        setCam({ fit: false, window: pc.window, start: pc.start });
+      else c.start = pc.start;
+      dirty = true;
     }
     if (!dirty && !playing) return;
     dirty = false;

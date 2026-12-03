@@ -33,17 +33,20 @@ const expected = async (page: Page) => {
   expect(b).not.toBeNull();
   return composedPiece(composeDirected(b!));
 };
+/** The Music board's camera as last drawn (start and window, s). */
+const cam = (page: Page): Promise<{ start: number; window: number }> =>
+  page.evaluate(() =>
+    (
+      window as unknown as { __music: { layout(): { start: number; window: number } } }
+    ).__music.layout(),
+  );
 /** The finished piece, all of it in view. */
 async function expectWhole(page: Page): Promise<void> {
   await expect(panel(page)).toHaveAttribute('data-status', 'done');
   expect((await piece(page)).moments).toEqual((await expected(page)).moments);
-  await expect
-    .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.start))
-    .toBeLessThanOrEqual(0.01);
+  await expect.poll(async () => (await cam(page)).start).toBeLessThanOrEqual(0.01);
   const end = (await expected(page)).moments.at(-1)!.at;
-  await expect
-    .poll(() => page.evaluate(() => window.__algorhythms!.store.getState().view.window))
-    .toBeGreaterThan(end);
+  await expect.poll(async () => (await cam(page)).window).toBeGreaterThan(end);
 }
 /** The chip that is on in a question. */
 const chosen = (page: Page, q: string) => page.getByTestId(`compose-${q}`).locator('label.on');
@@ -65,7 +68,7 @@ async function compose(page: Page, seed?: number): Promise<void> {
   await page.getByTestId('compose-run').click();
   await expect(setup(page)).toBeHidden();
   await expect(panel(page)).toBeVisible();
-  await expect(page.getByTestId('inspector')).toBeHidden();
+  await expect(page.getByTestId('music-panel')).toBeHidden();
   await expect(panel(page)).toHaveAttribute('data-status', 'building');
 }
 
@@ -206,7 +209,10 @@ test('Compose for me places moments over time, then shows the full piece', async
       const status =
         document.querySelector('[data-testid="compose-panel"]')?.getAttribute('data-status') ??
         null;
-      out.push({ start: h.frameStats.start, pen: h.compose.pen, detail: h.compose.detail, status });
+      const start = (
+        window as unknown as { __music: { layout(): { start: number } } }
+      ).__music.layout().start;
+      out.push({ start, pen: h.compose.pen, detail: h.compose.detail, status });
       if (status === 'building') requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -224,9 +230,7 @@ test('Compose for me places moments over time, then shows the full piece', async
   expect(seen[3]).toBeLessThan(all);
   expect(await status(page)).toBe('building');
   // The camera follows the composer's pen to the right.
-  await expect
-    .poll(() => page.evaluate(() => window.__algorhythms!.frameStats.start))
-    .toBeGreaterThan(5);
+  await expect.poll(async () => (await cam(page)).start).toBeGreaterThan(5);
   await expect(panel(page)).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
   expect((await piece(page)).moments).toEqual((await expected(page)).moments);
 
@@ -274,12 +278,12 @@ test('Watch the composer unticked opens the full piece; one undo empties back to
   expect(done.title).toBe(want.meta.title);
   expect(done.moments).toEqual(want.moments);
 
-  // The user's own history change closes the panel, and the inspector returns.
+  // The user's own history change closes the compose panel, and the Music panel returns.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await piece(page)).moments.length).toBe(0);
   await expect(panel(page)).toBeHidden();
-  await expect(page.getByTestId('inspector')).toBeVisible();
+  await expect(page.getByTestId('music-panel')).toBeVisible();
   expect((await piece(page)).title).toBe('Untitled');
   expect(await page.evaluate(() => window.__algorhythms!.editor.state.getState().canUndo)).toBe(
     false,
