@@ -656,8 +656,17 @@ Continues E. Spec decisions are in E's table above (rows marked E2).
   - Dragging the song end at Fit rescaled the axis under the pointer, so the end landed seconds away from it. The axis now holds during the drag (`AXIS.hold`).
   - Pinch and ⌘/Ctrl-scroll over the channel names on the board, and Safari's gesture events, zoomed the page. `attachPinchZoom` now takes a target, and the board uses it with its own zoom.
   - The ruler range is stored to the ms (a saved and reopened range reads the same).
-  - The board writes `frameStats.liveSamples` (the old score loop did; a test hook).
+  - The board records `frameStats` (live samples, camera, drawn, frame work and interval) as the old score loop did. `app-perf` now measures the board at 1080p, zoomed in under 5 s so that it pages with the playhead.
   - Poster X/Y/W/H (present since `phase2`): each field built its box from the frame it last showed, and the layout catches up a frame later, so a second field committed within that frame undid the first (X 300 came back as 166). `BoxFields` now builds on its own pending box until the layout catches up.
 - **Poster specs (failing since `phase2`, also when run alone):** `poster-edit` (handles, snap) and `poster-text` read the layout right after a drag or typing, before the last pointer move or keystroke had landed (drags apply on animation frames). A `settle` helper now waits until the layout and handles read the same two frames apart. Both files pass 3× in a row.
 - **Removed:** `tests/e2e/m5-fixture.ts` (its specs went with the old editor).
 - **Not the cut-over:** `mp4-mux` h264 + aac reads 2.069 s for 2 s (one AAC priming frame) on this Mac's Chromium, on `main` too (checked); the spec and the muxer are unchanged since M8.
+- **Status:**
+  - chromium-dev, all but `@perf`: 360 passed, 10 skipped. Three failures: `mp4-mux` (above) and two `poster-edit` tests hit by a machine stall (a 30 s timeout that ran for 2 and 8 minutes, in setup). `poster-edit` then passed 30/30 alone. After the last board change, the Music, loop, compose, app and export-workspace specs passed again (70/70).
+  - Unit tests: 3469 passed. Lint and typecheck pass.
+  - `@perf` (chromium-dev / prod):
+    - app-perf: 16.7 ms median frame interval, 0.9 ms median work.
+    - Time to first sound: 1245 / 488 ms.
+    - edit-latency, prod medians: setPiece chord 11.7 ms, walk 9.4 ms; click chord 22.4 ms, Re-roll 2.4 ms.
+    - Render: ink-24 flush 2.2 ms median.
+    - Stems memory: passed (26 files, 2.28 GB, 122 s).
