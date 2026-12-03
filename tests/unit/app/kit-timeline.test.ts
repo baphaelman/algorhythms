@@ -15,6 +15,7 @@ import {
 import {
   moveSection,
   nameSection,
+  sectionEdit,
   sectionsOf,
   tempoOf,
 } from '../../../src/app/ui/timeline/sections';
@@ -183,7 +184,7 @@ describe('timeline: sections are labelled moments', () => {
     const before = compile(p);
     const t = 0.37;
     expect(p.moments.some((m) => Math.abs(m.at - t) < 1e-3)).toBe(false);
-    const q = nameSection(p, t, 'Intro');
+    const q = sectionEdit(p, before, (mu) => nameSection(mu, t, 'Intro'));
     const added = q.moments.find((m) => m.label === 'Intro')!;
     expect(added).toMatchObject({ type: 'shift', by: 0, section: true });
     const after = compile(q);
@@ -191,24 +192,28 @@ describe('timeline: sections are labelled moments', () => {
     expect(sectionsOf(q, after).find((s) => s.at === t)?.labels).toEqual(['Intro']);
     expect(after.momentSpans.some((s) => s.id === added.id)).toBe(true);
     // Moving and renaming it; an empty name removes the marker.
-    const moved = moveSection(q, [added.id], 2);
+    const ed = (fn: Parameters<typeof sectionEdit>[2]) => sectionEdit(q, after, fn);
+    const moved = ed((mu) => moveSection(mu, t, 2));
     expect(moved.moments.find((m) => m.id === added.id)?.at).toBe(2);
-    expect(nameSection(q, t, 'Verse').moments.find((m) => m.id === added.id)?.label).toBe('Verse');
-    expect(nameSection(q, t, '').moments.some((m) => m.id === added.id)).toBe(false);
+    expect(
+      ed((mu) => nameSection(mu, t, 'Verse')).moments.find((m) => m.id === added.id)?.label,
+    ).toBe('Verse');
+    expect(ed((mu) => nameSection(mu, t, '')).moments.some((m) => m.id === added.id)).toBe(false);
   });
   it('labels a moment starting there, and an empty name keeps the moment', () => {
     const p = piece();
     const host = p.moments.find(
       (m) => !m.muted && !p.moments.some((o) => o.label && Math.abs(o.at - m.at) < 1e-3),
     ) as Moment;
-    const q = nameSection(p, host.at, 'Here');
+    const sc = compile(p);
+    const q = sectionEdit(p, sc, (mu) => nameSection(mu, host.at, 'Here'));
     const labelled = q.moments.filter((m) => m.label === 'Here');
     expect(labelled).toHaveLength(1);
     expect(q.moments).toHaveLength(p.moments.length);
-    const r = nameSection(q, host.at, '', labelled[0].id);
+    const r = sectionEdit(q, compile(q), (mu) => nameSection(mu, host.at, '', labelled[0].id));
     expect(r.moments).toHaveLength(p.moments.length);
     expect(r.moments.find((m) => m.id === labelled[0].id)?.label).toBeUndefined();
-    expect(nameSection(p, host.at, '')).toBe(p);
+    expect(sectionEdit(p, sc, (mu) => nameSection(mu, host.at, ''))).toBe(p);
   });
   it('reads the tempo grid', () => {
     const p = piece();

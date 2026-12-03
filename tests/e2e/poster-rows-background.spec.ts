@@ -79,9 +79,9 @@ test('rows by sections with edited row labels survive a reload and a share link'
   expect(doc.rowsBy).toBe('sections');
 
   // Undo takes the last change back, redo restores it.
-  await workspace(page).getByTestId('undo').click();
+  await page.getByTestId('undo').click();
   await expect(page.getByTestId('organize-newrow-2')).toBeChecked();
-  await workspace(page).getByTestId('redo').click();
+  await page.getByTestId('redo').click();
   await expect(page.getByTestId('organize-newrow-2')).not.toBeChecked();
 
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#p=2\./);
@@ -207,9 +207,9 @@ test('a placed gradient and a picture show on the artboard and in the PNG; links
   await expect.poll(() => artboardAt(page, 0.003, 0.997).then(reddish)).toBe(true);
 
   // Dimming is one undo step; redo puts it back.
-  await workspace(page).getByTestId('undo').click();
+  await page.getByTestId('undo').click();
   await expect.poll(async () => (await posterOf(page)).picture.dim).toBeUndefined();
-  await workspace(page).getByTestId('redo').click();
+  await page.getByTestId('redo').click();
   await expect.poll(async () => (await posterOf(page)).picture.dim).toBe(1);
 
   // A reload keeps the picture: the address has none, the tab's saved piece has it.

@@ -124,8 +124,9 @@ async function selectBackground(page: Page): Promise<void> {
     .toEqual({ kind: 'background' });
 }
 
-const undo = (page: Page) => workspace(page).getByTestId('undo').click();
-const redo = (page: Page) => workspace(page).getByTestId('redo').click();
+// Undo and Redo are on the top bar (phase 2), on every screen.
+const undo = (page: Page) => page.getByTestId('undo').click();
+const redo = (page: Page) => page.getByTestId('redo').click();
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name.endsWith('-prod'), 'editing: once per engine');

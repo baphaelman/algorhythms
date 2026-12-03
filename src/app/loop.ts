@@ -9,6 +9,7 @@
  * a pan, a resize, a theme change), so a paused player costs nothing.
  */
 
+import { keyLabel } from './music/theory';
 import { activeAt, keyAt } from '../core/query';
 import type { CompiledScore, MomentId, Piece, Seconds } from '../core/types';
 import {
@@ -20,7 +21,6 @@ import {
   followStart,
   formatTime,
   hoverLabel,
-  keyName,
   nearestLine,
   supportsOklch,
   tokensOf,
@@ -357,7 +357,7 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
       const active = activeAt(compiled, t).length;
       writeText(
         live.status,
-        `${keyName(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} lines`,
+        `${keyLabel(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} lines`,
       );
     }
     if (frameStats.enabled) {

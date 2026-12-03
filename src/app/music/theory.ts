@@ -60,6 +60,8 @@ export function spell(pc: number, k: Key): string {
   return LETTERS[L] + (acc > 0 ? '♯'.repeat(acc) : '♭'.repeat(-acc));
 }
 export const keyName = (k: Key): string => `${spell(tonicPc(k), k)} ${scaleLabel(k)}`;
+/** The key for a readout: spelled with ♭ / ♯ (uppercase CSS leaves them alone), "E♭ lydian". */
+export const keyLabel = (k: Key): string => keyName(k).replace(/-/g, ' ');
 const TONIC_MAJ: PitchClass[] = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const TONIC_MIN: PitchClass[] = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
 /** The tonic's name for a pitch class, by the key's kind (minor-type keys take C♯, G♯). */

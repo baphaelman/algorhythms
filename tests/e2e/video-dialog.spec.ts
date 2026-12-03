@@ -1048,7 +1048,8 @@ test('Window: the editor’s zoom is a tick the slider snaps to when dragged clo
   const on = await windowState(page);
   expect(on.value).toBe(on.tick);
 
-  // A pointer drag near the tick snaps too; dragged far it stays free.
+  // A pointer drag near the tick snaps too; dragged far it stays free. (The panel scrolls.)
+  await slider.scrollIntoViewIfNeeded();
   const sb = (await slider.boundingBox())!;
   const y = sb.y + sb.height / 2;
   const xAt = (v: number) => sb.x + 8 + (sb.width - 16) * (v / 1000);

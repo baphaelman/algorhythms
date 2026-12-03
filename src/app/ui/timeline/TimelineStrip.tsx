@@ -13,7 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyAt } from '../../../core/query';
-import { keyName } from '../../../render/hud';
+import { keyLabel } from '../../music/theory';
 import { edit } from '../../editor/history';
 import { selectSection, useScreenSync } from '../../screen-sync';
 import { currentTime, loopDraft, loopRegion, seekTo, setLoop, usePlayer } from '../../store';
@@ -31,7 +31,14 @@ import {
   type StripColors,
 } from './draw';
 import { linearAxis, snapTime, timeLabel, type Axis, type Tempo } from './layout';
-import { moveSection, nameSection, sectionsOf, tempoOf, type Section } from './sections';
+import {
+  moveSection,
+  nameSection,
+  sectionEdit,
+  sectionsOf,
+  tempoOf,
+  type Section,
+} from './sections';
 import './timeline.css';
 
 /** What a row draws with. */
@@ -71,6 +78,9 @@ export interface StripRow {
   down?: (hit: Hit, e: PointerEvent, api: StripApi) => boolean;
 }
 
+/** The current compiled score (section edits read it for the Music model). */
+const scoreNow = () => usePlayer.getState().compiled;
+
 /** Ruler band heights (px): the ruler line and the sections row. */
 export const BAND = { ruler: 13, sections: 15 } as const;
 export const GUTTER = 76;
@@ -97,7 +107,7 @@ function keyMarks(): KeyMark[] {
     out.push({
       t,
       id: m?.id ?? null,
-      tip: `Key ${keyName(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
+      tip: `Key ${keyLabel(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
     });
   }
   return out;
@@ -127,7 +137,7 @@ function askName(host: HTMLElement, x: number, t: number, s?: Section): void {
     inp.remove();
     if (!ok) return;
     const changed = edit(
-      (p) => nameSection(p, t, v, s?.ids[0]),
+      (p) => sectionEdit(p, scoreNow(), (mu) => nameSection(mu, t, v, s?.ids[0])),
       v.trim() ? 'Name section' : 'Remove section',
     );
     if (changed || s) selectSection(v.trim() ? t : null);
@@ -407,7 +417,10 @@ export function TimelineStrip({
                 seek(s.at);
                 return;
               }
-              edit((p) => moveSection(p, s.ids, to), 'Move section');
+              edit(
+                (p) => sectionEdit(p, scoreNow(), (mu) => moveSection(mu, s.at, to)),
+                'Move section',
+              );
             },
           );
           return;

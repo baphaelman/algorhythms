@@ -51,4 +51,14 @@ export {
   type Tempo,
   type TimelineBlock,
 } from './layout';
-export { isMarker, moveSection, nameSection, sectionsOf, tempoOf, type Section } from './sections';
+export {
+  isMarker,
+  moveSection,
+  nameSection,
+  removeSection,
+  sectionEdit,
+  sectionsOf,
+  snapSection,
+  tempoOf,
+  type Section,
+} from './sections';

@@ -44,6 +44,9 @@ import { presetOf } from '../youtube-preset';
 import { CameraField, KeyButtons, KeyMarkers, useCameraKeys } from './CameraKeys';
 import { RunStatus, SectionField, VideoLookRows } from './ExportFields';
 import { VideoPreview } from './VideoPreview';
+import { TimelineStrip, type Axis, type StripRow } from './timeline';
+import { channelsOf } from '../music';
+import { selectChannel, useScreenSync } from '../screen-sync';
 import { fullscreenFromWorkspace } from './watch-fullscreen';
 import { canFullscreen, workspaceFullscreenKey } from '../fullscreen';
 import { WatchView, watchPlayPause } from './WatchView';
@@ -432,9 +435,11 @@ function VideoOptions({
           Audio is Opus here (no AAC encoder).
         </small>
       )}
+      <SectionField form={form} disabled={disabled} timeline only="choice" />
       <div className="ws-group ws-camera" data-testid="video-camera">
         <FrameFields disabled={disabled} />
         <CameraField value={camera} poster={poster} disabled={disabled} ctl={cameraCtl} />
+        {form.videoCamera === 'keys' && <KeyButtons disabled={disabled} ctl={cameraCtl} />}
         {shown.videoCamera === 'follow' && (
           <WindowField form={shown} duration={duration} poster={poster} disabled={disabled} />
         )}
@@ -478,13 +483,19 @@ function selectCard(card: 'opening' | 'ending' | null): void {
   });
 }
 
+/** Where `ax` puts the span [a, b], as a DOM row's left and width (px). */
+function across(ax: Axis, a: number, b: number): CSSProperties {
+  const l = ax.X(a);
+  return { position: 'absolute', top: 0, bottom: 0, left: l, width: Math.max(0, ax.X(b) - l) };
+}
+
 /**
- * The video's own clock as cards: the opening (lead-in, title), the music (the section) and the
- * ending (end card, ring-out), each as wide as it lasts. A card moves the preview to its start;
- * the opening and ending are selected (their settings show in the right panel); + Opening and
- * + Ending select them too.
+ * The video's own clock as cards under its section: the opening (lead-in, title), the music (the
+ * section) and the ending (end card, ring-out), each as wide as it lasts within the section's
+ * place on the strip. A card moves the preview to its start; the opening and ending are selected
+ * (their settings show in the right panel); + Opening and + Ending select them too.
  */
-function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null }) {
+function Cards({ form, runtime }: { form: ExportForm; runtime: Runtime | null }) {
   const compiled = usePlayer((s) => s.compiled);
   const selected = useExportUi((s) => s.videoCard);
   const clock = useMemo(
@@ -502,75 +513,163 @@ function CardsRow({ form, runtime }: { form: ExportForm; runtime: Runtime | null
   ];
   const len = (a: number, b: number) => Math.max(0, b - a);
   return (
-    <div className="timeline-row" data-testid="timeline-cards">
-      <span className="timeline-label">Video</span>
-      <div className="timeline-cards">
-        {items.map((c, i) =>
-          c === null ? (
-            <button
-              key={i === 0 ? 'add-opening' : 'add-ending'}
-              type="button"
-              className="timeline-card add"
-              data-testid={i === 0 ? 'card-add-opening' : 'card-add-ending'}
-              title={i === 0 ? 'Add an opening' : 'Add an ending'}
-              aria-pressed={selected === (i === 0 ? 'opening' : 'ending')}
-              onClick={() => selectCard(i === 0 ? 'opening' : 'ending')}
-            >
-              {i === 0 ? '+ Opening' : '+ Ending'}
-            </button>
-          ) : (
-            <button
-              key={c.id}
-              type="button"
-              className={`timeline-card ${c.id}`}
-              data-testid={`card-${c.id}`}
-              style={{ flexGrow: Math.max(0.0001, len(c.start, c.end)) }}
-              title={`${c.label}: ${formatTime(len(c.start, c.end))}`}
-              aria-pressed={c.id === 'music' ? undefined : selected === c.id}
-              onClick={() => {
-                scrubPreview(c.start);
-                selectCard(c.id === 'music' ? null : c.id);
-              }}
-            >
-              <span>{c.label}</span>
-              <small>{formatTime(len(c.start, c.end))}</small>
-            </button>
-          ),
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Camera keys on the timeline (Keys), across the section's range only: keys outside the section
- * aren't on it, and a key stays inside it (as the old dialog's markers under its slider).
- */
-function KeysRow({ form, disabled }: { form: ExportForm; disabled: boolean }) {
-  usePlayer((s) => s.compiled.duration);
-  const keys = form.videoCamera === 'keys';
-  const span = sectionNow(form);
-  return (
-    <div className="timeline-row" data-testid="timeline-keys">
-      <span className="timeline-label">Keys</span>
-      {keys ? (
-        <div className="timeline-keys">
-          <div className="timeline-lane">
-            <KeyMarkers from={span.start} to={span.end} disabled={disabled} ctl={cameraCtl} />
-          </div>
-          <KeyButtons disabled={disabled} ctl={cameraCtl} />
-        </div>
-      ) : (
-        <small className="export-hint timeline-note">
-          Choose Keys under Camera to place camera keys here.
-        </small>
+    <div className="timeline-cards" data-testid="timeline-cards">
+      {items.map((c, i) =>
+        c === null ? (
+          <button
+            key={i === 0 ? 'add-opening' : 'add-ending'}
+            type="button"
+            className="timeline-card add"
+            data-testid={i === 0 ? 'card-add-opening' : 'card-add-ending'}
+            title={i === 0 ? 'Add an opening' : 'Add an ending'}
+            aria-pressed={selected === (i === 0 ? 'opening' : 'ending')}
+            onClick={() => selectCard(i === 0 ? 'opening' : 'ending')}
+          >
+            {i === 0 ? '+ Open' : '+ End'}
+          </button>
+        ) : (
+          <button
+            key={c.id}
+            type="button"
+            className={`timeline-card ${c.id}`}
+            data-testid={`card-${c.id}`}
+            style={{ flexGrow: Math.max(0.0001, len(c.start, c.end)) }}
+            title={`${c.label}: ${formatTime(len(c.start, c.end))}`}
+            aria-pressed={c.id === 'music' ? undefined : selected === c.id}
+            onClick={() => {
+              scrubPreview(c.start);
+              selectCard(c.id === 'music' ? null : c.id);
+            }}
+          >
+            <span>{c.label}</span>
+            <small>{formatTime(len(c.start, c.end))}</small>
+          </button>
+        ),
       )}
     </div>
   );
 }
 
-/** The bottom panel: the timeline, then the export's status and Export MP4. */
-function VideoTimeline({
+/** The preview's time on the strip's playhead (the video clock, kept on the piece's axis). */
+const previewTime = () => Math.max(0, useVideoClock.getState().t);
+
+/**
+ * The timeline strip on Video (phase 2): the shared ruler band, then the video's rows: its
+ * section (the range with draggable ends; a press moves the preview), its cards (opening, music,
+ * ending) and the camera keys across the section.
+ */
+function VideoStrip({
+  form,
+  runtime,
+  disabled,
+}: {
+  form: ExportForm;
+  runtime: Runtime | null;
+  disabled: boolean;
+}) {
+  usePlayer((s) => s.compiled.duration);
+  const span = sectionNow(form);
+  const keys = form.videoCamera === 'keys';
+  const rows: StripRow[] = [
+    {
+      id: 'video',
+      height: 26,
+      gutter: ['VIDEO'],
+      dom: (ax) => (
+        <div style={across(ax, 0, ax.T(ax.x1))}>
+          <SectionField form={form} disabled={disabled} timeline only="track" />
+        </div>
+      ),
+    },
+    {
+      id: 'cards',
+      height: 22,
+      gutter: ['CARDS'],
+      dom: (ax) => (
+        <div style={across(ax, span.start, span.end)}>
+          <Cards form={form} runtime={runtime} />
+        </div>
+      ),
+    },
+    {
+      id: 'camera',
+      height: 18,
+      gutter: ['CAMERA'],
+      dom: (ax) =>
+        keys ? (
+          <div
+            className="timeline-keys"
+            data-testid="timeline-keys"
+            style={across(ax, span.start, span.end)}
+          >
+            <KeyMarkers from={span.start} to={span.end} disabled={disabled} ctl={cameraCtl} />
+          </div>
+        ) : (
+          <div
+            className="timeline-keys off"
+            data-testid="timeline-keys"
+            style={across(ax, 0, ax.T(ax.x1))}
+          >
+            <small className="timeline-note">
+              Choose Keys under Camera to place camera keys here.
+            </small>
+          </div>
+        ),
+    },
+  ];
+  return (
+    <TimelineStrip
+      id="video"
+      label="Timeline: ruler, sections, the video's section, cards and camera keys"
+      testId="video-strip"
+      rows={rows}
+      cover={span}
+      time={previewTime}
+    />
+  );
+}
+
+/**
+ * The channels (phase 2), at the left: a click selects one on every screen, and the preview lights
+ * its lines (again: none). Colours as on Poster and Music.
+ */
+function ChannelsColumn() {
+  const piece = usePlayer((s) => s.piece);
+  const channel = useScreenSync((s) => s.channel);
+  const channels = useMemo(() => channelsOf(piece), [piece]);
+  return (
+    <aside className="ws-layers-col ws-channels" aria-label="Channels" data-testid="video-channels">
+      <div className="ws-layers">
+        <h4 className="ws-layers-head">Channels</h4>
+        <ul>
+          {channels.map((c) => {
+            const on = channel === c.part;
+            return (
+              <li key={c.part} className="ws-layer" data-testid="video-channel" data-part={c.part}>
+                <span className={on ? 'ws-layer-row on' : 'ws-layer-row'}>
+                  <i className="ws-swatch" style={{ background: c.color }} />
+                  <button
+                    type="button"
+                    className="ws-layer-name"
+                    aria-pressed={on}
+                    title={on ? 'Light no channel' : `Light ${c.name} in the preview`}
+                    onClick={() => selectChannel(on ? null : c.part)}
+                  >
+                    {c.name}
+                  </button>
+                  <small>{c.voices.length}</small>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
+/** The panel's foot: the export's status and Export MP4. */
+function VideoFoot({
   form,
   runtime,
   support,
@@ -589,59 +688,54 @@ function VideoTimeline({
   );
   const toDisk = runtime?.canSaveToDisk() === true;
   return (
-    <section className="ws-bottom export-panel video-timeline" aria-label="Timeline">
-      <SectionField form={form} disabled={running} timeline />
-      <KeysRow form={form} disabled={running} />
-      <CardsRow form={form} runtime={runtime} />
-      <div className="ws-foot timeline-foot">
-        <RunStatus run={run}>
-          {runtime && support === null && (
-            <p className="export-size" data-testid="export-codec">
-              Checking this browser’s video encoders…
-            </p>
-          )}
-          {support?.ok === true && (
-            <p className="export-size" data-testid="export-codec">
-              {codecLabel(support.video, support.audio)}
-            </p>
-          )}
-          {support?.ok === false && (
-            <p className="export-warn" role="alert" data-testid="export-unsupported">
-              {support.reason}
-            </p>
-          )}
-          {estimate && support?.ok !== false && (
-            <p className="export-size" data-testid="export-size">
-              Up to {formatBytes(estimate.bytes)}
-            </p>
-          )}
-          {estimate?.large && support?.ok !== false && (
-            <p className="export-warn" role="alert" data-testid="export-large">
-              This export is large (over 1 GB).{' '}
-              {toDisk
-                ? 'It will be written straight to the file you pick, so memory stays low.'
-                : 'This browser keeps the whole video in memory until it is saved. 720p or 30 fps make it smaller, or use Chrome or Edge to save straight to disk.'}
-            </p>
-          )}
-        </RunStatus>
-        <div className="dialog-actions">
-          {running && (
-            <button type="button" data-testid="export-cancel" onClick={cancelExport}>
-              Cancel export
-            </button>
-          )}
-          <button
-            type="button"
-            className="primary"
-            disabled={running || !runtime || support?.ok !== true}
-            data-testid="export-run"
-            onClick={startExport}
-          >
-            {RUN_LABEL.video}
+    <div className="ws-foot">
+      <RunStatus run={run}>
+        {runtime && support === null && (
+          <p className="export-size" data-testid="export-codec">
+            Checking this browser’s video encoders…
+          </p>
+        )}
+        {support?.ok === true && (
+          <p className="export-size" data-testid="export-codec">
+            {codecLabel(support.video, support.audio)}
+          </p>
+        )}
+        {support?.ok === false && (
+          <p className="export-warn" role="alert" data-testid="export-unsupported">
+            {support.reason}
+          </p>
+        )}
+        {estimate && support?.ok !== false && (
+          <p className="export-size" data-testid="export-size">
+            Up to {formatBytes(estimate.bytes)}
+          </p>
+        )}
+        {estimate?.large && support?.ok !== false && (
+          <p className="export-warn" role="alert" data-testid="export-large">
+            This export is large (over 1 GB).{' '}
+            {toDisk
+              ? 'It will be written straight to the file you pick, so memory stays low.'
+              : 'This browser keeps the whole video in memory until it is saved. 720p or 30 fps make it smaller, or use Chrome or Edge to save straight to disk.'}
+          </p>
+        )}
+      </RunStatus>
+      <div className="dialog-actions">
+        {running && (
+          <button type="button" data-testid="export-cancel" onClick={cancelExport}>
+            Cancel export
           </button>
-        </div>
+        )}
+        <button
+          type="button"
+          className="primary"
+          disabled={running || !runtime || support?.ok !== true}
+          data-testid="export-run"
+          onClick={startExport}
+        >
+          {RUN_LABEL.video}
+        </button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -730,10 +824,14 @@ export function VideoWorkspace() {
         <VideoPreview form={form} runtime={runtime} disabled={running} watch={watch} />
         {watch && <WatchView form={form} runtime={runtime} stage={stage} />}
       </section>
+      <div className="ws-strip export-panel video-timeline">
+        <VideoStrip form={form} runtime={runtime} disabled={running} />
+      </div>
       <aside className="ws-side export-panel" aria-label="Video options">
         <VideoOptions form={form} runtime={runtime} support={support} disabled={running} />
+        <VideoFoot form={form} runtime={runtime} support={support} />
       </aside>
-      <VideoTimeline form={form} runtime={runtime} support={support} />
+      <ChannelsColumn />
     </main>
   );
 }

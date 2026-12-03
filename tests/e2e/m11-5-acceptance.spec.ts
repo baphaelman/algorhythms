@@ -179,14 +179,15 @@ test('Tab: the Section, then each key in time order, then + Key and Delete', asy
   await openVideo(page);
   await expect(markers(page)).toHaveCount(4);
   await markers(page).nth(1).click();
-  // M15: the keys are on the timeline, after the Section's controls.
-  await dialog(page).getByTestId('export-section').locator('input:checked').focus();
+  // Phase 2: the keys are on the strip's Camera row (after the preview's playhead and the cards);
+  // + Key and Delete are in the panel, under Camera.
+  await page.getByTestId('timeline-playhead').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const onKey = () =>
     page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid === 'camera-key');
   for (let i = 0; i < 12 && !(await onKey()); i++) await page.keyboard.press(tab);
   const seen: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     if (i > 0) await page.keyboard.press(tab);
     seen.push(
       await page.evaluate(() => {
@@ -195,14 +196,12 @@ test('Tab: the Section, then each key in time order, then + Key and Delete', asy
       }),
     );
   }
-  expect(seen).toEqual([
-    'key 0.000',
-    'key 20.000',
-    'key 40.000',
-    'key 70.000',
-    'camera-key-add',
-    'camera-key-delete',
-  ]);
+  expect(seen).toEqual(['key 0.000', 'key 20.000', 'key 40.000', 'key 70.000']);
+  const at = () => page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid);
+  for (let i = 0; i < 40 && (await at()) !== 'camera-key-add'; i++) await page.keyboard.press(tab);
+  expect(await at()).toBe('camera-key-add');
+  await page.keyboard.press(tab);
+  expect(await at()).toBe('camera-key-delete');
   // Escape from a marker leaves it, then the workspace; focus back on Menu.
   await markers(page).first().focus();
   await escapeOut(page);

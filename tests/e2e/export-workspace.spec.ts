@@ -81,7 +81,8 @@ test('Menu → Export opens the poster workspace; Back to music keeps the playhe
 
   await backToMusic(page);
   await expect(page.getByTestId('timeline')).toBeVisible();
-  await expect(page.getByTestId('menu-button')).toBeFocused();
+  // The top bar's MUSIC, pressed to leave, keeps focus (Escape returns it to Menu).
+  await expect(page.getByTestId('screen-music')).toBeFocused();
   const after = await view(page);
   expect(after.window).toBe(before.window);
   expect(after.text).toBe(before.text);
