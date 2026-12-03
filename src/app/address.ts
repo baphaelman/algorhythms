@@ -4,9 +4,10 @@
  * `startPersistence` and before `startPlayer`.
  */
 
+import type { Piece } from '../core/types';
 import { AddressBar, writeRecord } from './address-rules';
 import { usePersist } from './persist';
-import { encodePiecePayload } from './share';
+import { encodePiecePayload, shareablePiece } from './share';
 import { loadInfo, openAddress, usePlayer } from './store';
 
 function idle(fn: () => void): void {
@@ -40,7 +41,17 @@ export function startAddressBar(): AddressBar {
     encode: encodePiecePayload,
     write,
     current: () => location.hash,
-    remember: (rec) => writeRecord(session(), rec),
+    remember: (rec) => {
+      const s = session();
+      if (writeRecord(s, rec) || rec.pending === undefined) return;
+      // Too big for the tab's storage (a poster picture): as in the link, the picture comes back
+      // from My pieces.
+      writeRecord(s, {
+        ...rec,
+        pending: shareablePiece(rec.pending as Piece),
+        pictureFromEntry: true,
+      });
+    },
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     idle,
@@ -59,6 +70,10 @@ export function startAddressBar(): AddressBar {
   });
   usePersist.subscribe((s, p) => {
     if (s.current !== p.current) b.entryChanged(s.current);
+  });
+  window.addEventListener('pagehide', () => b.flush());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') b.flush();
   });
   window.addEventListener('hashchange', () => {
     const hash = location.hash;

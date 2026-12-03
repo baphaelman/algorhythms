@@ -19,6 +19,8 @@ import {
   deleteBlock,
   deleteRange,
   derive,
+  grewNotice,
+  grownEnd,
   hasDerived,
   pasteRange,
   pastedSpan,
@@ -62,16 +64,31 @@ function derived(p: Piece): Piece {
  */
 export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string | null {
   let made = '';
+  let before: Piece | null = null;
   const changed = edit((p) => {
     const { compiled } = usePlayer.getState();
     const r = f(musicModel(p, compiled).mu);
     let next = isMade(r) ? ((made = r.id), r.piece) : r;
     if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
+    before = p;
     next = derived(next);
     return next;
   }, label);
-  if (changed) announceEdit(label, made);
+  if (changed) {
+    announceEdit(label, made);
+    if (before) noticeGrowth(before);
+  }
   return changed ? made : null;
+}
+
+/**
+ * The hint line says so when history grew the song past `before`'s end (a moment now starts at
+ * or past it; `followContent`). An edit that set the length itself says nothing.
+ */
+function noticeGrowth(before: Piece, setsEnd = false): void {
+  const now = usePlayer.getState().piece;
+  if (setsEnd || grownEnd(before, { ...now, end: before.end }) === null) return;
+  if ((now.end.at ?? 0) > (before.end.at ?? Infinity)) musicNotice(grewNotice(now));
 }
 
 /**
@@ -84,17 +101,20 @@ export function musicDrag(label: string): {
   cancel: () => void;
 } {
   const mu0 = currentMusic();
+  let setsEnd = false;
   beginGesture(label);
   return {
     update: (f) => {
       const r = f(mu0);
       let next = isMade(r) ? r.piece : r;
+      setsEnd = next.end.at !== mu0.piece.end.at;
       next = derived(next);
       updateGesture(() => next);
     },
     end: () => {
       endGesture();
       announceEdit(label, '');
+      noticeGrowth(mu0.piece, setsEnd);
     },
     cancel: cancelGesture,
   };
@@ -121,6 +141,13 @@ export function spanWords(a: number, b: number, part: string | null | undefined)
   const n = bs ? (b - a) / bs : 0;
   const len = bs ? `${num(n)} bar${Math.abs(n - 1) < 1e-3 ? '' : 's'}` : `${num(b - a)} s`;
   return `${len} of ${typeof part === 'string' ? channelName(part) : 'the song'}`;
+}
+/** The song's length: "18 bars", or "24.5 s" without a tempo. */
+function songLength(): string {
+  const p = usePlayer.getState().piece;
+  const e = p.end.at ?? 0;
+  const bs = barSec(p);
+  return bs ? `${Math.round(e / bs)} bars` : `${num(e)} s`;
 }
 /** Shows and announces what a span action did. */
 function told(text: string): void {
@@ -167,7 +194,14 @@ export const musicActions = {
       return;
     }
     if (op === 'delete' && part === null) {
-      if (musicEdit('Delete span', (x) => deleteRange(x, a, b)) !== null) selectMusic(null);
+      const e0 = usePlayer.getState().piece.end.at;
+      if (musicEdit('Delete span', (x) => deleteRange(x, a, b)) !== null) {
+        selectMusic(null);
+        const e1 = usePlayer.getState().piece.end.at;
+        if (typeof e0 === 'number' && typeof e1 === 'number' && e1 < e0 - 1e-3) {
+          told(`Deleted ${spanWords(a, b, null)}. Song now ${songLength()}`);
+        }
+      }
       return;
     }
     if (musicEdit('Clear span', (x) => clearRange(x, a, b, part)) !== null) {

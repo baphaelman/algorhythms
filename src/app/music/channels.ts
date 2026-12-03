@@ -1,7 +1,7 @@
 // Channels (= parts): + Channel, rename, lines, sound and mix settings, mute / solo, remove.
 import type { Moment, Piece, VoiceDef, VoiceSelector } from '../../core/types';
 import { apply, applyMade, partVoices, singlePart, type Made, type Music } from './context';
-import { chordMoment } from './chords';
+import { chordMoment, joinGroup } from './chords';
 import { ensureVoices, uniqueVoiceId } from './melody';
 
 export interface ChannelKind {
@@ -65,12 +65,11 @@ export const addChannel = (mu: Music, kind: string): Made =>
     }
     if (!k.melody) {
       const song = d.model.strips.find((s) => s.id === 'song');
-      for (const b of song?.blocks ?? []) {
+      for (const [i, b] of (song?.blocks ?? []).entries()) {
         const gid = b.m.songChord;
         const sym = b.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
         if (!gid || !sym) continue;
-        const count = k.lines > 1 ? Math.min(k.lines, 4) : 1;
-        p.moments.push(chordMoment(p, d.id(), b.at, name, sym, count, gid));
+        p.moments.push(chordMoment(p, d.id(), b.at, name, sym, joinGroup(p, name, b.m, gid, i)));
       }
     }
     return name;

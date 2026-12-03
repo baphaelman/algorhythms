@@ -143,6 +143,17 @@ describe('the per-tab record', () => {
     expect(readRecord(throwing)).toBeNull();
     expect(() => writeRecord(throwing, { hash: '#a', entry: null })).not.toThrow();
     expect(readRecord(undefined)).toBeNull();
+    expect(
+      writeRecord(s, { hash: '#p=x', entry: null, pending: { t: 'P' }, pictureFromEntry: true }),
+    ).toBe(true);
+    expect(readRecord(s)).toEqual({
+      hash: '#p=x',
+      entry: null,
+      pending: { t: 'P' },
+      pictureFromEntry: true,
+    });
+    expect(writeRecord(throwing, { hash: '#a', entry: null })).toBe(false);
+    expect(writeRecord(undefined, { hash: '#a', entry: null })).toBe(false);
   });
 
   it('matches only this tab’s own URL', () => {
@@ -251,6 +262,49 @@ describe('AddressBar', () => {
     expect(writes).toEqual(['#p=shared']);
     expect(encodes).toEqual([]);
     expect(records).toEqual([{ hash: '#p=shared', entry: null }]);
+  });
+
+  it('hiding mid-debounce puts the edit in the record; once encoded, the record drops it', async () => {
+    bar.loaded(piece('Kite Day'), { example: 'kite-day', entry: null });
+    bar.flush();
+    expect(records).toEqual([{ hash: '#kite-day', entry: null }]);
+    bar.edited(piece('Kite Day 2'), 'e1');
+    await vi.advanceTimersByTimeAsync(100);
+    bar.flush();
+    expect(hash).toBe('#kite-day');
+    expect(records.at(-1)).toEqual({
+      hash: '#kite-day',
+      entry: 'e1',
+      pending: piece('Kite Day 2'),
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(records.at(-1)).toEqual({ hash: '#p=2.Kite Day 2', entry: 'e1' });
+    const n = records.length;
+    bar.flush();
+    expect(records).toHaveLength(n);
+  });
+
+  it('flush stores the edit also while its encode is in flight', async () => {
+    let done: (v: string) => void = () => undefined;
+    const recs: AddressRecord[] = [];
+    let h = '#p=old';
+    const b = new AddressBar({
+      encode: () => new Promise((r) => (done = r)),
+      write: (x) => void (h = x),
+      current: () => h,
+      remember: (r) => void recs.push(r),
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+      idle: (fn) => void setTimeout(fn, 0),
+    });
+    b.loaded(piece('S'), { fromUrl: true, entry: 'e2' });
+    b.edited(piece('S2'), 'e2');
+    await vi.advanceTimersByTimeAsync(500); // encoding
+    b.flush();
+    expect(recs.at(-1)).toEqual({ hash: '#p=old', entry: 'e2', pending: piece('S2') });
+    done('2.S2');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(recs.at(-1)).toEqual({ hash: '#p=2.S2', entry: 'e2' });
   });
 
   it('only its own fragment is ignored on hashchange', () => {

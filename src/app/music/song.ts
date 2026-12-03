@@ -50,6 +50,54 @@ export const setEnd = (mu: Music, at: Seconds): Piece =>
   apply(mu, (d) => {
     d.p.end = { ...d.p.end, at: Math.max(0.5, at) };
   });
+/** Times are stored to the millisecond (core/canonical.ts). */
+const EPS = 1e-3;
+const round3 = (t: Seconds): Seconds => Math.round(t * 1000) / 1000;
+/** Derived moments follow their source (drum pulses, melody copies): they never place time. */
+const derivedMoment = (m: Piece['moments'][number]): boolean =>
+  m.drums !== undefined || (m.type === 'tune' && !!m.copy);
+
+/**
+ * The end an edit grows the song to (phase 2 H1, B4): the length changes only when the user sets
+ * it, or when the edit puts a moment's start (a new moment, or one it moved) at or past the end.
+ * Then the song runs to the next whole bar after the latest such start (2 s after it without a
+ * tempo). Moments that only run past the end never extend it. Null when the end stays: an
+ * automatic end, an edit that set `end.at` itself, or no moment placed at the end.
+ */
+export function grownEnd(before: Piece, after: Piece): Seconds | null {
+  const e = before.end.at;
+  const e1 = after.end.at;
+  // (an edit returns its piece canonical: an end it kept may come back rounded to the ms)
+  if (typeof e !== 'number' || typeof e1 !== 'number' || Math.abs(e1 - e) > EPS) return null;
+  if (after === before) return null;
+  const was = new Map(before.moments.map((m) => [m.id, m.at]));
+  let last = -Infinity;
+  for (const m of after.moments) {
+    if (derivedMoment(m) || m.at < e - EPS) continue;
+    const at0 = was.get(m.id);
+    if (at0 !== undefined && Math.abs(at0 - m.at) < EPS) continue;
+    last = Math.max(last, m.at);
+  }
+  if (last === -Infinity) return null;
+  const bar = hasTempo(after) ? barSec(after) : 0;
+  // (a start on a bar line is stored to the ms, so it may sit just under it)
+  const to = bar > 0 ? (Math.floor((last + EPS) / bar) + 1) * bar : last + 2;
+  return Math.max(e1, round3(to));
+}
+/** `after` with its end grown as `grownEnd` says (the same object when it stays). */
+export function fitEnd(before: Piece, after: Piece): Piece {
+  const to = grownEnd(before, after);
+  return to === null || to <= (after.end.at ?? 0)
+    ? after
+    : { ...after, end: { ...after.end, at: to } };
+}
+/** The notice for a song an edit grew: "Song now 20 bars: a moment starts at its end". */
+export function grewNotice(p: Piece): string {
+  const e = typeof p.end.at === 'number' ? p.end.at : 0;
+  const len = hasTempo(p) ? `${Math.round(e / barSec(p))} bars` : `${Math.round(e * 10) / 10} s`;
+  return `Song now ${len}: a moment starts at its end`;
+}
+
 /** The song's length in bars (rounded) or seconds. */
 export function lengthOf(mu: Music): number {
   const e = songEnd(mu.piece, mu.score);

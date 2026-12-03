@@ -11,6 +11,7 @@ import {
   copyMelodyNotes,
   copyRange,
   emptySong,
+  fitEnd,
   layStroke,
   music,
   pasteRange,
@@ -127,9 +128,10 @@ describe('a range on one channel', () => {
     expect(notesOn(mu, 'Bells').map((n) => n[0])).toEqual([0, 4, 8]);
     expect(mu.piece.end.at).toBe(end0);
     expect(mu.model.strips[0]!.blocks.map((b) => +(b.at / BAR).toFixed(3))).toEqual([0, 1]);
-    // past the song's end: the song grows to hold it
-    mu = step(repeatRange(mu, 0, 8 * BAR, 'Bells'));
-    expect(mu.piece.end.at).toBeCloseTo(16 * BAR, 2);
+    // past the song's end: the model keeps the length (history's followContent grows it, H1)
+    const past = repeatRange(mu, 0, 8 * BAR, 'Bells');
+    expect(past.end.at).toBe(end0);
+    expect(fitEnd(mu.piece, past).end.at).toBeCloseTo(9 * BAR, 2);
   });
 
   it('clear on a channel empties only that channel', () => {

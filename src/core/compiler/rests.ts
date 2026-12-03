@@ -44,9 +44,11 @@ export function cutRests(
       if (r.from < cur.born || r.from >= died) continue;
       const room = Number.isFinite(r.to) ? (r.to - r.from) / 2 : Infinity;
       const fade = Math.min(r.out, room, died - r.from);
-      if (r.from > cur.born && fade > 0) {
+      // A rest with no room (the next note comes in at its start: a tune starting where the last
+      // one's notes end) or no fade still ends the piece before it, at the rest's start.
+      if (r.from > cur.born) {
         cur.died = r.from + fade;
-        cur.fadeOut = fade;
+        if (fade > 0) cur.fadeOut = fade;
         outL.push(cur);
       }
       cur = r.to < died ? { born: r.to, fadeIn: r.fadeIn } : null;

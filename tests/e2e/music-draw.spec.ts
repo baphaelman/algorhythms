@@ -435,3 +435,39 @@ test('B8: a note’s tip follows Shift+↓', async ({ page }) => {
   await page.mouse.move(h2.x, h2.y);
   await expect.poll(shown).toContain('E4');
 });
+
+test('Delete span on the song takes its bars from the length and says so; on a channel it clears', async ({
+  page,
+}) => {
+  await newSong(page, ['pad']);
+  for (let i = 0; i < 3; i++) await plus(page);
+  await page.keyboard.press('Escape'); // up to the channel
+  await page.keyboard.press('Escape'); // the song
+  expect(await M(page, (m) => m.selection())).toBeNull();
+  await span(page, BAR, 2 * BAR);
+  expect(await M(page, (m) => m.selection())).toMatchObject({ kind: 'span', part: null });
+  await page.keyboard.press('Backspace');
+  await settle(page);
+  expect(await undoLabel(page)).toBe('Delete span');
+  await expect(live(page)).toContainText('Song now 7 bars');
+  expect((await piece(page)).end.at).toBeCloseTo(7 * BAR, 2);
+  // a channel span: ⌫ clears that channel there (its rhythm over bars 1–2 loses bar 1); the length stays
+  await channel(page, 'Pad');
+  const row = (await M(page, (m) => m.rows())).find((r) => r.id === 'rhythm')!;
+  const q = await page.evaluate(
+    ([t, y]) => (window as unknown as Win).__music.xy(t!, y!),
+    [0.3 * BAR, row.y + row.h / 2],
+  );
+  await page.mouse.click(q.x, q.y);
+  await settle(page);
+  await span(page, 0, BAR);
+  expect(await M(page, (m) => m.selection())).toMatchObject({ kind: 'span', part: 'Pad' });
+  await page.keyboard.press('Backspace');
+  await settle(page);
+  expect(await undoLabel(page)).toBe('Clear span');
+  const p = await piece(page);
+  const rh = p.moments.filter((m) => m.type === 'pulse' && m.drums === undefined);
+  expect(rh).toHaveLength(1);
+  expect(rh[0]!.at).toBeCloseTo(BAR, 2);
+  expect(p.end.at).toBeCloseTo(7 * BAR, 2);
+});

@@ -83,6 +83,31 @@ test('an example from the Library reads #<id>; an edit turns it into a #p= link 
   await expect.poll(() => storedTitles(page)).toEqual(['Harbour, edited again']);
 });
 
+test('a reload right after an edit (before the URL catches up) keeps the edit', async ({
+  page,
+}) => {
+  await page.goto('./?example=kite-day');
+  await ready(page);
+  // From the example's #<id>: the edit isn't in the URL yet.
+  await retitle(page, 'Kite, edited');
+  expect(await hashOf(page)).toBe('#kite-day');
+  await page.reload();
+  await ready(page);
+  expect(await title(page)).toBe('Kite, edited');
+  await expect.poll(() => hashOf(page)).toMatch(/^#p=2\./);
+  await expect(page.locator('.notice')).toHaveCount(0);
+
+  // From a #p= link: a second quick edit, then reload again; one My pieces entry throughout.
+  const before = await hashOf(page);
+  await retitle(page, 'Kite, edited twice');
+  expect(await hashOf(page)).toBe(before);
+  await page.reload();
+  await ready(page);
+  expect(await title(page)).toBe('Kite, edited twice');
+  await expect.poll(() => hashOf(page)).not.toBe(before);
+  await expect.poll(() => storedTitles(page)).toEqual(['Kite, edited twice']);
+});
+
 test('#kite-day opens Kite Day; an unknown name falls back to the featured piece', async ({
   page,
 }) => {

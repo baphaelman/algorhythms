@@ -19,10 +19,17 @@ export function screenOf(surface: string | null): Screen {
   return surface === 'poster' || surface === 'video' ? surface : 'music';
 }
 
-/** Goes to a screen; the time, playback, selection and range stay. */
+/**
+ * Goes to a screen; the time, playback, selection and range stay. The pressed button keeps focus
+ * on every engine (WebKit doesn't focus a clicked button, so the old screen's unmount would drop
+ * focus to the page).
+ */
 export function goScreen(s: Screen): void {
   if (s === 'music') closeSurface();
   else switchMode(s);
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[data-testid="screen-${s}"]`)?.focus(),
+  );
 }
 
 const SCREENS = [

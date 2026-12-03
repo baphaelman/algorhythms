@@ -9,6 +9,7 @@ import {
   copyRange,
   deleteRange,
   emptySong,
+  fitEnd,
   layStroke,
   music,
   pasteRange,
@@ -47,7 +48,7 @@ describe('bar ranges', () => {
   it('repeat bar 2: a copy after it, later bars move on', () => {
     const mu0 = base();
     expect(starts(mu0)).toEqual([0, 1, 2, 3]);
-    const mu = step(repeatRange(mu0, BAR, 2 * BAR));
+    const mu = step(fitEnd(mu0.piece, repeatRange(mu0, BAR, 2 * BAR)));
     expect(starts(mu)).toEqual([0, 1, 2, 3, 4]);
     const sym = (i: number) => mu.model.strips[0].blocks[i].m;
     expect([1, 2].map((i) => JSON.stringify((sym(i) as { notes: unknown }).notes))).toEqual([
@@ -58,6 +59,7 @@ describe('bar ranges', () => {
     expect(mu.model.strips[0].blocks.every((b) => b.ids.length === 3)).toBe(true);
     const ids = mu.piece.moments.map((m) => m.id);
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
+    // the last chord now starts at the old end: the song grows to the next whole bar
     expect(mu.piece.end.at).toBeCloseTo(mu0.piece.end.at! + BAR, 2);
     // the tune's notes came along; within 2 bars of its end they extend the same melody, so its
     // copy (Plays on) follows them too
@@ -83,6 +85,21 @@ describe('bar ranges', () => {
     const rh = mu.piece.moments.find((m) => m.type === 'pulse' && !m.drums)!;
     expect(near((rh as { until: number }).until, 3 * BAR)).toBe(true);
     expect(mu.piece.drums!.Drums.bars).toHaveLength(3);
+    // the song loses the bar too
+    expect(mu.piece.end.at).toBeCloseTo(mu0.piece.end.at! - BAR, 2);
+  });
+
+  it('delete: the end never goes before the last start plus a bar; an automatic end stays', () => {
+    const mu0 = base();
+    // a chord past the end (bar 6 of a 4-bar song) moves back to bar 5: the end stays at 4 bars
+    const past = step(addChordBlock(mu0, 'song', 5 * BAR, 'G'));
+    expect(step(deleteRange(past, 0, BAR)).piece.end.at).toBeCloseTo(4 * BAR, 2);
+    // delete bars 2–4: the D at 0 is the last start, so the song keeps one bar
+    expect(step(deleteRange(mu0, BAR, 4 * BAR)).piece.end.at).toBeCloseTo(BAR, 2);
+    const auto = step({ ...mu0.piece, end: { ...mu0.piece.end, at: undefined } });
+    expect(step(deleteRange(auto, BAR, 2 * BAR)).piece.end.at).toBeUndefined();
+    // a channel span's clear keeps the length
+    expect(step(clearRange(mu0, 0, BAR, 'Pad')).piece.end.at).toBe(mu0.piece.end.at);
   });
 
   it('copy bar 1, paste over bar 3; clear bar 4', () => {

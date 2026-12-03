@@ -14,6 +14,7 @@ import type {
   TuneCopyShift,
   TuneMoment,
 } from '../../core/types';
+import { LAND } from './chords';
 import {
   apply,
   barSec,
@@ -21,11 +22,11 @@ import {
   clone,
   hasTempo,
   singlePart,
-  songEnd,
   type Draft,
   type Music,
 } from './context';
 import { isTune, layNotesD, setTuneTimeline, timelineOf, type TimedNote } from './melody';
+import { CHORD_ROW } from './model';
 
 /** A melody's notes a clip carries, with the copies (Plays on) its melody had. */
 export interface ClipTune {
@@ -263,7 +264,10 @@ function splitRhythmsAt(d: Draft, t: Seconds): void {
     d.p.moments.push(tail);
   }
 }
-/** Everything from t on moves by dt (drum bars are inserted or removed with a tempo). */
+/**
+ * Everything from t on moves by dt (drum bars are inserted or removed with a tempo). The song's
+ * length stays: history's `followContent` grows it when a moment now starts at or past the end.
+ */
 function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
   const p = d.p;
   for (const m of p.moments) {
@@ -283,7 +287,6 @@ function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
     if (u && u.until > t + EPS) u.until = Math.max(0, u.until + dt);
     if (m.at >= t - EPS) m.at = Math.max(0, m.at + dt);
   }
-  if (p.end.at !== undefined) p.end.at = Math.max(0.5, p.end.at + dt);
   if (!hasTempo(p)) return;
   const ba = barIx(p, t);
   const n = Math.round(dt / barSec(p));
@@ -294,6 +297,14 @@ function shiftAfter(d: Draft, t: Seconds, dt: Seconds): void {
 }
 
 // ------------------------------------------------------------------ pasting
+/** The strip a chord-row moment shows on (as `buildModel`): 'song' or its channel's. */
+function stripIdOf(p: Piece, m: Moment): string | null {
+  if (!CHORD_ROW.has(m.type) || m.drums !== undefined || (m.type === 'shift' && m.section))
+    return null;
+  if (m.songChord) return 'song';
+  const part = singlePart(p, m.target);
+  return part !== null && p.voices.some((v) => (v.part ?? '') === part) ? part : 'song';
+}
 /**
  * Paste a clip's moments and notes at t, with new ids (Song chord groups and copies re-keyed).
  * `onto`: the channel a channel clip lands on (its own when null).
@@ -302,6 +313,13 @@ function pasteAt(d: Draft, clip: Clip, t: Seconds, onto: string | null): void {
   const p = d.p;
   const groups = new Map<string, string>();
   const target = clip.part === null ? null : (onto ?? clip.part);
+  const retarget = target !== null && target !== clip.part;
+  // a chord pasted into an empty strip lands (LAND) unless it says how it arrives itself (H1)
+  const empty = new Set<string>();
+  for (const c of clip.moments) {
+    const s = stripIdOf(p, retarget ? { ...c.m, target: { part: target } } : c.m);
+    if (s !== null && !p.moments.some((x) => stripIdOf(p, x) === s)) empty.add(s);
+  }
   for (const c of clip.moments) {
     const m = clone(c.m);
     m.id = d.id();
@@ -312,7 +330,10 @@ function pasteAt(d: Draft, clip: Clip, t: Seconds, onto: string | null): void {
       if (!groups.has(m.songChord)) groups.set(m.songChord, d.id());
       m.songChord = groups.get(m.songChord);
     }
-    if (target !== null && target !== clip.part) m.target = { part: target };
+    if (retarget) m.target = { part: target };
+    const s = stripIdOf(p, m);
+    if (m.type === 'chord' && s !== null && empty.has(s) && m.glide?.land === undefined)
+      m.glide = { ...m.glide, ...LAND };
     p.moments.push(m);
   }
   for (const ct of clip.tunes) {
@@ -354,14 +375,11 @@ function pasteAt(d: Draft, clip: Clip, t: Seconds, onto: string | null): void {
 const tiles = (clip: Clip, a: Seconds, b: Seconds) =>
   clip.len < EPS ? 1 : Math.max(1, Math.floor((b - a) / clip.len + 1e-6));
 /** A channel paste: what [a, a + n·len) holds on the channel goes, the clip fills it n times. */
-function pasteOnChannel(d: Draft, mu: Music, clip: Clip, part: string, a: Seconds, n: number) {
+function pasteOnChannel(d: Draft, clip: Clip, part: string, a: Seconds, n: number) {
   const z = a + n * clip.len;
   cutOut(d, part, a, z, clip.kind === 'notes');
   for (let k = 0; k < n; k++) pasteAt(d, clip, a + k * clip.len, part);
   joinPulses(d);
-  const end = d.p.end.at;
-  if (typeof end === 'number' && z > end + EPS) d.p.end.at = z;
-  else if (end === undefined && z > songEnd(mu.piece, mu.score) + EPS) d.p.end.at = z;
 }
 
 /** Repeat [a, b) of the song (later moments move on) or of a channel (over what follows it). */
@@ -369,7 +387,7 @@ export const repeatRange = (mu: Music, a: Seconds, b: Seconds, part: string | nu
   apply(mu, (d) => {
     const clip = copyRange(mu, a, b, part);
     if (part !== null) {
-      pasteOnChannel(d, mu, clip, part, b, 1);
+      pasteOnChannel(d, clip, part, b, 1);
       return;
     }
     splitRhythmsAt(d, b);
@@ -392,7 +410,7 @@ export const pasteRange = (
   apply(mu, (d) => {
     if (clip.part !== null) {
       const part = clip.drums[clip.part] ? clip.part : (onto ?? clip.part);
-      pasteOnChannel(d, mu, clip, part, a, clip.kind === 'notes' ? 1 : tiles(clip, a, b));
+      pasteOnChannel(d, clip, part, a, clip.kind === 'notes' ? 1 : tiles(clip, a, b));
       return;
     }
     cutOut(d, null, a, b);
@@ -420,7 +438,11 @@ function removeIn(d: Draft, a: Seconds, b: Seconds): void {
     (m) => !gone.has(m.id) && !(isTune(m) && m.copy && gone.has(m.copy.of)),
   );
 }
-/** Delete [a, b): its moments go, rhythms over it shorten, later moments move back. */
+/**
+ * Delete [a, b) of the song: its moments go, rhythms over it shorten, later moments move back. An
+ * explicit song end moves back by the span too, but never before the bar line after the last
+ * moment's start (2 s after it without a tempo); an automatic end stays automatic.
+ */
 export const deleteRange = (mu: Music, a: Seconds, b: Seconds): Piece =>
   apply(mu, (d) => {
     const len = b - a;
@@ -429,6 +451,17 @@ export const deleteRange = (mu: Music, a: Seconds, b: Seconds): Piece =>
       if ('until' in m && typeof m.until === 'number' && m.at < a && m.until > a && m.until <= b)
         m.until = a; // ends inside: cut at a (ending later: shiftAfter moves its end back)
     shiftAfter(d, b, -len);
+    const e = d.p.end.at;
+    if (typeof e !== 'number' || e <= a + EPS) return;
+    const starts = d.p.moments
+      .filter((m) => m.drums === undefined && !(isTune(m) && m.copy))
+      .map((m) => m.at);
+    // the bar line after the last start (as a moment placed at the end grows the song)
+    const last = starts.length ? Math.max(...starts) : -Infinity;
+    const bar = barSec(d.p);
+    const floor =
+      last === -Infinity ? 0 : bar ? (Math.floor((last + EPS) / bar) + 1) * bar : last + 2;
+    d.p.end = { ...d.p.end, at: Math.min(e, Math.max(e - Math.min(len, e - a), floor, 0.5)) };
   });
 /**
  * Clear [a, b) of the song (its moments go and its drum bars fall silent; nothing moves) or of a
