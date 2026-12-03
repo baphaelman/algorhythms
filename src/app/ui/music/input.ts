@@ -7,8 +7,10 @@
 import type { MomentId } from '../../../core/types';
 import { audition, auditionMoment } from '../../audition';
 import { useMusic, selectMusic, setCam, togglePanel, type MusicSel } from '../../music-selection';
-import { seekTo, usePlayer } from '../../store';
-import { B, T, X, axisEnd, hitAt, hitLine, redraw } from './board';
+import { loopRegion, seekTo, setLoop, toggleLoop, usePlayer } from '../../store';
+import { selectSection } from '../../screen-sync';
+import type { KeyMark, Section } from '../timeline';
+import { B, T, axisEnd, hitAt, hitLine, redraw } from './board';
 import { musicActions } from './actions';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -33,6 +35,13 @@ export function auditionSel(sel: MusicSel, pitch?: number): void {
   if (playing() || !sel) return;
   if (sel.kind === 'moment') auditionMoment(sel.id);
   else if (sel.kind === 'note' && pitch !== undefined) audition([{ voice: sel.voice, pitch }], sel.t);
+}
+
+/** The shared range (the loop region, shown on every screen's ruler); looping stays as it was. */
+function setRange(a: number, b: number): void {
+  const was = loopRegion()?.on ?? false;
+  setLoop({ start: a, end: b });
+  if (!was) toggleLoop(false);
 }
 
 /** Attaches the board's pointer and wheel handlers; returns the detach function. */
@@ -114,17 +123,29 @@ export function attachBoardInput(canvas: HTMLCanvasElement, onTip: (text: string
             }
             const s = useMusic.getState().sel;
             if (s?.kind === 'span' && s.b - s.a < 0.05) selectMusic(null);
+            else if (s?.kind === 'span') setRange(s.a, s.b);
           },
         );
         return;
       }
       case 'stripHead':
-        if (h.data?.part !== undefined) selectMusic({ kind: 'channel', part: h.data.part });
+        if (typeof h.data === 'string') selectMusic({ kind: 'channel', part: h.data });
+        return;
+      case 'key': {
+        const id = (h.data as KeyMark | undefined)?.id;
+        if (id) selectMusic({ kind: 'moment', id });
+        return;
+      }
+      case 'section':
+        selectSection((h.data as Section).at);
+        return;
+      case 'sections':
+        selectSection(null);
         return;
       case 'block':
       case 'region':
       case 'levelPt': {
-        const id = h.data?.id;
+        const id = (h.data as { id?: MomentId } | undefined)?.id;
         if (!id) return;
         const sel: MusicSel = { kind: 'moment', id };
         selectMusic(sel);
@@ -255,9 +276,3 @@ function escapeTo(s: MusicSel): MusicSel {
   return null;
 }
 
-/** Board coordinates of a time and a moment's block, for hooks. */
-export function blockX(id: MomentId): number | null {
-  const d = B.drawn.find((b) => b.id === id);
-  return d ? d.x0 : null;
-}
-export { X };

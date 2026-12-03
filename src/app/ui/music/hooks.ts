@@ -6,7 +6,7 @@
 import { pitchAt } from '../../../core/query';
 import { useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
-import { B, X, Yp } from './board';
+import { B, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
 import { supportsOklch, tokensOf } from '../../../render';
 
@@ -60,12 +60,12 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       const s = findStrip(strip);
       if (!s) throw new Error('No strip ' + strip);
       return s.blocks.map((b) => {
-        const d = B.drawn.find((x) => x.key === 'blk:' + b.ids[0]);
+        const d = B.drawn.find((x) => x.ids.includes(b.ids[0]!));
         return { id: b.ids[0]!, ids: [...b.ids], at: b.at, a: b.a, z: b.z, x0: d?.x0 ?? null, x1: d?.x1 ?? null, tick: d?.tick ?? null, label: B.model!.blockLabel(b.m, b.at) };
       });
     },
     lit: () => B.lit,
-    labels: () => B.labels.map((l) => ({ ...l })),
+    labels: () => boardLabels().map((l) => ({ ...l })),
     chordAt(strip, n) {
       const s = findStrip(strip);
       const b = s?.blocks[n - 1];

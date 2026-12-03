@@ -1,48 +1,33 @@
 /**
- * The one place the Music screen reads the Music model (`src/app/music`, builder A): channels,
- * strips with their held blocks, held spans and the owner of a point on a line. Everything else in
- * `ui/music` imports from here, so the model's API is wired in one file.
+ * The one place the Music screen reads the Music model (`src/app/music`): channels, strips with
+ * their held blocks, held spans and the owner of a point on a line, cached per piece and score.
+ * Block labels (a UI word, not the model's) are made here too.
  */
 
+import { nameChord } from '../../../core/harmony';
 import type { CompiledScore, Moment, MomentId, Piece } from '../../../core/types';
-import { segmentIndexAt } from '../../../core/query';
+import {
+  chordName,
+  heldOf,
+  keyAtT,
+  musicOf,
+  noteOwner,
+  parsePick,
+  pName,
+  pretty,
+  type Block,
+  type Channel,
+  type ChannelRows,
+  type Held,
+  type Music,
+  type Strip,
+} from '../../music';
 
-export interface Channel {
-  part: string;
-  name: string;
-  /** Pool indices of its lines. */
-  voices: number[];
-  drum: boolean;
-  color: string;
-}
-
-/**
- * A strip moment held until the next block on its strip: drawn, hit and lit over its sounding span
- * [a, z) (prototype v9.3). `at`: the moments' time; `ids`: a Song chord's moments (one per part).
- */
-export interface Block {
-  strip: string;
-  ids: MomentId[];
-  at: number;
-  a: number;
-  z: number;
-  m: Moment;
-}
-
-export interface Strip {
-  /** 'song' or a channel's part. */
-  id: string;
-  label: string;
-  blocks: Block[];
-}
-
-export interface Held {
-  a: number;
-  b: number;
-  voices: Set<number>;
-}
+export type { Block, Channel, Held, Music, Strip };
 
 export interface MusicModel {
+  /** The model's own context (edits take it). */
+  mu: Music;
   channels: Channel[];
   /** Song first, then the channels' own strips. */
   strips: Strip[];
@@ -54,47 +39,65 @@ export interface MusicModel {
   blockLabel(m: Moment, t: number): string;
   /** Which row a moment shows on ('strip', 'melody', 'rhythm', 'level', …). */
   place(id: MomentId): string | undefined;
-  rows(part: string): { rhythm: Moment[]; level: Moment[]; sound: Moment[] };
+  rows(part: string): ChannelRows;
 }
 
-const PALETTE = ['#4fd1b5', '#6f9dff', '#ff9a6b', '#c39bff', '#f2c94c', '#ff79b0', '#5cc8f0'];
+const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
 
-/** The moment owning line `voice`'s segment at `t`, walking back over holds without an owner. */
-function ownerAt(c: CompiledScore, voice: number, t: number): MomentId | undefined {
-  const v = c.voices[voice];
-  if (!v) return undefined;
-  let i = segmentIndexAt(v, t);
-  while (i >= 0 && !v.segments[i]?.momentId) i--;
-  return i >= 0 ? v.segments[i]?.momentId : undefined;
+/** A strip moment's label: the chord's name, else what it does. */
+export function blockLabel(score: CompiledScore, m: Moment, t: number): string {
+  const key = keyAtT(score, t);
+  switch (m.type) {
+    case 'chord': {
+      const n = m.notes;
+      if (n.kind === 'chord') {
+        const pk = parsePick(n.symbol);
+        return pk ? chordName(pk, key) : pretty(n.symbol);
+      }
+      if (n.kind === 'pitches') {
+        return n.pitches.length === 1
+          ? pName(n.pitches[0]!, key)
+          : pretty(nameChord(n.pitches, Math.min(...n.pitches), key));
+      }
+      if (n.kind === 'degrees') return 'deg ' + n.degrees.map((d) => d + 1).join(' ');
+      return 'same notes';
+    }
+    case 'unison':
+      return typeof m.pitch === 'number' ? pName(m.pitch, key) + ' unison' : 'unison';
+    case 'shift':
+      return m.seq?.length ? 'steps' : `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`;
+    case 'spread':
+      return m.factor < 0 ? 'upside down' : m.factor > 1 ? `wider ×${num(m.factor)}` : `closer ×${num(m.factor)}`;
+    case 'split':
+      return `split +${m.count ?? ''}`;
+    case 'merge':
+      return `merge −${m.count ?? ''}`;
+    case 'progression':
+      return m.chords.map((c) => pretty(c.notes)).join(' ');
+  }
+  return m.type;
 }
 
 let cache: { piece: Piece; compiled: CompiledScore; model: MusicModel } | null = null;
+const NO_ROWS: ChannelRows = { rhythm: [], level: [], sound: [], melody: [] };
 
 /** The model of `piece` as compiled (cached per piece and score). */
 export function musicModel(piece: Piece, compiled: CompiledScore): MusicModel {
   if (cache && cache.piece === piece && cache.compiled === compiled) return cache.model;
-  const channels: Channel[] = [];
-  piece.voices.forEach((v, i) => {
-    const part = v.part ?? '';
-    let c = channels.find((x) => x.part === part);
-    if (!c) {
-      c = { part, name: part || 'Lines', voices: [], drum: false, color: '' };
-      channels.push(c);
-    }
-    c.voices.push(i);
-  });
-  channels.forEach((c, i) => {
-    const lc = piece.poster?.layers?.find((l) => l.id === 'part:' + c.part)?.colour;
-    c.color = lc ?? piece.voices[c.voices[0]!]?.color ?? PALETTE[i % PALETTE.length]!;
-  });
+  const mu = musicOf(piece, compiled);
+  const held = new Map<MomentId, Held | null>();
   const model: MusicModel = {
-    channels,
-    strips: [{ id: 'song', label: 'Song', blocks: [] }],
-    heldOf: () => null,
-    noteOwner: (voice, t) => ownerAt(compiled, voice, t),
-    blockLabel: (m) => m.type,
-    place: () => undefined,
-    rows: () => ({ rhythm: [], level: [], sound: [] }),
+    mu,
+    channels: mu.model.channels,
+    strips: mu.model.strips,
+    heldOf: (id) => {
+      if (!held.has(id)) held.set(id, heldOf(mu, id));
+      return held.get(id)!;
+    },
+    noteOwner: (voice, t) => noteOwner(mu, voice, t),
+    blockLabel: (m, t) => blockLabel(compiled, m, t),
+    place: (id) => mu.model.place.get(id),
+    rows: (part) => mu.model.rows.get(part) ?? NO_ROWS,
   };
   cache = { piece, compiled, model };
   return model;
