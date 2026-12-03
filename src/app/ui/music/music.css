@@ -679,3 +679,118 @@
   background: none;
   color: var(--ink);
 }
+
+/* D: panels for channels, melodies, rows, spans and beats */
+.m-stepper .kit-exact-ctl {
+  border-block: 1px solid var(--rule);
+  height: 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+}
+.m-title-in {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+.m-title-in:hover,
+.m-title-in:focus {
+  border-bottom-color: var(--rule);
+  outline: none;
+}
+.m-select {
+  font: 11px var(--f-mono);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 5px 6px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+.m-pitch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.m-pitch b {
+  flex: 1;
+  text-align: center;
+  font: 500 14px var(--f-mono);
+}
+.m-plays {
+  display: grid;
+  gap: 6px;
+}
+.m-pl {
+  display: grid;
+  gap: 3px;
+}
+.m-pl .kit-seg button {
+  padding: 5px 5px;
+}
+.m-plname {
+  font: 10px var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-fields {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  font: 10.5px var(--f-mono);
+}
+.m-fields div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 6px;
+}
+.m-fields dt {
+  color: var(--ink-2);
+}
+.m-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.m-drawpart {
+  font: 10.5px var(--f-mono);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 1px 4px;
+  max-width: 14em;
+}
+.m-lens {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.music .m-lens button {
+  font: 10.5px/1 var(--f-mono);
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--rule);
+  margin-right: -1px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.music .m-lens button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.m-lens small {
+  margin-left: 6px;
+  color: var(--ink-2);
+}

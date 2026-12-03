@@ -238,3 +238,33 @@ export const musicActions = {
     }
   },
 };
+
+let slider: { key: string; drag: ReturnType<typeof musicDrag> } | null = null;
+/**
+ * A slider's edits as one undo entry per drag: `onInput` (while dragging) shows the change, and
+ * `onChange` (release, or a typed value) records it. `key` names the slider and its target.
+ */
+export function sliderEdit(
+  key: string,
+  label: string,
+  f: (mu: Music, v: number) => Piece | Made,
+): { onInput: (v: number) => void; onChange: (v: number) => void } {
+  return {
+    onInput: (v) => {
+      if (slider?.key !== key) {
+        slider?.drag.end();
+        slider = { key, drag: musicDrag(label) };
+      }
+      slider.drag.update((mu) => f(mu, v));
+    },
+    onChange: (v) => {
+      if (slider?.key === key) {
+        slider.drag.update((mu) => f(mu, v));
+        slider.drag.end();
+        slider = null;
+        return;
+      }
+      musicEdit(label, (mu) => f(mu, v));
+    },
+  };
+}
