@@ -119,14 +119,22 @@ test('Tab into the board; arrows, Enter, Esc and Delete work; the live region re
   await page.keyboard.press('Delete');
   await expect(live(page)).toContainText('Deleted a chord');
   const ids = await page.evaluate(() =>
-    (window as unknown as Win).__algorhythms.store
-      .getState()
-      .piece.moments.map((m) => m.id),
+    (window as unknown as Win).__algorhythms.store.getState().piece.moments.map((m) => m.id),
   );
   expect(ids).not.toContain(target.id);
   // undo is announced too
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
   await expect(live(page)).toContainText('Undo: Remove chord');
+});
+
+test('the top bar spells the key as on every screen (E♭ lydian, not Eb-lydian)', async ({
+  page,
+}) => {
+  await open(page);
+  const text = (await page.getByTestId('keyvoices').textContent())!;
+  expect(text).toMatch(/^[A-G][♭♯]? [a-z ]+ · \d+ \/ \d+ lines$/);
+  expect(text).not.toMatch(/^[A-G]b|-/);
+  expect(text.startsWith('E♭ lydian')).toBe(true);
 });
 
 test('a click focuses the board without the ring; the first arrow shows it in place', async ({
@@ -159,9 +167,7 @@ test('Help lists the Music screen keys', async ({ page }) => {
 test.describe('touch', () => {
   test.use({ hasTouch: true });
 
-  test('a tap selects, a drag past 10 px moves, pinch zooms, two fingers pan', async ({
-    page,
-  }) => {
+  test('a tap selects, a drag past 10 px moves, pinch zooms, two fingers pan', async ({ page }) => {
     await installTouch(page);
     await open(page);
     const moments = () =>
@@ -184,8 +190,8 @@ test.describe('touch', () => {
     await page.waitForTimeout(200);
     expect(await moments()).not.toBe(before);
     expect(
-      await page.evaluate(() =>
-        (window as unknown as Win).__algorhythms.editor.state.getState().undoLabel,
+      await page.evaluate(
+        () => (window as unknown as Win).__algorhythms.editor.state.getState().undoLabel,
       ),
     ).toBe('Move chord');
 

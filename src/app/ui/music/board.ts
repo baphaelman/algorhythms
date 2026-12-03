@@ -18,7 +18,6 @@ import {
   DEFAULT_FUTURE_OPACITY,
   drawLiveLines,
   formatTime,
-  keyName,
   levelAt,
   opacityAt,
   pitchToY,
@@ -33,6 +32,7 @@ import { live as liveEngine } from '../../live';
 import { LiveTrailBuffer } from '../../live-trail';
 import { live, writeText } from '../../dom';
 import { barSec, blockRamp, hasTempo, keyAtT, pName, songEnd, STEPS, tuneNotes } from '../../music';
+import { keyLabel } from '../../music/theory';
 import { useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
 import { currentTime, loopRegion, usePlayer } from '../../store';
@@ -252,7 +252,7 @@ function keyMarks(): KeyMark[] {
     out.push({
       t,
       id: m?.id ?? null,
-      tip: `Key ${keyName(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
+      tip: `Key ${keyLabel(keyAt(compiled, t))} · ${timeLabel(t, tp)}`,
     });
   }
   return out;
@@ -1077,7 +1077,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     if (live.status) {
       writeText(
         live.status,
-        `${keyName(keyAt(compiled, t))} · ${activeAt(compiled, t).length} / ${compiled.voices.length} lines`,
+        `${keyLabel(keyAt(compiled, t))} · ${activeAt(compiled, t).length} / ${compiled.voices.length} lines`,
       );
     }
     if (!dirty && !playing) return;
