@@ -171,7 +171,7 @@ const momentOf = (id: MomentId) => usePlayer.getState().piece.moments.find((m) =
 function gainAt(r: { y: number; h: number }, y: number): number {
   return clamp(((r.y + r.h - 3 - y) / (r.h - 6)) * LEVEL_MAX, 0, LEVEL_MAX);
 }
-/** While a note is dragged past the score's top or bottom, its pitch range scrolls. */
+/** While a note or a Draw stroke is dragged past the score's top or bottom, its pitch range scrolls. */
 function scrollPitch(y: number): void {
   const pr = O.pitchRange;
   if (!pr) return;
@@ -268,6 +268,8 @@ export function attachBoardInput(
     cancel: () => void = () => undefined,
   ): void => {
     canvas.setPointerCapture?.(e.pointerId);
+    // S2: the score's range holds for the whole drag (a note drag scrolls it); release refits
+    if (!O.pitchRange && B.view) O.pitchRange = [B.view.pLo, B.view.pHi];
     const slop = e.pointerType === 'touch' ? TOUCH_SLOP : 0;
     let passed = slop === 0;
     const mv = (ev: PointerEvent): void => {
@@ -280,6 +282,8 @@ export function attachBoardInput(
     };
     const detach = (): void => {
       abort = null;
+      O.pitchRange = null;
+      redraw();
       canvas.removeEventListener('pointermove', mv);
       canvas.removeEventListener('pointerup', u);
       canvas.removeEventListener('pointercancel', u);
@@ -770,6 +774,7 @@ export function attachBoardInput(
       e,
       (q) => {
         far = Math.max(far, Math.hypot(q.x - p.x, q.y - p.y));
+        scrollPitch(q.y);
         samples.push({ t: T(q.x), p: Py(q.y) });
         redraw();
       },
@@ -836,7 +841,6 @@ export function attachBoardInput(
     const n0 = tuneNotes(compiled, mo)[d.i];
     if (!n0 || n0.rest || !B.view) return;
     const copy = !!mo.copy;
-    O.pitchRange = [B.view.pLo, B.view.pHi];
     let drag: ReturnType<typeof musicDrag> | null = null;
     let axis: 'p' | 't' | null = null;
     let pitch = n0.p;
@@ -863,19 +867,13 @@ export function attachBoardInput(
         }
       },
       () => {
-        O.pitchRange = null;
-        redraw();
         if (!drag) return;
         drag.end();
         if (axis === 'p' && !playing()) {
           audition([{ voice: voiceOfTune(d.id, n0.t0), pitch }], n0.t0);
         }
       },
-      () => {
-        O.pitchRange = null;
-        redraw();
-        drag?.cancel();
-      },
+      () => drag?.cancel(),
     );
   };
 

@@ -1,7 +1,7 @@
 /**
  * Phase 2 H2 (the 90210 run's drawing blockers): Draw clicks place one note each, even on a note's
- * handle; ⌘+ zooms to 2 bars; Draw shows the drawn channel's whole range and the score scrolls
- * up and down; a ruler span acts on one channel (copy, paste filling a span, repeat), a paste never
+ * handle; ⌘+ zooms to 2 bars; Draw keeps Select's view and a note dragged past the edge scrolls
+ * it (S2); a ruler span acts on one channel (copy, paste filling a span, repeat), a paste never
  * doubles a rhythm (B3); a melody's notes copy to the playhead; drawing near a melody extends it;
  * the hint line's notice fits it (B5); a note's tip follows Shift+↓ (B8).
  * Original material only.
@@ -142,10 +142,15 @@ async function clickAt(page: Page, t: number, pitch: number): Promise<void> {
     ([tt, p]) => (window as unknown as Win).__music.at(tt!, p!),
     [t, pitch],
   );
+  // the pitch must be on the score (S2: the board's range is what sounds, at least 2 octaves)
+  const { score: sc } = await M(page, (m) => m.layout());
+  const rb = await M(page, (m) => m.rect());
+  expect(q.y, `pitch ${pitch} is on the score`).toBeGreaterThan(rb.y + sc.y);
+  expect(q.y, `pitch ${pitch} is on the score`).toBeLessThan(rb.y + sc.y + sc.h);
   await page.mouse.click(q.x, q.y);
   await settle(page);
 }
-/** Draw (D) with a note length (keys 1–5); the score then shows the channel's range. */
+/** Draw (D) with a note length (keys 1–5). */
 async function draw(page: Page, len: string): Promise<void> {
   await page.keyboard.press('d');
   await page.keyboard.press(len);
@@ -219,28 +224,49 @@ test('Draw: clicks place one note each, never joined, even on a handle; ⌘+ zoo
   expect(first.len).toBeLessThan(0.5 * BEAT - 1e-3);
 });
 
-test('Draw shows the channel’s whole range and holds it; the score never scrolls up or down', async ({
+test('Draw keeps Select’s view (S2); a note dragged past the top scrolls, then the fit takes it in', async ({
   page,
 }) => {
   await newSong(page, ['pad', 'lead']);
   await plus(page);
   await plus(page);
-  const auto = (await M(page, (m) => m.layout())).pitch!;
-  expect(auto[1]).toBeLessThan(88); // the pad's chords: the lead's high notes are off the view
+  const fit = (await M(page, (m) => m.layout())).pitch!;
+  expect(fit[1]).toBeLessThan(88); // the pad's chords: the lead's high notes are off the view
   await channel(page, 'Lead');
   await page.keyboard.press('d');
   await settle(page);
-  const drawn = (await M(page, (m) => m.layout())).pitch!;
-  expect(drawn[1]).toBeGreaterThanOrEqual(91); // Lead: D4–G6
-  expect(drawn[0]).toBeLessThanOrEqual(auto[0] + 1e-6);
-  // draw an F♯6 straight away; the view holds
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(fit);
+  // a note in view; Select again: the view is the same
   await page.keyboard.press('3');
-  await clickAt(page, 0.2, 90);
-  expect(notesOn(await piece(page), 'Lead')).toEqual([[0, 90]]);
-  expect((await M(page, (m) => m.layout())).pitch).toEqual(drawn);
-  // the board never moves vertically: a vertical scroll over the score pans time, the pitches hold
+  const mid = Math.round((fit[0] + fit[1]) / 2);
+  await clickAt(page, 0.2, mid);
+  expect(notesOn(await piece(page), 'Lead')).toHaveLength(1);
+  const p0 = notesOn(await piece(page), 'Lead')[0]![1];
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(fit);
+  await page.keyboard.press('v');
+  await settle(page);
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(fit);
+  // the melody stays picked: drag its note's handle past the top; the score scrolls while dragging
   const sc = (await M(page, (m) => m.layout())).score;
   const rb = await M(page, (m) => m.rect());
+  const h = (await hitsOf(page, 'tuneNote', 1))[0]!;
+  await page.mouse.move(h.x, h.y);
+  await page.mouse.down();
+  await page.mouse.move(h.x, rb.y + sc.y + 10, { steps: 4 });
+  for (let i = 0; i < 3; i++) await page.mouse.move(h.x + (i % 2), rb.y + sc.y - 14);
+  const during = (await M(page, (m) => m.layout())).pitch!;
+  expect(during[1]).toBeGreaterThan(fit[1] + 2);
+  await page.mouse.up();
+  await settle(page);
+  expect(await undoLabel(page)).toBe('Note pitch');
+  const p1 = notesOn(await piece(page), 'Lead')[0]![1];
+  expect(p1).toBeGreaterThan(fit[1]);
+  expect(p1).toBeGreaterThan(p0);
+  // released: the board fits what sounds again, now with the moved note
+  const after = (await M(page, (m) => m.layout())).pitch!;
+  expect(after[1]).toBeGreaterThanOrEqual(p1 + 1.5 - 1e-6);
+  expect(after[0]).toBeGreaterThanOrEqual(fit[0] - 1e-6);
+  // the board never moves vertically: a vertical scroll over the score pans time, the pitches hold
   await page.keyboard.press(`${MOD}+=`);
   await settle(page);
   const s0 = (await M(page, (m) => m.cam())).start;
@@ -248,25 +274,17 @@ test('Draw shows the channel’s whole range and holds it; the score never scrol
   await page.mouse.wheel(0, 200);
   await settle(page);
   expect((await M(page, (m) => m.cam())).start).not.toBeCloseTo(s0, 3);
-  expect((await M(page, (m) => m.layout())).pitch).toEqual(drawn);
-  // in Select, a drag at the score's left edge moves nothing vertically either
-  await page.keyboard.press('v');
-  await settle(page);
-  const fitted = (await M(page, (m) => m.layout())).pitch!;
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(after);
+  // a drag at the score's left edge moves nothing vertically either
   await page.mouse.move(rb.x + sc.x + 6, rb.y + sc.y + 100);
   await page.mouse.down();
   await page.mouse.move(rb.x + sc.x + 6, rb.y + sc.y + 220, { steps: 6 });
   await page.mouse.up();
   await settle(page);
-  expect((await M(page, (m) => m.layout())).pitch).toEqual(fitted);
-  expect(notesOn(await piece(page), 'Lead')).toHaveLength(1);
-  // ⌘0 goes back to the lines that sound (the F♯6 now among them); Draw again shows the range
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(after);
   await page.keyboard.press(`${MOD}+0`);
   await settle(page);
-  expect((await M(page, (m) => m.layout())).pitch![1]).toBeCloseTo(91.5, 3);
-  await page.keyboard.press('d');
-  await settle(page);
-  expect((await M(page, (m) => m.layout())).pitch).toEqual(drawn);
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(after);
 });
 
 test('a span on one channel: copy, paste filling a span, repeat; the rest of the song stays', async ({
