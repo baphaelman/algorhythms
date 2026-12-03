@@ -1,0 +1,364 @@
+/* The instrument-panel kit (phase 2; prototype v9's look): monospace, hairlines, square corners,
+   uppercase letter-spaced labels, values in mono. Colours are the app's tokens (styles.css), so
+   light and dark follow the theme. Everything is prefixed `kit-` (the app's `.seg` stays). */
+
+.kit-btn,
+.kit-tog,
+.kit-seg button,
+.kit-crumbs button {
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.kit-btn {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+
+.kit-btn:hover:not(:disabled),
+.kit-tog:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+
+.kit-btn[aria-pressed='true'],
+.kit-btn.primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.kit-btn.warn {
+  color: var(--accent);
+}
+
+.kit-btn:disabled,
+.kit-tog:disabled,
+.kit-seg button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* LED: a small square that lights with the accent when on. */
+.kit-led {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--ink-2);
+}
+
+[aria-pressed='true'] > .kit-led,
+.kit-led.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.kit-tog {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  white-space: nowrap;
+}
+
+.kit-tog[aria-pressed='true'] {
+  border-color: var(--ink-2);
+}
+
+/* Joined segments: one hairline grid, the pressed one inked. */
+.kit-seg {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 1px 1px 0;
+}
+
+.kit-seg.nowrap {
+  flex-wrap: nowrap;
+}
+
+.kit-seg button {
+  padding: 7px 9px;
+  margin: 0 -1px -1px 0;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.kit-seg button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.kit-seg button[aria-pressed='true'] {
+  position: relative;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.kit-seg button small {
+  opacity: 0.6;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Section: an uppercase head with a hairline to the right edge. */
+.kit-sec {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.kit-sec > h3,
+.kit-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 500 10.5px/1 var(--f-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.kit-sec > h3 > i {
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+.kit-sec > h3 > small {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  text-align: right;
+  color: var(--accent);
+}
+
+/* A label / control row. */
+.kit-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.kit-row > :first-child {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* Number with slider: a hairline track, a square accent thumb, the exact value to its right. */
+.kit-exact-ctl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  gap: 6px;
+  align-items: center;
+}
+
+.kit-exact-ctl.solo {
+  grid-template-columns: 64px;
+}
+
+.kit-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+}
+
+.kit-range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--ink-2);
+}
+
+.kit-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 7px;
+  height: 15px;
+  margin-top: -7px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+
+.kit-range::-moz-range-track {
+  height: 1px;
+  background: var(--ink-2);
+}
+
+.kit-range::-moz-range-thumb {
+  width: 7px;
+  height: 15px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 0;
+}
+
+.kit-exact {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kit-exact input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 5px 6px;
+  font: 12px var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-align: right;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  cursor: text;
+}
+
+.kit-exact input:hover {
+  border-color: var(--rule);
+}
+
+.kit-exact input:focus {
+  border-color: var(--accent);
+  outline: none;
+  text-align: left;
+}
+
+.kit-exact small {
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+/* Crumbs: the selection's parents. */
+.kit-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  font: 10.5px var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.kit-crumbs button {
+  padding: 2px;
+  border: 0;
+  color: var(--ink-2);
+  letter-spacing: 0.08em;
+}
+
+.kit-crumbs button:hover {
+  color: var(--accent);
+}
+
+.kit-crumbs button[aria-current='true'] {
+  color: var(--ink);
+}
+
+.kit-crumbs span {
+  padding: 2px 3px;
+  opacity: 0.6;
+}
+
+/* The hint line: one line, items dropped from the end until it fits. */
+.kit-hints {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  font: 11px/18px var(--f-mono);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.kit-hints b {
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.kit-hints kbd {
+  margin-right: 3px;
+  padding: 1px 3px;
+  font: 500 10px/1 var(--f-mono);
+  color: var(--ink-2);
+  border: 1px solid var(--rule);
+}
+
+.kit-hints .sep {
+  opacity: 0.7;
+}
+
+/* The hover tip (one for the page). */
+.kit-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  padding: 4px 6px;
+  font: 11px/1.3 var(--f-mono);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.kit-tip[hidden] {
+  display: none;
+}
+
+/* Small square buttons in a joined bar (zoom − FIT +, PANEL). */
+.kit-mini {
+  display: flex;
+  flex: none;
+}
+
+.kit-mini button {
+  min-width: 26px;
+  margin-right: -1px;
+  padding: 4px 8px;
+  font: 500 10px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.kit-mini button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.kit-mini button[aria-pressed='true'] {
+  position: relative;
+  color: var(--ink);
+  border-color: var(--ink-2);
+}
+
+.kit-mini button:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-led {
+    box-shadow: none !important;
+  }
+}
