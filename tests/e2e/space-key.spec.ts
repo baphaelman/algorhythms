@@ -53,33 +53,33 @@ test('Space toggles playback after clicking any control, and the control does no
   await expect.poll(() => status(page)).not.toBe('playing');
   await spaceToggles(page);
 
-  // Palette item: a click adds a moment; Space must not add another.
-  const palette = page.getByTestId('palette');
-  const level = palette.locator('button[data-moment="level"]');
-  const count = () =>
-    page.evaluate(() => window.__algorhythms!.store.getState().piece.moments.length);
-  const n0 = await count();
-  await level.click();
-  expect(await count()).toBe(n0 + 1);
-  await spaceToggles(page);
-  expect(await count()).toBe(n0 + 1);
-
-  // A chip (the inspector's degree picker) and a checkbox (Muted).
+  // A chord pick in the Music panel's matrix: a click changes the chord; Space must not pick again.
   await page.evaluate((id) => window.__algorhythms!.actions.select([id]), CHORD);
-  const insp = page.getByTestId('inspector');
-  const deg2 = insp.getByRole('button', { name: /^Degree 2 / });
-  await deg2.click();
-  await expect(deg2).toHaveAttribute('aria-pressed', 'true');
-  await spaceToggles(page, pressed(deg2, 'true'));
-  const mute = page.getByTestId('insp-mute');
-  await mute.click();
-  await expect(mute).toBeChecked();
-  await spaceToggles(page, async () => expect(mute).toBeChecked());
+  const cell = page.locator('[data-testid=chord-matrix] .m-cell').nth(2);
+  const before = await pieceJson(page);
+  await cell.click();
+  await expect(cell).toHaveAttribute('aria-pressed', 'true');
+  expect(await pieceJson(page)).not.toBe(before);
+  await spaceToggles(page, pressed(cell, 'true'));
+
+  // A toggle button (Hz on the board's guides) and a checkbox (Sound → Master's fades).
+  const hz = page.getByTestId('music-hz');
+  const hzWas = (await hz.getAttribute('aria-pressed')) === 'true';
+  await hz.click();
+  await expect(hz).toHaveAttribute('aria-pressed', String(!hzWas));
+  await spaceToggles(page, pressed(hz, String(!hzWas)));
+  await page.getByTestId('sound-toggle').click();
+  await page.getByTestId('sound-tab-master').click();
+  const fades = page.getByTestId('mx-fades');
+  await fades.click();
+  await expect(fades).not.toBeChecked();
+  await spaceToggles(page, async () => expect(fades).not.toBeChecked());
   // Enter toggles the checkbox now that Space does not.
   await page.keyboard.press('Enter');
-  await expect(mute).not.toBeChecked();
+  await expect(fades).toBeChecked();
+  await page.getByTestId('sound-toggle').click();
 
-  // The Lines drawer's toggle, a mute chip inside it and a group's Sound select.
+  // The Channels drawer's toggle, a mute chip inside it and a group's Sound select.
   const toggle = page.getByTestId('voices-toggle');
   await toggle.click();
   const drawer = page.getByTestId('voices-drawer');
@@ -114,32 +114,28 @@ test('Space toggles playback after clicking any control, and the control does no
 });
 
 test('Space types in text fields and does not play', async ({ page }) => {
-  await page.evaluate((id) => window.__algorhythms!.actions.select([id]), CHORD);
-  const label = page.getByTestId('insp-label');
-  await label.click();
-  await label.fill('');
+  await page.locator('.m-cname').first().click();
+  const name = page.getByTestId('channel-name');
+  await name.click();
+  await name.fill('');
   await page.keyboard.type('a b');
   await page.keyboard.press('Space');
-  await expect(label).toHaveValue('a b ');
+  await expect(name).toHaveValue('a b ');
   await page.waitForTimeout(200);
   expect(await status(page)).not.toBe('playing');
 });
 
-test('Enter selects a lane item; Space plays and does not select', async ({ page }) => {
-  const item = page.locator(`[data-testid="lane"] [data-moment="${CHORD}"]`).first();
-  await item.focus();
-  await page.evaluate(() => window.__algorhythms!.actions.select([]));
-  const selected = () =>
-    page.evaluate(
-      () =>
-        (
-          window.__algorhythms as unknown as {
-            editor: { state: { getState(): { selection: string[] } } };
-          }
-        ).editor.state.getState().selection,
+test('Enter on the board selects; Space plays and does not select', async ({ page }) => {
+  const sel = () =>
+    page.evaluate(() =>
+      (window as unknown as { __music: { selection(): unknown } }).__music.selection(),
     );
+  const board = page.getByTestId('music-board');
+  await board.focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await sel()).toBeNull();
   await spaceToggles(page);
-  expect(await selected()).toEqual([]);
+  expect(await sel()).toBeNull();
   await page.keyboard.press('Enter');
-  await expect.poll(selected).toEqual([CHORD]);
+  await expect.poll(sel).not.toBeNull();
 });

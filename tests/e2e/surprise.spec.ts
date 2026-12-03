@@ -138,13 +138,13 @@ test.describe('replacing an edited piece', () => {
   const title = async (page: Page) => (await snapshot(page)).title;
 
   async function edit(page: Page): Promise<void> {
+    // A Music edit: a moment selected and deleted (one history entry).
     await page.evaluate(() => {
       const h = window.__algorhythms!;
       const ms = h.store.getState().piece.moments;
-      const ids = [ms[0]!.id, ms[1]!.id];
-      (h as unknown as { editor: { select(i: string[]): void } }).editor.select(ids);
+      (h as unknown as { editor: { select(i: string[]): void } }).editor.select([ms[1]!.id]);
     });
-    await page.getByTestId('inspector').getByRole('button', { name: 'Mute all' }).click();
+    await page.locator('body').press('Delete');
     await expect
       .poll(() =>
         page.evaluate(

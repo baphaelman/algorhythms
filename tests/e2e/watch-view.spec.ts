@@ -150,7 +150,7 @@ test('a watch link opens the watch view: play, controls, keys, Escape, Open the 
     await e.mouse.move(300, 300);
     await e.getByTestId('watch-open-music').click();
     await expect(videoWorkspace(e)).toHaveCount(0);
-    await expect(e.getByTestId('timeline')).toBeVisible();
+    await expect(e.getByTestId('music-board')).toBeVisible();
     await expect(e.getByTestId('menu-button')).toBeVisible();
     await e.close();
 

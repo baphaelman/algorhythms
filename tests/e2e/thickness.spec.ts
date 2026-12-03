@@ -3,7 +3,8 @@
  * bundle into one thick line, which later splits back. Reads the canvas back and measures the
  * ink per pixel column across both transitions: it narrows steadily into the meeting point and
  * widens steadily out of the split, with no thin neck at either, and the merged line is one
- * constant width.
+ * constant width. In the player layout (< 900 px), whose canvas is the plain renderer (the Music
+ * board draws the same `drawScore`).
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -30,7 +31,7 @@ const MEET = 4;
 const SPLIT = 8;
 
 async function open(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.setViewportSize({ width: 860, height: 860 });
   await page.goto('./?example=tidewater-hymn');
   await expect(page.getByTestId('time')).toHaveText(/\d\d:\d\d\.\d/);
   await page.evaluate(
