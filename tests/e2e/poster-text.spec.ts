@@ -76,6 +76,37 @@ async function newId(page: Page, before: string[]) {
   return (await textIds(page)).find((id) => !before.includes(id));
 }
 
+/**
+ * Waits until a drag's last pointer move has landed: the poster's layout and the selection's
+ * handles read the same twice, a frame apart (drags apply on animation frames).
+ */
+async function settle(page: Page): Promise<void> {
+  let prev = '';
+  await expect
+    .poll(
+      async () => {
+        const cur = await page.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const h = (
+            window as unknown as {
+              __algorhythms: { posterWorkspace: { getState(): { layout?: unknown } } };
+            }
+          ).__algorhythms.posterWorkspace.getState();
+          const boxes = [...document.querySelectorAll('.ws-handle, .ws-sel-box')].map((e) => {
+            const r = e.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+          });
+          return JSON.stringify([h.layout ?? null, boxes]);
+        });
+        const same = cur === prev;
+        prev = cur;
+        return same;
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
+}
+
 const near = (a: number, b: number, eps: number) =>
   expect(Math.abs(a - b), `${a} ≈ ${b}`).toBeLessThanOrEqual(eps);
 
@@ -200,12 +231,14 @@ test('a click places a box that hugs its text, one set of handles; typing grows 
       expect(f.h).toBeLessThanOrEqual(t.frame.h + tol);
     }
   };
+  await settle(page);
   await check();
 
   // Typing: the artboard draws it as typed and the box grows.
   const w0 = o.frame.w;
   await page.keyboard.type('A longer line of text');
   await expect.poll(async () => (await textObj(page, id))!.frame.w).toBeGreaterThan(w0 * 3);
+  await settle(page);
   await check();
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('two');
@@ -215,6 +248,7 @@ test('a click places a box that hugs its text, one set of handles; typing grows 
   await page.keyboard.press('Enter');
   await expect(edit).toHaveCount(0);
   expect(await selected(page)).toEqual({ kind: 'text', id });
+  await settle(page);
   await check();
   const t = (await texts(page)).find((x) => x.id === id)!;
   expect(t).toMatchObject({ text: 'A longer line of text\ntwo', sizing: 'auto' });
@@ -270,11 +304,13 @@ test('a moved and resized title keeps a tidy selection', async ({ page }) => {
   await page.mouse.move(c.x + 30, c.y + 40, { steps: 5 });
   await page.mouse.up();
   await expect(page.locator('.ws-handle')).toHaveCount(8);
+  await settle(page);
   const h = (await page.getByTestId('handle-se').boundingBox())!;
   await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
   await page.mouse.down();
   await page.mouse.move(h.x + 40, h.y + 30, { steps: 5 });
   await page.mouse.up();
+  await settle(page);
   await expect
     .poll(async () => (await textObj(page, 'title'))!.size)
     .toBeGreaterThan(o.size * 1.05);

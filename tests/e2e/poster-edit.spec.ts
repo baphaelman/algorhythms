@@ -126,6 +126,38 @@ async function dragHandle(page: Page, h: string, dx: number, dy: number, mods: s
   await page.mouse.move(x + dx, y + dy, { steps: 3 });
   await page.mouse.up();
   for (const m of mods) await page.keyboard.up(m);
+  await settle(page);
+}
+
+/**
+ * Waits until a drag's last pointer move has landed: the poster's layout and the selection's
+ * handles read the same twice, a frame apart (drags apply on animation frames).
+ */
+async function settle(page: Page): Promise<void> {
+  let prev = '';
+  await expect
+    .poll(
+      async () => {
+        const cur = await page.evaluate(async () => {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const h = (
+            window as unknown as {
+              __algorhythms: { posterWorkspace: { getState(): { layout?: unknown } } };
+            }
+          ).__algorhythms.posterWorkspace.getState();
+          const boxes = [...document.querySelectorAll('.ws-handle, .ws-sel-box')].map((e) => {
+            const r = e.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+          });
+          return JSON.stringify([h.layout ?? null, boxes]);
+        });
+        const same = cur === prev;
+        prev = cur;
+        return same;
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
 }
 
 /**
@@ -480,6 +512,7 @@ test('snap guides: on, a dragged text box lands on the centre line; off, it does
   expect(gx).toBeDefined();
   await page.mouse.up();
   await expect(page.getByTestId('snap-guide-x')).toHaveCount(0);
+  await settle(page);
   // The box's centre or an edge sits on the line it snapped to.
   const g1 = await textFrame(page, 'credit');
   expect(

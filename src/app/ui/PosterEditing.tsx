@@ -967,9 +967,20 @@ function NumField({
 
 /** X, Y, W and H in artboard px. */
 function BoxFields({ frame, onBox }: { frame: Rect; onBox: (r: Rect) => void }) {
+  // The frame comes from the layout, which catches up a frame after an edit: a second field
+  // committed before then builds on the first one's box, not on the frame it last showed.
+  const pending = useRef<{ from: Rect; box: Rect } | null>(null);
   const set = (k: keyof Rect) => (v: number) => {
-    const r = { ...frame, [k]: v };
     if ((k === 'w' || k === 'h') && !(v >= 1)) return;
+    const p = pending.current;
+    const stale =
+      p !== null &&
+      p.from.x === frame.x &&
+      p.from.y === frame.y &&
+      p.from.w === frame.w &&
+      p.from.h === frame.h;
+    const r = { ...(stale ? p.box : frame), [k]: v };
+    pending.current = { from: { ...frame }, box: r };
     onBox(r);
   };
   return (

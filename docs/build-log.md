@@ -658,4 +658,4 @@ Continues E. Spec decisions are in E's table above (rows marked E2).
   - The ruler range is stored to the ms (a saved and reopened range reads the same).
   - The board writes `frameStats.liveSamples` (the old score loop did; a test hook).
 - **Removed:** `tests/e2e/m5-fixture.ts` (its specs went with the old editor).
-- **Not the cut-over:** `mp4-mux` h264 + aac reads 2.069 s for 2 s (one AAC priming frame) on this Mac's Chromium; the spec and the muxer are unchanged since M8.
+- **Not the cut-over:** `mp4-mux` h264 + aac reads 2.069 s for 2 s (one AAC priming frame) on this Mac's Chromium, on `main` too (checked); the spec and the muxer are unchanged since M8.
