@@ -92,6 +92,7 @@ Music editor:
 - 2026-11-22: Sunday Lane ships in Compositions whole, although its link is about 2,530 characters, over the 2,000 limit; Share offers a file instead. The alternatives were dropping the second whistle, the pad and the colours, or cutting sections.
 
 ## Decided by the integrator (veto if wrong)
+- **Editor prototype, blocks follow the sound** (2026-12-02): a moment's block on its strip runs from where its change really starts (a Land chord glides before its time) to where the next one starts, so it matches what lights up when selected; a tick marks the beat it lands on. Dragging still moves the moment's time.
 - **Line editor, Delete** (2026-12-02): Delete on a note still falls back to the moment, as you asked; run 1's request to keep the selection on the line was declined.
 - **K4 fades UI (2026-12-01):** with the new direction, fades by default get one piece-wide "Fades" switch (on; off = the old 20/10 ms), and no per-moment fade fields in the inspector.
 - **M13 K2–K4 (2026-11-27):** Next's closed loop shows only where the chord itself comes back (not just the key); the lydian-rub rule applies to the editor's melody fit only (Generate/Compose unchanged); Step past a neighbour never passes the walk's bass or other parts' lines, and "Keep lines in order" governs hand edits only; harmonic phases and fades by default apply to every piece, old ones included, each switchable per piece, pending the owner's A/B listen.
