@@ -6,7 +6,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { build } from 'vite';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -72,6 +72,20 @@ interface Hook {
 const SIZES = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] } as const;
 const FPS = 30;
 
+/**
+ * One throwaway draw of frame `k` with `o` on its own canvas. WebKit (some macOS runner images)
+ * rasterises the first draw in a fresh page slightly differently (the glow, by a level or more), an
+ * engine warm-up our code can't see: no clock, random or async input reaches the renderer. Repeat
+ * checks run after it, still on a fresh canvas with fresh layers.
+ */
+async function warmUp(page: Page, json: unknown, o: VideoOptions, k: number): Promise<void> {
+  await page.evaluate(
+    ({ json, o, k }) =>
+      (globalThis as unknown as { __render: Hook }).__render.videoFrames(json, o, [k], -1),
+    { json, o, k },
+  );
+}
+
 test.describe('video frames', () => {
   test.beforeEach(async ({ page }, info) => {
     test.skip(info.project.name.endsWith('-prod'), 'engine-only test: run once per engine');
@@ -94,6 +108,7 @@ test.describe('video frames', () => {
       };
       // Frame 1500 (50 s) twice, with others between; then the first and a tail frame.
       const ks = [1500, 30, 3000, 1500, 0, 99999];
+      await warmUp(page, json, o, ks[0]);
       const r = await page.evaluate(
         ({ json, o, ks }) =>
           (globalThis as unknown as { __render: Hook }).__render.videoFrames(json, o, ks, 1500),
@@ -190,6 +205,7 @@ test.describe('video frames', () => {
           (globalThis as unknown as { __render: Hook }).__render.videoFrames(json, o, ks, png),
         { json, o, ks, png },
       );
+    await warmUp(page, json, look, 1500);
     const r = await run(look, [1500, 30, 3000, 1500], 1500);
     for (const f of r.frames) expect(f.inked, `frame ${f.k}`).toBeGreaterThan(5000);
     expect(r.frames[3].hash).toBe(r.frames[0].hash);

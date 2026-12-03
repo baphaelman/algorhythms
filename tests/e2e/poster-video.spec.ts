@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { build } from 'vite';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -75,6 +75,20 @@ interface Hook {
   ): Promise<{ differ: number; mean: number; total: number; png: string; ref: string }>;
 }
 
+/**
+ * One throwaway draw of frame `k` with `o` on its own canvas. WebKit (some macOS runner images)
+ * rasterises the first draw in a fresh page slightly differently (the glow, by a level or more), an
+ * engine warm-up our code can't see: no clock, random or async input reaches the renderer. Repeat
+ * checks run after it, still on a fresh canvas with fresh layers.
+ */
+async function warmUp(page: Page, json: unknown, o: VideoOptions, k: number): Promise<void> {
+  await page.evaluate(
+    ({ json, o, k }) =>
+      (globalThis as unknown as { __render: Hook }).__render.videoFrames(json, o, [k], -1),
+    { json, o, k },
+  );
+}
+
 const FPS = 30;
 const POSTERS = {
   '16:9': { w: 3840, h: 2160 },
@@ -107,6 +121,7 @@ test.describe('video over the poster', () => {
         poster: { rows: 4, size: POSTERS.a4, doc: { texts: [] } },
       };
       const ks = [1500, 30, 2400, 1500, 0];
+      await warmUp(page, json, o, ks[0]);
       const r = await page.evaluate(
         ({ json, o, ks }) =>
           (globalThis as unknown as { __render: Hook }).__render.videoFrames(json, o, ks, 1500),
