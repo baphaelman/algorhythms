@@ -1,7 +1,7 @@
 /**
  * A recording 2D context that writes SVG (PLAN.md §12 "Poster export"): the subset of
  * `CanvasRenderingContext2D` that `drawScore` uses — paths (moveTo, lineTo, quadratic and cubic
- * curves, arc, rect, closePath), stroke, fill, fillRect, clearRect, clip, fillText, measureText,
+ * curves, arc, rect, closePath), stroke, fill, fillRect, clearRect, clip, fillText, strokeText, measureText,
  * line styles and dashes, alpha, linear and radial gradients, save/restore and transforms. Pure:
  * no DOM.
  *
@@ -738,7 +738,23 @@ export class SvgContext {
 
   fillText(text: string, x: number, y: number): void {
     const p = this.paint(this.s.fillStyle);
-    if (!p || text === '' || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!p) return;
+    this.text(text, x, y, ` fill="${p.ref}"`, p.alpha);
+  }
+
+  /** Text outlined: `stroke-width` the line width (scaled like `fillText`'s size). */
+  strokeText(text: string, x: number, y: number): void {
+    const p = this.paint(this.s.strokeStyle);
+    if (!p) return;
+    const s = this.s;
+    const k = this.uniform() ? s.m[0] : 1;
+    let paint = ` fill="none" stroke="${p.ref}" stroke-width="${num(s.lineWidth * k)}"`;
+    if (s.lineJoin !== 'miter') paint += ` stroke-linejoin="${s.lineJoin}"`;
+    this.text(text, x, y, paint, p.alpha);
+  }
+
+  private text(text: string, x: number, y: number, paint: string, alpha: number): void {
+    if (text === '' || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const s = this.s;
     const f = parseFont(s.font);
     const uni = this.uniform();
@@ -771,7 +787,7 @@ export class SvgContext {
     };
     const db = base[s.textBaseline];
     if (db) a += ` dominant-baseline="${db}"`;
-    a += ` fill="${p.ref}"${this.common(s.globalAlpha * p.alpha)}`;
+    a += `${paint}${this.common(s.globalAlpha * alpha)}`;
     // Canvas draws every whitespace character as a space and keeps runs of them.
     this.push(`<text${a}>${escapeXml(text.replace(/[\t\n\f\r]/g, ' '))}</text>`);
   }

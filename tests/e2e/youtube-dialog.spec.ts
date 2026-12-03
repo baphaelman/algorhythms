@@ -335,7 +335,7 @@ test('Opening & ending: the title card at its time, the end card the whole piece
   expect(min).toBeCloseTo(-1, 5);
   expect(max - min).toBeGreaterThanOrEqual(1 + D + 5 - 1e-6);
 
-  // τ = 2.5 s: the title card fully in (0.5 s + 1 s fade in).
+  // τ = 2.5 s: the title card fully in (0.5 s + 0.8 s fade in).
   const noTitle = await previewAfter(page, () => seekPreview(page, min + 2.5));
   const req = await lastPreview(page);
   expect(req?.kind === 'video' && req.tau).toBeCloseTo(2.5, 5);

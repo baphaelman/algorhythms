@@ -64,7 +64,22 @@ interface BenchResult {
   max: number;
   voices: number;
 }
+interface TitleCheck {
+  outside: number;
+  inside: number;
+  repeat: number;
+  slot: 'top' | 'bottom';
+  box: number[];
+  png: string;
+  thumb: string;
+}
 interface Hook {
+  titleCheck(
+    json: unknown,
+    o: VideoOptions,
+    bookends: Record<string, unknown>,
+    tau: number,
+  ): Promise<TitleCheck>;
   videoFrames(json: unknown, o: VideoOptions, frames: number[], png: number): Promise<FramesResult>;
   videoBench(json: unknown, o: VideoOptions, n: number): BenchResult;
 }
@@ -152,6 +167,50 @@ test.describe('video frames', () => {
       const name = `video-${aspect.replace(':', 'x')}-${browserName}.png`;
       await info.attach(name, { body: png, contentType: 'image/png' });
       writeFileSync(info.outputPath(name), png);
+    });
+  }
+
+  // The title card (owner, 2026-12-03: "clean"): type only, no scrim, blur or dim. Outside the
+  // title's glyph box the frame is the frame without a title; drawn again, the same.
+  for (const [aspect, tau] of [
+    ['16:9', 1.0],
+    ['16:9', 3],
+    ['9:16', 3],
+  ] as const) {
+    test(`title card ${aspect} at ${tau} s: only its type differs`, async ({
+      page,
+      browserName,
+    }, info) => {
+      test.setTimeout(60_000);
+      const json = JSON.parse(readFileSync(PIECE, 'utf8')) as unknown;
+      const o: VideoOptions = {
+        aspect,
+        size: '1080',
+        camera: 'follow',
+        window: 24,
+        dark: true,
+        thickness: true,
+        fps: FPS,
+        exportLook: { glow: 0.5, vignette: 0.4 },
+      };
+      const bookends = { leadIn: 1, title: { text: 'Tide Pools', subtitle: 'a clean title' } };
+      const r = await page.evaluate(
+        ({ json, o, bookends, tau }) =>
+          (globalThis as unknown as { __render: Hook }).__render.titleCheck(json, o, bookends, tau),
+        { json, o, bookends, tau },
+      );
+      const name = `title-${aspect.replace(':', 'x')}-${tau}-${browserName}`;
+      for (const [k, u] of [
+        ['frame', r.png],
+        ['thumb', r.thumb],
+      ] as const)
+        await info.attach(`${name}-${k}.png`, {
+          body: Buffer.from(u.slice(u.indexOf(',') + 1), 'base64'),
+          contentType: 'image/png',
+        });
+      expect(r.inside, 'the title shows').toBeGreaterThan(2000);
+      expect(r.outside, `nothing outside ${JSON.stringify(r.box)}`).toBe(0);
+      expect(r.repeat, 'drawn again, the same').toBe(0);
     });
   }
 

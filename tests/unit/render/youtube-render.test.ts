@@ -18,12 +18,15 @@ import {
   TITLE_HOLD,
   TITLE_IN,
   TITLE_OUT,
+  TITLE_RISE,
+  TITLE_SIZE,
   bookendsAt,
   bookendsOn,
   cameraAt,
   cameraScore,
   drawPosterLayout,
   drawScore,
+  drawThumbnail,
   drawVideoFrame,
   drawVideoMoment,
   endCardCamera,
@@ -34,6 +37,8 @@ import {
   pitchToY,
   thumbnailSize,
   titleAlpha,
+  titleBlock,
+  titleDrop,
   videoCamera,
   videoLength,
   videoMarkers,
@@ -387,17 +392,25 @@ describe('glow', () => {
 
 describe('opening and ending timing', () => {
   const span = { start: 10, end: 40 };
-  it('title card: fades in, holds about 4 s, fades out', () => {
+  it('title card: fades in (0.8 s, eased out), holds 4 s, fades out (0.6 s)', () => {
     const b = { title: { text: 'Kite Day' } };
+    expect([TITLE_IN, TITLE_HOLD, TITLE_OUT]).toEqual([0.8, 4, 0.6]);
     expect(titleAlpha(b, 0)).toBe(0);
     expect(titleAlpha(b, TITLE_AT)).toBe(0);
-    expect(titleAlpha(b, TITLE_AT + TITLE_IN / 2)).toBeCloseTo(0.5);
+    // Ease-out: quick at first, settling (1 − (1 − x)³).
+    expect(titleAlpha(b, TITLE_AT + TITLE_IN / 2)).toBeCloseTo(0.875);
     expect(titleAlpha(b, TITLE_AT + TITLE_IN)).toBe(1);
     expect(titleAlpha(b, TITLE_AT + TITLE_IN + TITLE_HOLD)).toBe(1);
-    expect(titleAlpha(b, TITLE_AT + TITLE_IN + TITLE_HOLD + TITLE_OUT / 2)).toBeCloseTo(0.5);
+    expect(titleAlpha(b, TITLE_AT + TITLE_IN + TITLE_HOLD + TITLE_OUT / 2)).toBeCloseTo(0.25);
     expect(titleAlpha(b, TITLE_AT + TITLE_IN + TITLE_HOLD + TITLE_OUT)).toBe(0);
     expect(titleAlpha({}, 3)).toBe(0);
     expect(titleAlpha({ title: { text: '' } }, 3)).toBe(0);
+    // It rises into place while fading in, then holds still.
+    expect(titleDrop(b, TITLE_AT)).toBe(1);
+    expect(titleDrop(b, TITLE_AT + TITLE_IN / 2)).toBeCloseTo(0.125);
+    expect(titleDrop(b, TITLE_AT + TITLE_IN)).toBe(0);
+    expect(titleDrop(b, TITLE_AT + TITLE_IN + TITLE_HOLD + TITLE_OUT / 2)).toBe(0);
+    expect(TITLE_RISE).toBeLessThanOrEqual(0.01);
   });
   it('lead-in holds the opening frame; the music starts after it', () => {
     const b = { leadIn: 1.5 };
@@ -456,7 +469,7 @@ describe('frames with an opening and ending', () => {
     expect(view.t).toBe(22);
     const title = log.find((c) => c.op === 'fillText' && c.args[0] === 'Kite Day');
     expect(title?.alpha).toBe(1);
-    expect(log.some((c) => c.op === 'fillText' && c.args[0] === 'a test')).toBe(true);
+    expect(log.some((c) => c.op === 'fillText' && c.args[0] === 'A TEST')).toBe(true);
     const lead = recorder();
     expect(drawVideoMoment(lead.ctx, SCORE, base, 0.7).t).toBe(20);
   });
@@ -513,6 +526,88 @@ describe('frames with an opening and ending', () => {
       true,
     );
   });
+  it('the title is a film title: type only (no scrim, blur or scale), left-aligned', () => {
+    const { ctx, log } = recorder();
+    const plain = recorder();
+    drawVideoMoment(ctx, SCORE, base, 3);
+    drawVideoMoment(
+      plain.ctx,
+      SCORE,
+      { ...base, bookends: { ...base.bookends, title: { text: '' } } },
+      3,
+    );
+    // Everything but the two lines of type is the frame without a title.
+    const extra = log.slice(plain.log.length);
+    expect(log.slice(0, plain.log.length).map((c) => c.op)).toEqual(plain.log.map((c) => c.op));
+    expect(extra.filter((c) => c.op === 'fillText').map((c) => c.args[0])).toEqual([
+      'Kite Day',
+      'A TEST',
+    ]);
+    for (const op of ['fill', 'arc', 'fillRect', 'drawImage', 'scale', 'save'])
+      expect(extra.some((c) => c.op === op)).toBe(false);
+    expect(extra.every((c) => c.filter === 'none')).toBe(true);
+    // Left-aligned at the margin (8% of the shorter side), not centred.
+    const t = extra.find((c) => c.args[0] === 'Kite Day')!;
+    expect(t.args[1]).toBeCloseTo(0.08 * 480);
+  });
+  it('the title rises at most 1% of the frame into place as it fades in', () => {
+    const at = (tau: number) => {
+      const { ctx, log } = recorder();
+      drawVideoMoment(ctx, SCORE, base, tau);
+      return log.find((c) => c.op === 'fillText' && c.args[0] === 'Kite Day')!;
+    };
+    const first = at(TITLE_AT + 0.02);
+    const held = at(TITLE_AT + 2);
+    const dy = (first.args[2] as number) - (held.args[2] as number);
+    expect(dy).toBeGreaterThan(0);
+    expect(dy).toBeLessThanOrEqual(0.01 * 480);
+    expect(first.alpha).toBeLessThan(0.1);
+    expect(at(TITLE_AT + 5).args[2]).toBe(held.args[2]);
+  });
+  it('the title takes the poster title’s face, weight and colour; the subtitle its small text’s', () => {
+    const L = layoutPoster({
+      compiled: SCORE,
+      piece: PIECE,
+      look: look({ theme: 'dark', hud: [] }),
+      doc: {
+        texts: [
+          { id: 'title', kind: 'title', text: '{name}', style: { weight: 600, colour: '#ff8800' } },
+          { id: 'credit', kind: 'credit', text: 'x', style: { font: 'sans' } },
+        ],
+      } as PosterDoc,
+    });
+    const { ctx } = recorder();
+    const b = titleBlock(
+      ctx,
+      SIZE,
+      L.style,
+      { text: 'Kite Day', subtitle: 'live' },
+      TITLE_SIZE,
+      'top',
+      undefined,
+      L,
+    )!;
+    expect(b.font).toBe(`600 ${TITLE_SIZE * 480}px ${L.fonts.serif}`);
+    expect(b.colour).toBe('#ff8800');
+    expect(b.subFont.endsWith(L.fonts.sans)).toBe(true);
+    expect(b.sub).toBe('LIVE');
+    // Without a poster: the poster's defaults, serif 400 and mono.
+    const d = titleBlock(
+      ctx,
+      SIZE,
+      L.style,
+      { text: 'Kite Day', subtitle: 'live' },
+      TITLE_SIZE,
+      'bottom',
+      400,
+    )!;
+    expect(d.font).toBe(
+      `${TITLE_SIZE * 480}px "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif`,
+    );
+    expect(d.subFont).toContain('monospace');
+    expect(d.box.y + d.box.h).toBeLessThanOrEqual(400 + 0.3 * TITLE_SIZE * 480);
+    expect(d.y).toBeGreaterThan(b.y);
+  });
   it('drawVideoFrame takes the bookends by frame number', () => {
     const a = recorder();
     const b = recorder();
@@ -523,6 +618,30 @@ describe('frames with an opening and ending', () => {
 });
 
 describe('thumbnail', () => {
+  it('its title is the video’s type, large, outlined in the background where lines pass', () => {
+    const fo: VideoFrameOptions = {
+      aspect: '16:9',
+      size: '720',
+      camera: 'follow',
+      window: 20,
+      style: videoStyle({ theme: 'dark', look: look({}), ...CTX }),
+    };
+    const svg = new SvgContext(1280, 720);
+    drawThumbnail(asCtx2D(svg), SCORE, fo, {
+      at: 'whole',
+      title: { text: 'Kite Day', subtitle: 'live' },
+    });
+    const out = svg.toSvg();
+    const texts = [...out.matchAll(/<text[^>]*>(Kite Day|LIVE)<\/text>/g)].map((m) => m[0]);
+    // Outline then type, for each line; no gradient or blur behind them.
+    expect(texts).toHaveLength(4);
+    expect(texts[0]).toContain('fill="none"');
+    expect(texts[0]).toContain('stroke-linejoin="round"');
+    expect(texts[1]).not.toContain('stroke=');
+    expect(texts[1]).toContain('font-size="90"'); // 12.5% of 480 layout px, × 1.5;
+    expect(out).not.toContain('<radialGradient');
+  });
+
   it('YouTube’s 1280×720, and the narrow aspects at theirs', () => {
     expect(thumbnailSize('16:9')).toEqual({ width: 1280, height: 720 });
     expect(thumbnailSize('9:16')).toEqual({ width: 720, height: 1280 });
