@@ -1,56 +1,103 @@
 /**
  * The Music screen's edits: the model's pure edits (`src/app/music`) applied through the history
- * (one undo entry each), with the selection that follows them and an audition while stopped.
+ * (one undo entry each; derived copies and drum pulses rewritten in the same entry), with the
+ * selection that follows them and an audition of the result while stopped.
  */
 
-import type { MomentId } from '../../../core/types';
+import type { MomentId, Piece } from '../../../core/types';
+import { auditionAfterEdit } from '../../audition';
 import { edit } from '../../editor/history';
+import {
+  blockOf,
+  chordLineFewer,
+  deleteBlock,
+  hasDerived,
+  prepare,
+  singlePart,
+  stripOf,
+  type Made,
+  type Music,
+} from '../../music';
 import { selectMusic, type MusicSel } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { musicModel } from './model';
 
-function model() {
+/** The Music of the piece as it is now. */
+export function currentMusic(): Music {
   const { piece, compiled } = usePlayer.getState();
-  return musicModel(piece, compiled);
+  return musicModel(piece, compiled).mu;
 }
 
-function blockOf(id: MomentId) {
-  for (const s of model().strips) {
-    const i = s.blocks.findIndex((b) => b.ids.includes(id));
-    if (i >= 0) return { strip: s, i, block: s.blocks[i]! };
-  }
-  return null;
+const isMade = (r: Piece | Made): r is Made => 'id' in r && 'piece' in r && !('moments' in r);
+
+/**
+ * Applies a model edit as one undo entry. Returns the id the edit made ('' when it made none),
+ * or null when nothing changed.
+ */
+export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string | null {
+  let made = '';
+  const changed = edit((p) => {
+    const { compiled } = usePlayer.getState();
+    const r = f(musicModel(p, compiled).mu);
+    let next = isMade(r) ? ((made = r.id), r.piece) : r;
+    if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
+    if (hasDerived(next)) next = prepare(next).piece;
+    return next;
+  }, label);
+  return changed ? made : null;
+}
+
+/** Plays moment `id`'s result once the edit has compiled (stopped only; the audition refuses while playing). */
+export function hear(id: MomentId): void {
+  auditionAfterEdit(id);
 }
 
 export const musicActions = {
-  /** The single part a moment's target names (null: the song, several parts). */
+  /** The single part a moment's target names (null: the Song strip, several parts). */
   partOf(id: MomentId): string | null {
-    const m = usePlayer.getState().piece.moments.find((x) => x.id === id);
-    const t = m?.target as { part?: unknown } | undefined;
-    if (blockOf(id)?.strip.id === 'song') return null;
-    return t && typeof t === 'object' && typeof t.part === 'string' ? t.part : null;
+    const mu = currentMusic();
+    if (stripOf(mu, id)?.id === 'song') return null;
+    const m = mu.piece.moments.find((x) => x.id === id);
+    return m ? singlePart(mu.piece, m.target) : null;
   },
 
   /** The next or previous block on the moment's strip. */
   neighbour(id: MomentId, d: -1 | 1): MomentId | null {
-    const b = blockOf(id);
-    if (!b) return null;
-    const n = b.strip.blocks[b.i + d];
+    const mu = currentMusic();
+    const s = stripOf(mu, id);
+    const b = blockOf(mu, id);
+    if (!s || !b) return null;
+    const n = s.blocks[s.blocks.indexOf(b) + d];
     return n ? (n.ids[0] ?? null) : null;
   },
 
   /**
-   * Delete: a chord's note → one line fewer (the selection stays on the moment); a strip moment →
+   * Delete: a chord's note → one line fewer (the selection goes to the moment); a strip moment →
    * its block, the previous block selected; another moment → removed.
    */
   deleteSel(s: MusicSel): void {
-    if (s?.kind === 'moment') {
-      const b = blockOf(s.id);
-      const ids = new Set(b ? b.block.ids : [s.id]);
-      const prev = b ? b.strip.blocks[b.i - 1] : undefined;
-      if (edit((p) => ({ ...p, moments: p.moments.filter((m) => !ids.has(m.id)) }), 'Remove')) {
-        selectMusic(prev ? { kind: 'moment', id: prev.ids[0]! } : null);
+    if (!s) return;
+    const mu = currentMusic();
+    if (s.kind === 'note') {
+      const m = mu.piece.moments.find((x) => x.id === s.id);
+      if (m?.type === 'chord') {
+        if (musicEdit('One line fewer', (x) => chordLineFewer(x, s.id)) !== null) {
+          selectMusic({ kind: 'moment', id: s.id });
+          hear(s.id);
+        }
+        return;
       }
+      selectMusic({ kind: 'moment', id: s.id });
+      return;
+    }
+    if (s.kind === 'moment') {
+      const strip = stripOf(mu, s.id);
+      const b = blockOf(mu, s.id);
+      const prev = strip && b ? strip.blocks[strip.blocks.indexOf(b) - 1] : undefined;
+      const ok = b
+        ? musicEdit('Remove chord', (x) => deleteBlock(x, s.id))
+        : musicEdit('Remove', (x) => ({ ...x.piece, moments: x.piece.moments.filter((m) => m.id !== s.id) }));
+      if (ok !== null) selectMusic(prev ? { kind: 'moment', id: prev.ids[0]! } : null);
     }
   },
 };

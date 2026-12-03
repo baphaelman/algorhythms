@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useMusic, type MusicSel } from '../../music-selection';
 import { usePlayer } from '../../store';
+import { HintLine } from '../kit';
 import { musicModel } from './model';
 
 // ---------------------------------------------------------------------------------------------
@@ -76,45 +77,29 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
   ];
 }
 
-/** The one-line hint line under the board: drops items from the end until it fits. */
+/** The one-line hint line under the board (the kit's): the lead, then the hints that fit. */
 export function Hints() {
   const sel = useMusic((s) => s.sel);
   const piece = usePlayer((s) => s.piece);
   const compiled = usePlayer((s) => s.compiled);
   const text = useNote();
-  const el = useRef<HTMLParagraphElement>(null);
   const id = sel?.kind === 'moment' || sel?.kind === 'note' ? sel.id : null;
   const m = id ? piece.moments.find((x) => x.id === id) : undefined;
   const onStrip = id ? musicModel(piece, compiled).heldOf(id) !== null : false;
   const [lead, items] = hintsFor(sel, m?.type, onStrip);
-
-  // drop items until the line fits
-  useLayoutEffect(() => {
-    const p = el.current;
-    if (!p || text) return;
-    const spans = [...p.querySelectorAll<HTMLElement>('.m-hint-item')];
-    for (const s of spans) s.hidden = false;
-    for (let n = spans.length - 1; n >= 0 && p.scrollWidth > p.clientWidth + 1; n--) spans[n]!.hidden = true;
-  });
-
-  if (text) {
-    return (
-      <p ref={el} className="m-hints notice" role="status" data-testid="music-hints">
-        {text}
-      </p>
-    );
-  }
   return (
-    <p ref={el} className="m-hints" data-testid="music-hints">
-      <b>{lead}</b>
-      {items.map(([keys, t], i) => (
-        <span key={i} className="m-hint-item">
+    <HintLine
+      testId="music-hints"
+      notice={text}
+      lead={<b>{lead}</b>}
+      items={items.map(([keys, t], i) => (
+        <span key={i}>
           {keys.map((k) => (
             <kbd key={k}>{k}</kbd>
           ))}
           {t}
         </span>
       ))}
-    </p>
+    />
   );
 }

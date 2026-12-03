@@ -70,7 +70,7 @@ export function attachBoardInput(canvas: HTMLCanvasElement, onTip: (text: string
 
   const down = (e: PointerEvent): void => {
     if (e.button !== 0) return;
-    canvas.focus({ preventScroll: true });
+    canvas.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     const p = pt(e);
     const h = hitAt(p.x, p.y);
     if (!h) return;

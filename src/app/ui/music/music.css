@@ -32,7 +32,6 @@
 }
 .music .m-mrow[aria-pressed='true'],
 .music .m-cell[aria-pressed='true'],
-.music .k-btn[aria-pressed='true'],
 .music .m-view .toggle[aria-pressed='true'],
 .music .m-cname,
 .music .m-crumbs button {
@@ -75,17 +74,6 @@
   outline: 1px solid var(--accent);
   outline-offset: -1px;
 }
-.m-tip {
-  position: fixed;
-  pointer-events: none;
-  font: 11px/1.3 var(--f-mono);
-  background: var(--ink);
-  color: var(--paper);
-  padding: 4px 6px;
-  white-space: nowrap;
-  z-index: 40;
-  letter-spacing: 0.03em;
-}
 
 /* the channels, laid over the gutter beside the score */
 .m-parts {
@@ -94,9 +82,54 @@
   top: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden auto;
+  overflow: visible;
   z-index: 2;
-  scrollbar-width: none;
+}
+.m-addpart {
+  font: 10px var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  padding: 6px 5px;
+  text-align: left;
+  cursor: pointer;
+}
+.music .m-addpart:hover {
+  color: var(--accent);
+}
+.m-addmenu {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 240px;
+  display: grid;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 4px 6px;
+  z-index: 5;
+}
+.m-addmenu button {
+  display: grid;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  padding: 6px 2px;
+  font: 11px var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+}
+.m-addmenu button:hover {
+  color: var(--accent);
+}
+.m-addmenu small {
+  color: var(--ink-2);
+  text-transform: none;
+  letter-spacing: 0;
 }
 .m-trk {
   display: flex;
@@ -179,50 +212,12 @@
   gap: 10px;
   min-width: 0;
 }
-.m-hints {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font: 11px/18px var(--f-mono);
-  height: 18px;
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--ink-2);
-  letter-spacing: 0.02em;
-}
-.m-hints b {
-  color: var(--accent);
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  margin-right: 8px;
-}
-.m-hint-item + .m-hint-item::before {
-  content: ' · ';
-}
-.m-hints kbd {
-  font: 500 10px/1 var(--f-mono);
-  margin-right: 3px;
-  padding: 1px 3px;
-  border: 1px solid var(--rule);
-  color: var(--ink-2);
-}
-.m-hints.notice {
-  color: var(--ink);
-}
-.m-hints.notice::before {
-  content: '› ';
-  color: var(--accent);
-}
 .m-view {
   display: flex;
   align-items: center;
   flex: none;
   gap: 4px;
 }
-.m-view .m-gap {
-  width: 8px;
-}
-.music .k-btn,
 .m-view .toggle {
   font: 500 10px/1 var(--f-mono);
   letter-spacing: 0.08em;
@@ -235,11 +230,9 @@
   min-width: 26px;
   cursor: pointer;
 }
-.music .k-btn:hover,
 .m-view .toggle:hover {
   color: var(--accent);
 }
-.music .k-btn[aria-pressed='true'],
 .m-view .toggle[aria-pressed='true'] {
   color: var(--ink);
   border-color: var(--ink-2);
@@ -361,15 +354,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.m-acts .k-btn {
-  padding: 7px 9px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-}
-.m-acts .k-btn.warn {
-  color: var(--pull);
 }
 .m-seg {
   display: flex;
@@ -662,4 +646,34 @@
   margin: 0;
   color: var(--pull);
   font-size: 11px;
+}
+
+.music .kit-hints {
+  flex: 1;
+  min-width: 0;
+}
+.music .kit-hints b {
+  color: var(--accent);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+.music .kit-hints kbd {
+  font: 500 10px/1 var(--f-mono);
+  margin-right: 3px;
+  padding: 1px 3px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  color: var(--ink-2);
+}
+/* the app's global `.hint` and pressed-button styles reach the kit's hint line and mini bars */
+.music .kit-hints .hint {
+  font: inherit;
+  color: inherit;
+}
+.music .kit-mini button {
+  min-height: 0;
+}
+.music .kit-mini button[aria-pressed='true'] {
+  background: none;
+  color: var(--ink);
 }

@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { edit } from '../../editor/history';
+import { useCompose } from '../../compose';
+import { addChannel, CHANNEL_KINDS, toggleChannel } from '../../music';
 import { selectMusic, setHz, togglePanel, useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
-import { useCompose } from '../../compose';
 import { ComposePanel } from '../ComposePanel';
+import { hideTip, MiniBar, showTip } from '../kit';
 import { LiveToggle } from '../LiveDrawer';
 import { SoundToggle } from '../SoundDrawer';
 import { VoicesToggle } from '../VoicesDrawer';
+import { musicEdit } from './actions';
 import { focusPart, startBoard } from './board';
 import { Hints } from './Hints';
+import { installMusicHooks } from './hooks';
 import { attachBoardInput, attachMusicKeys, zoom, zoomFit } from './input';
 import { musicModel } from './model';
 import { MusicPanel } from './Panel';
-import { installMusicHooks } from './hooks';
 import './music.css';
 
 /**
@@ -24,7 +26,6 @@ import './music.css';
 export function MusicScreen() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const parts = useRef<HTMLDivElement>(null);
-  const tip = useRef<HTMLDivElement>(null);
   const panel = useMusic((s) => s.panel);
   const hz = useMusic((s) => s.hz);
   const fit = useMusic((s) => s.cam.fit);
@@ -34,22 +35,11 @@ export function MusicScreen() {
     const el = canvas.current;
     if (!el) return;
     const stop = startBoard(el, parts.current);
-    const detach = attachBoardInput(el, (text, x, y) => {
-      const t = tip.current;
-      if (!t) return;
-      if (!text) {
-        t.hidden = true;
-        return;
-      }
-      t.textContent = text;
-      t.hidden = false;
-      const r = t.getBoundingClientRect();
-      t.style.left = `${Math.max(4, Math.min(innerWidth - r.width - 4, x + 12))}px`;
-      t.style.top = `${y - r.height - 10 < 4 ? y + 18 : y - r.height - 10}px`;
-    });
+    const detach = attachBoardInput(el, (text, x, y) => (text ? showTip(text, x, y) : hideTip()));
     const detachKeys = attachMusicKeys();
     const unhook = installMusicHooks(el);
     return () => {
+      hideTip();
       unhook();
       detachKeys();
       detach();
@@ -72,33 +62,28 @@ export function MusicScreen() {
         </div>
         <div className="m-foot">
           <Hints />
-          <div className="m-view" role="group" aria-label="View">
+          <div className="m-view">
             <VoicesToggle />
             <SoundToggle />
             <LiveToggle />
-            <span className="m-gap" />
-            <button type="button" className="k-btn" onClick={() => zoom(1 / 1.6)} aria-label="Zoom out" title="Zoom out (⌘−)">
+          </div>
+          <MiniBar label="Zoom">
+            <button type="button" onClick={() => zoom(1 / 1.6)} aria-label="Zoom out" title="Zoom out (⌘−)">
               −
             </button>
-            <button type="button" className="k-btn" aria-pressed={fit} onClick={zoomFit} title="The whole song (⌘0)">
+            <button type="button" aria-pressed={fit} onClick={zoomFit} title="The whole song (⌘0)" data-testid="music-fit">
               Fit
             </button>
-            <button type="button" className="k-btn" onClick={() => zoom(1.6)} aria-label="Zoom in" title="Zoom in (⌘+)">
+            <button type="button" onClick={() => zoom(1.6)} aria-label="Zoom in" title="Zoom in (⌘+)">
               +
             </button>
-            <button
-              type="button"
-              className="k-btn"
-              aria-pressed={hz}
-              data-testid="music-hz"
-              title="Hz on the pitch guides"
-              onClick={() => setHz(!hz)}
-            >
+          </MiniBar>
+          <MiniBar label="View">
+            <button type="button" aria-pressed={hz} data-testid="music-hz" title="Hz on the pitch guides" onClick={() => setHz(!hz)}>
               Hz
             </button>
             <button
               type="button"
-              className="k-btn"
               aria-pressed={panel}
               data-testid="music-panel-toggle"
               title="Show or hide the panel (\)"
@@ -106,7 +91,7 @@ export function MusicScreen() {
             >
               Panel
             </button>
-          </div>
+          </MiniBar>
         </div>
       </section>
       {composing ? (
@@ -120,7 +105,6 @@ export function MusicScreen() {
           </aside>
         )
       )}
-      <div ref={tip} className="m-tip" hidden />
     </div>
   );
 }
@@ -131,25 +115,9 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
   const compiled = usePlayer((s) => s.compiled);
   const sel = useMusic((s) => s.sel);
   const focus = useMusic((s) => s.focus);
-  const [, force] = useState(0);
+  const [adding, setAdding] = useState(false);
   const m = musicModel(piece, compiled);
   const fp = focusPart(m, focus);
-  const setVoices = (part: string, label: string, f: (on: boolean) => { mute?: boolean; solo?: boolean }, on: boolean): void => {
-    edit(
-      (p) => ({
-        ...p,
-        voices: p.voices.map((v) => {
-          if ((v.part ?? '') !== part) return v;
-          const next = { ...v, ...f(on) };
-          if (!next.mute) delete next.mute;
-          if (!next.solo) delete next.solo;
-          return next;
-        }),
-      }),
-      label,
-    );
-    force((n) => n + 1);
-  };
   return (
     <div ref={boxRef} className="m-parts" data-testid="music-channels">
       {m.channels.map((c) => {
@@ -175,7 +143,7 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
               aria-pressed={mute}
               aria-label={`Mute ${c.name}`}
               title={`Mute ${c.name}`}
-              onClick={() => setVoices(c.part, 'Mute', (x) => ({ mute: x }), !mute)}
+              onClick={() => musicEdit('Mute', (x) => toggleChannel(x, c.part, 'mute'))}
             >
               M
             </button>
@@ -185,13 +153,37 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
               aria-pressed={solo}
               aria-label={`Solo ${c.name}`}
               title={`Solo ${c.name}`}
-              onClick={() => setVoices(c.part, 'Solo', (x) => ({ solo: x }), !solo)}
+              onClick={() => musicEdit('Solo', (x) => toggleChannel(x, c.part, 'solo'))}
             >
               S
             </button>
           </div>
         );
       })}
+      <button type="button" className="m-addpart" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+        + Channel
+      </button>
+      {adding && (
+        <div className="m-addmenu" role="menu">
+          {Object.entries(CHANNEL_KINDS).map(([k, d]) => (
+            <button
+              key={k}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAdding(false);
+                const name = musicEdit('Add channel', (x) => addChannel(x, k));
+                if (name) selectMusic({ kind: 'channel', part: name });
+              }}
+            >
+              {d.name}
+              <small>
+                {d.melody ? 'melodies' : d.lines > 1 ? `chords, ${d.lines} lines` : 'one line'} · {d.timbre}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { B, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
-import { supportsOklch, tokensOf } from '../../../render';
+import { opacityAt, supportsOklch, tokensOf } from '../../../render';
 
 export interface MusicHooks {
   /** Board layout: score box, gutter, strips, rows, camera. */
@@ -20,7 +20,22 @@ export interface MusicHooks {
     window: number;
   };
   /** A strip's blocks as drawn (board x), with their spans and labels. */
-  blocks(strip: string): { id: string; ids: string[]; at: number; a: number; z: number; x0: number | null; x1: number | null; tick: number | null; label: string }[];
+  blocks(strip: string): {
+    id: string;
+    ids: string[];
+    at: number;
+    a: number;
+    z: number;
+    x0: number | null;
+    x1: number | null;
+    tick: number | null;
+    xAt: number;
+    label: string;
+  }[];
+  /** A strip moment's held span and the lines it lights (null: not on a strip). */
+  held(id: string): { a: number; b: number; voices: number[] } | null;
+  /** Where each sounding line is at t, in board px, with its opacity. */
+  voicesAt(t: number): { voice: number; x: number; y: number; op: number }[];
   /** The x span the score lights for the selection (board px; null: none). */
   lit(): [number, number] | null;
   /** Labels drawn on the board this frame with their boxes. */
@@ -61,10 +76,30 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       if (!s) throw new Error('No strip ' + strip);
       return s.blocks.map((b) => {
         const d = B.drawn.find((x) => x.ids.includes(b.ids[0]!));
-        return { id: b.ids[0]!, ids: [...b.ids], at: b.at, a: b.a, z: b.z, x0: d?.x0 ?? null, x1: d?.x1 ?? null, tick: d?.tick ?? null, label: B.model!.blockLabel(b.m, b.at) };
+        return {
+          id: b.ids[0]!,
+          ids: [...b.ids],
+          at: b.at,
+          a: b.a,
+          z: b.z,
+          x0: d?.x0 ?? null,
+          x1: d?.x1 ?? null,
+          tick: d?.tick ?? null,
+          xAt: X(b.at),
+          label: B.model!.blockLabel(b.m, b.at),
+        };
       });
     },
     lit: () => B.lit,
+    held(id) {
+      const h = B.model?.heldOf(id);
+      return h ? { a: h.a, b: h.b, voices: [...h.voices] } : null;
+    },
+    voicesAt: (t) =>
+      usePlayer.getState().compiled.voices.flatMap((v) => {
+        const p = pitchAt(v, t);
+        return p === null ? [] : [{ voice: v.index, x: X(t), y: Yp(p), op: opacityAt(v, t) }];
+      }),
     labels: () => boardLabels().map((l) => ({ ...l })),
     chordAt(strip, n) {
       const s = findStrip(strip);
