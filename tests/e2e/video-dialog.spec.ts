@@ -647,7 +647,7 @@ test('Look sliders work from the keyboard (focused, arrows / Home / End)', async
 test('line colours follow the app by default; By pitch overrides it', async ({ page }) => {
   test.setTimeout(90_000);
   await loadShortPiece(page, 2);
-  await page.getByTestId('view-options').click();
+  await page.getByTestId('menu-button').click(); // phase 2: View is in the Menu
   await page.getByRole('button', { name: 'Ink', exact: true }).click();
   await page.keyboard.press('Escape');
   await openExport(page);
