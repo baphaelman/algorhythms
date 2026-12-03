@@ -385,7 +385,7 @@ test('the camera and travels survive Save as file, a reload and a share link', a
   expect(want.camera).toMatchObject({ mode: 'keys', rowBreak: 'scroll' });
 
   // Save as file, then open it into another piece.
-  await page.getByTestId('back-to-music').click();
+  await page.getByTestId('screen-music').click();
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
@@ -484,7 +484,7 @@ test('every video option of the old Export dialog is reachable', async ({ page }
   // The old dialog's video side (at 00df41a): preview, play, time; preset; section; aspect,
   // size, frame rate, quality; camera, window, playhead at; loudness; the video's Look (ahead,
   // playhead line, heads, HUD readouts); opening & ending; thumbnail and description; Export.
-  for (const id of ['export-mode', 'back-to-music'])
+  for (const id of ['screen-switch', 'screen-music'])
     await expect(page.getByTestId(id), id).toBeVisible();
   const video = [
     'preview-canvas',

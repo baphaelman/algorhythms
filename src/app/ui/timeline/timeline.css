@@ -1,0 +1,42 @@
+/* The timeline strip (phase 2): one canvas, DOM rows laid over their bands. */
+.tl-strip {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-top: 0;
+}
+
+.tl-strip > canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tl-dom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.tl-dom > * {
+  pointer-events: auto;
+}
+
+.tl-secname {
+  position: fixed;
+  z-index: 30;
+  width: 190px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  font: 12px var(--f-mono);
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
+}

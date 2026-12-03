@@ -933,7 +933,7 @@ test('leaving the workspace keeps the music playing from where the video was', a
     await expect.poll(() => previewT(page)).toBeGreaterThan(30);
     if (close === 'Escape') {
       await escapeOut(page);
-    } else await tap(page, 'back-to-music');
+    } else await tap(page, 'screen-music');
     await expect(dialog(page)).toBeHidden();
     await expect.poll(async () => (await transport(page)).status).toBe('playing');
     await expect(page.getByTestId('time')).toHaveText(/^00:3\d/);

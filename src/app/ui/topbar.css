@@ -1,0 +1,99 @@
+/* The top bar (phase 2, prototype v9): one line at 1280 px. Play, Loop, Undo/Redo, the clock
+   (time / length, bar:beat, key · lines, a hairline meter under it), MUSIC / POSTER / VIDEO, the
+   title, Menu. Square, hairline, uppercase mono. */
+
+.transport {
+  flex-wrap: nowrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.transport button {
+  min-height: 0;
+  padding: 7px 9px;
+  font: 500 11px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 0;
+}
+
+.transport button.primary {
+  min-width: 0;
+}
+
+.transport .history {
+  gap: 0;
+}
+
+.transport .history button + button {
+  margin-left: -1px;
+}
+
+.transport .readout {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0 5px;
+  font: 14px/1 var(--f-mono);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.transport .readout .sep {
+  margin: 0 -4px;
+}
+
+.transport .readout :is(.barbeat, .keyvoices) {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.transport .readout .barbeat:empty {
+  display: none;
+}
+
+/* The meter: a hairline under the clock. */
+.transport .meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: 2px;
+  border-radius: 0;
+}
+
+.transport .meter-bar {
+  background: var(--accent);
+}
+
+.transport .screens button {
+  padding: 7px 11px;
+  letter-spacing: 0.1em;
+}
+
+.transport .title {
+  font: 500 13px/1.2 var(--f-mono);
+  letter-spacing: 0.02em;
+}
+
+/* Narrow: the line count and bar:beat give way first. */
+@media (max-width: 1180px) {
+  .transport .readout .keyvoices {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .transport {
+    flex-wrap: wrap;
+  }
+
+  .transport .readout .barbeat {
+    display: none;
+  }
+}
