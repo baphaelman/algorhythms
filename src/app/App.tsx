@@ -16,16 +16,11 @@ import { VideoWorkspace } from './ui/VideoWorkspace';
 import { startPosterSync } from './poster-sync';
 import { startVideoSync } from './video-sync';
 import { useExportSurface } from './export-surface';
-import { Inspector } from './ui/Inspector';
-import { Lane } from './ui/Lane';
 import { Menu } from './ui/Menu';
 import { Library } from './ui/Library';
 import { NamePrompt } from './ui/NamePrompt';
 import { ShareDialog } from './ui/ShareDialog';
 import { Notices, SilentHint } from './ui/Notices';
-import { LoopRegion } from './ui/LoopRegion';
-import { Playhead } from './ui/Playhead';
-import { Ruler } from './ui/Ruler';
 import { ScoreView } from './ui/ScoreView';
 import { TouchMenu } from './ui/TouchMenu';
 import { Scrubber, Transport } from './ui/Transport';
@@ -34,6 +29,7 @@ import { ViewBar } from './ui/ViewBar';
 import { LiveDrawer } from './ui/LiveDrawer';
 import { SoundDrawer } from './ui/SoundDrawer';
 import { VoicesDrawer } from './ui/VoicesDrawer';
+import { MusicScreen } from './ui/music/MusicScreen';
 
 /** Width from which the editor layout is used (PLAN.md §11.5); narrower screens get the player only. */
 export const EDITOR_MIN_WIDTH = 900;
@@ -129,7 +125,7 @@ export function App() {
   }, []);
 
   // A pinch or ⌘/Ctrl-scroll anywhere on the timeline zooms the editor, not the page.
-  useEffect(() => attachPinchZoom(timeline.current!), []);
+  useEffect(() => (timeline.current ? attachPinchZoom(timeline.current) : undefined), [wide]);
 
   return (
     <div
@@ -153,20 +149,23 @@ export function App() {
       {surface === 'video' && <VideoWorkspace />}
       <main
         ref={main}
-        className={poster ? 'workspace frozen' : 'workspace'}
+        className={`workspace${wide ? ' music-host' : ''}${poster ? ' frozen' : ''}`}
         aria-hidden={poster || undefined}
       >
-        {/* Everything on the shared time axis (§10); the editor's one playhead spans it all. */}
-        <div ref={timeline} className="timeline" data-testid="timeline">
-          {wide && <Ruler />}
-          <ScoreView editor={wide} />
-          {wide && <Lane />}
-          {wide && <LoopRegion />}
-          {wide && <Playhead />}
-        </div>
-        {!wide && <Scrubber />}
-        <ViewBar />
-        {composing ? <ComposePanel /> : wide && <Inspector />}
+        {/* Phase 2: the Music screen replaces the old editor (Ruler, ScoreView, Lane, ViewBar,
+            Inspector stay in the tree until the cut-over deletes them). */}
+        {wide ? (
+          <MusicScreen />
+        ) : (
+          <>
+            <div ref={timeline} className="timeline" data-testid="timeline">
+              <ScoreView editor={false} />
+            </div>
+            <Scrubber />
+            <ViewBar />
+            {composing && <ComposePanel />}
+          </>
+        )}
       </main>
       {wide && !poster && <VoicesDrawer />}
       {wide && !poster && <SoundDrawer />}

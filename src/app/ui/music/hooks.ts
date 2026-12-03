@@ -1,0 +1,120 @@
+/**
+ * `window.__music`: where things are on the Music board, for e2e specs and agents (page pixels).
+ * The hooks only say where things are; specs click and type like a person.
+ */
+
+import { pitchAt } from '../../../core/query';
+import { useMusic } from '../../music-selection';
+import { usePlayer } from '../../store';
+import { B, X, Yp } from './board';
+import { boardStyle } from './score';
+import { supportsOklch, tokensOf } from '../../../render';
+
+export interface MusicHooks {
+  /** Board layout: score box, gutter, strips, rows, camera. */
+  layout(): {
+    score: { x: number; y: number; w: number; h: number };
+    gutter: number;
+    strips: { id: string; y: number; h: number; open: boolean }[];
+    start: number;
+    window: number;
+  };
+  /** A strip's blocks as drawn (board x), with their spans and labels. */
+  blocks(strip: string): { id: string; ids: string[]; at: number; a: number; z: number; x0: number | null; x1: number | null; tick: number | null; label: string }[];
+  /** The x span the score lights for the selection (board px; null: none). */
+  lit(): [number, number] | null;
+  /** Labels drawn on the board this frame with their boxes. */
+  labels(): { row: string; x: number; w: number; x0: number; x1: number; text: string }[];
+  /** The page point of block `n` (1-based) on a strip ('Song' or a channel name). */
+  chordAt(strip: string, n: number): { x: number; y: number };
+  /** The page point of line `line` (1-based) of a channel at time t. */
+  line(channel: string, line: number, t: number): { x: number; y: number };
+  /** The page point of a board x at a pitch. */
+  at(t: number, p: number): { x: number; y: number };
+  /** The board canvas's style for a plain drawScore (fidelity checks). */
+  scoreStyle(): unknown;
+  selection(): unknown;
+  hz(): boolean;
+  /** The board's canvas rect in page px. */
+  rect(): { x: number; y: number; w: number; h: number };
+}
+
+declare global {
+  interface Window {
+    __music?: MusicHooks;
+  }
+}
+
+export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
+  const client = (x: number, y: number): { x: number; y: number } => {
+    const r = canvas.getBoundingClientRect();
+    return { x: Math.round(r.left + x), y: Math.round(r.top + y) };
+  };
+  const findStrip = (name: string) =>
+    B.model?.strips.find((s) => s.id.toLowerCase() === name.toLowerCase() || s.label.toLowerCase() === name.toLowerCase());
+  const findChannel = (name: string) =>
+    B.model?.channels.find((c) => c.part.toLowerCase() === name.toLowerCase() || c.name.toLowerCase() === name.toLowerCase());
+  const hooks: MusicHooks = {
+    layout: () => ({ score: { ...B.score }, gutter: B.G, strips: B.strips.map((s) => ({ ...s })), start: B.start, window: B.window }),
+    blocks(strip) {
+      const s = findStrip(strip);
+      if (!s) throw new Error('No strip ' + strip);
+      return s.blocks.map((b) => {
+        const d = B.drawn.find((x) => x.key === 'blk:' + b.ids[0]);
+        return { id: b.ids[0]!, ids: [...b.ids], at: b.at, a: b.a, z: b.z, x0: d?.x0 ?? null, x1: d?.x1 ?? null, tick: d?.tick ?? null, label: B.model!.blockLabel(b.m, b.at) };
+      });
+    },
+    lit: () => B.lit,
+    labels: () => B.labels.map((l) => ({ ...l })),
+    chordAt(strip, n) {
+      const s = findStrip(strip);
+      const b = s?.blocks[n - 1];
+      const r = B.strips.find((x) => x.id === s?.id);
+      if (!s || !b || !r) throw new Error(`No chord ${n} on ${strip}`);
+      return client(Math.max(B.G + 4, X(b.a)) + Math.min(24, Math.max(2, (X(b.z) - X(b.a)) / 2)), r.y + r.h / 2);
+    },
+    line(channel, line, t) {
+      const c = findChannel(channel);
+      if (!c) throw new Error('No channel ' + channel);
+      const vi = c.voices[line - 1];
+      const v = vi === undefined ? undefined : usePlayer.getState().compiled.voices[vi];
+      const p = v ? pitchAt(v, t) : null;
+      if (p === null) throw new Error(`${channel} L${line} is silent at ${t}`);
+      return client(X(t), Yp(p));
+    },
+    at: (t, p) => client(X(t), Yp(p)),
+    scoreStyle: () => {
+      const { piece, view } = usePlayer.getState();
+      const dark = view.theme === 'dark' || (view.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      return {
+        style: boardStyle({
+          compiled: usePlayer.getState().compiled,
+          cam: { start: B.start, window: B.window },
+          tokens: tokensOf(dark ? 'dark' : 'light'),
+          dark,
+          colors: view.colors,
+          oklch: supportsOklch(),
+          customColors: piece.voices.map((v) => v.color),
+          t: 0,
+          playing: false,
+          futureOpacity: 1,
+          bars: piece.view.gridBpm ? { bpm: piece.view.gridBpm, meter: piece.view.meter } : undefined,
+          hz: useMusic.getState().hz,
+        }),
+        cam: { start: B.start, window: B.window },
+        box: { ...B.score },
+        dpr: B.dpr,
+      };
+    },
+    selection: () => JSON.parse(JSON.stringify(useMusic.getState().sel)),
+    hz: () => useMusic.getState().hz,
+    rect: () => {
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    },
+  };
+  window.__music = hooks;
+  return () => {
+    if (window.__music === hooks) delete window.__music;
+  };
+}
