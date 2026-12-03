@@ -169,5 +169,11 @@ export default defineConfig(
     files: ['*.{js,ts}', 'tests/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // agent drivers: Node scripts whose page-side functions run in the browser
+    files: ['scripts/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
   prettier,
 );

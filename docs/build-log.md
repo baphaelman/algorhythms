@@ -670,3 +670,21 @@ Continues E. Spec decisions are in E's table above (rows marked E2).
     - edit-latency, prod medians: setPiece chord 11.7 ms, walk 9.4 ms; click chord 22.4 ms, Re-roll 2.4 ms.
     - Render: ink-24 flush 2.2 ms median.
     - Stems memory: passed (26 files, 2.28 GB, 122 s).
+
+## Phase 2 F: the 90210 agent run (2026-12-03, branch `p2-f90210`)
+An agent made 90210's verse (part 1, 18 bars) in the app through the UI only, timed and logged. Full report (local, gitignored): `gallery/notes/editor/runs/2026-12-03-90210-agent/report.md`, with `log.md`, `actions.log`, the screenshots, the final piece and `compare.ts`.
+- **Result:** about 25 min of estimated person time against the 15-min bar. Step 2, the chord rhythm, can't be entered at all. Steps 3 and 4 (the 808 and the lead, 177 drawn notes) take about 14 of those minutes.
+- **Matches the gallery's part 1:** chords 18/18, chord tones 18/18, lead 100/100, 808 64/64, sine 50/50, kick 28/28, clap 10/10, hats 158/166 (no triplet rolls). The pad rhythm matches 38/72 (a stand-in). Every line stays in range.
+- **Top blockers:**
+  1. Melodies: no per-channel or per-melody repeat or copy, a repeated note needs its own stroke, and zoom stops at a ~28 s window.
+  2. The pitch view covers only lines that sound and doesn't scroll, so an empty channel's range can't be drawn in.
+  3. No rhythm pattern grid for chord channels.
+  4. Old pieces' channels have no role: the Song strip feeds drums and leads, and the old drum parts can't become a kit.
+  5. New chords inherit the piece's legacy 3 s glide.
+- **Bugs:**
+  - B1 (compiler): a tune that starts exactly at the previous tune's last note end on the same part silences that previous tune. ⌘V, ⌘D and Draw all produce this.
+  - B2: in Draw, a press near the selected melody's note-end handle drags the handle instead of drawing.
+  - Also: range paste duplicates Pulses, the song length creeps, a stale tip, and a hint notice that renders clipped.
+- **Committed:**
+  - `scripts/agent-drive.cjs`: drives a `vite preview` build (port 4210, `dist-f`) in headless, muted Chromium. It opens the run's piece through the file input, runs a steps file, then saves, screenshots, logs the actions and prints a state.
+  - Two read-only hooks, `__music.beatBar` and `__music.drumCell`, checked in the `music-edit` drums spec.

@@ -50,6 +50,13 @@ type Win = {
     rect(): { x: number; y: number; w: number; h: number };
     layout(): { score: { w: number } };
     selection(): { kind: string; id?: string; a?: number; b?: number } | null;
+    beatBar(part: string, bar: number): { x: number; y: number };
+    drumCell(
+      part: string,
+      line: string | number,
+      bar: number,
+      step: number,
+    ): { x: number; y: number };
   };
   __algorhythms: {
     store: {
@@ -185,8 +192,15 @@ test('drums: a bar made its own with a variation and a fill bar give the expecte
   )!;
   const kickVoice = (kick.data as { voice: string }).voice;
   b3 = await bar(2);
-  const cellX = b3.x - b3.w / 2 + (3.5 / 16) * b3.w;
-  await page.mouse.click(cellX, kick.y);
+  // the agent hooks point at the same bar and cell (bars and steps from 1)
+  const bb = await page.evaluate(() => (window as unknown as Win).__music.beatBar('Drums', 3));
+  expect([bb.x, bb.y]).toEqual([b3.x, b3.y]);
+  const cell = await page.evaluate(() =>
+    (window as unknown as Win).__music.drumCell('Drums', 'Kick', 3, 4),
+  );
+  expect(Math.abs(cell.x - (b3.x - b3.w / 2 + (3.5 / 16) * b3.w))).toBeLessThanOrEqual(1);
+  expect(cell.y).toBe(kick.y);
+  await page.mouse.click(cell.x, cell.y);
   await settle(page);
   expect(await undoLabel(page)).toBe('Hit');
   // bar 8: a fill (Breakbeat in a pattern of its own)

@@ -65,6 +65,18 @@ export interface MusicHooks {
   cursor(): { at: unknown; shown: boolean };
   /** The board camera (Music state). */
   cam(): { start: number; window: number; fit: boolean };
+  /** The page point of bar `bar` (1-based) on a drum channel's BEAT row (agents, specs). */
+  beatBar(part: string, bar: number): { x: number; y: number };
+  /**
+   * The page point of a drum grid cell: bar (1-based), step 1–16, on the line named `line` (e.g.
+   * 'Kick') or numbered from 1. The bar must play a pattern (a silent bar has no cells).
+   */
+  drumCell(
+    part: string,
+    line: string | number,
+    bar: number,
+    step: number,
+  ): { x: number; y: number };
 }
 
 declare global {
@@ -88,6 +100,8 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       (c) =>
         c.part.toLowerCase() === name.toLowerCase() || c.name.toLowerCase() === name.toLowerCase(),
     );
+  const dataOf = (h: { data?: unknown }) =>
+    (h.data ?? {}) as { part?: string; bar?: number; voice?: string };
   const hooks: MusicHooks = {
     layout: () => ({
       score: { ...B.score },
@@ -200,6 +214,31 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
     },
     cursor: () => ({ at: JSON.parse(JSON.stringify(KB.cursor)), shown: KB.shown }),
     cam: () => ({ ...useMusic.getState().cam }),
+    beatBar(part, bar) {
+      const h = B.hits.find(
+        (x) => x.kind === 'beatBar' && dataOf(x).part === part && dataOf(x).bar === bar - 1,
+      );
+      if (!h) throw new Error(`No bar ${bar} on ${part}'s BEAT row`);
+      return client(h.x + h.w / 2, h.y + h.h / 2);
+    },
+    drumCell(part, line, bar, step) {
+      const { piece } = usePlayer.getState();
+      const vs = piece.voices.filter((v) => (v.part ?? '') === part);
+      const v =
+        typeof line === 'number'
+          ? vs[line - 1]
+          : vs.find((x) => (x.name ?? '').toLowerCase() === line.toLowerCase());
+      if (!v) throw new Error(`No line ${line} on ${part}`);
+      const h = B.hits.find(
+        (x) =>
+          x.kind === 'drumCell' &&
+          dataOf(x).part === part &&
+          dataOf(x).bar === bar - 1 &&
+          dataOf(x).voice === v.id,
+      );
+      if (!h) throw new Error(`No cells in bar ${bar} on ${part} (a silent bar?)`);
+      return client(h.x + ((step - 0.5) / 16) * h.w, h.y + h.h / 2);
+    },
   };
   window.__music = hooks;
   return () => {
