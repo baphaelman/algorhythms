@@ -89,7 +89,8 @@ const GOLDEN: Record<string, string[]> = {
   look: ['6cde4645707848cf', 'e0fd7f38a33f94ba', '59c37c1d0359e3cc', '0411bdc3480e1324'],
   bookends: ['bc9780d9748fa9db', 'c289289184191455', 'a54e381e7ced79f5', 'cc6efe3725360e6a'],
 };
-const THUMB = '522a1bb57e85a117';
+/** The thumbnail, re-pinned for the clean title (a film title, no scrim, outlined over lines; build log 2026-12-03). */
+const THUMB = '3e5a35d70261f124';
 const END = 'cc6efe3725360e6a';
 
 describe('One row draws today’s frames', () => {

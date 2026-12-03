@@ -8,7 +8,6 @@
  * proportions and 720p is the same picture as 1080p, only smaller.
  */
 
-import { backgroundColour } from './background';
 import type {
   CameraFrame,
   CameraKey,
@@ -26,9 +25,12 @@ import {
   followStart,
   pitchExtent,
   pitchExtentIn,
+  pitchToY,
 } from './camera';
 import { cameraPathAt } from './camera-path';
-import { drawScore, type Ctx2D } from './draw';
+import { backgroundColour } from './background';
+import { DEFAULT_MONO, drawScore, scoreView, type Ctx2D } from './draw';
+import { pitchAt } from '../core/query';
 import { layerFor } from './layer';
 import { DEFAULT_HUD } from './hud';
 import { PLAYER_LOOK, lookStyle, type Look } from './look';
@@ -367,16 +369,24 @@ export interface VideoBookends {
 export const END_CREDIT = 'Made with AlgoRhythms';
 /** The end card's crossfade from the last frame, s. */
 export const END_FADE = 2;
-/** The title card: in at TITLE_AT, fading in TITLE_IN, holding TITLE_HOLD, fading out TITLE_OUT. */
+/**
+ * The title card: in at TITLE_AT, fading in over TITLE_IN (ease-out, rising TITLE_RISE of the
+ * frame's height into place), holding TITLE_HOLD, fading out over TITLE_OUT. Opacity only.
+ */
 export const TITLE_AT = 0.5;
-export const TITLE_IN = 1;
+export const TITLE_IN = 0.8;
 export const TITLE_HOLD = 4;
-export const TITLE_OUT = 1;
-/** The title card's type (no serif ships with the app: a system serif stack). */
+export const TITLE_OUT = 0.6;
+export const TITLE_RISE = 0.008;
+/** The poster's serif (no serif ships with the app: a system serif stack). */
 export const DEFAULT_SERIF =
   '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif';
-/** Title card type size, layout px (shrunk to fit the frame's width). */
-export const TITLE_PX = 34;
+/** Title type size as a share of the frame's shorter side (the poster title's, 0.075). */
+export const TITLE_SIZE = 0.075;
+/** The subtitle's: the poster's small text (its credit line, 0.024), a touch larger. */
+export const SUBTITLE_SIZE = 0.027;
+/** The subtitle's letter-spacing, em (it is set in capitals). */
+export const SUBTITLE_TRACKING = 0.14;
 
 const num0 = (v: number | undefined) => (v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
 
@@ -412,14 +422,29 @@ function ease(x: number): number {
   return k * k * (3 - 2 * k);
 }
 
+/** 0..1 eased out (cubic: quick, then settling) as x goes 0 → 1, clamped. */
+function easeOut(x: number): number {
+  const k = 1 - Math.min(1, Math.max(0, x));
+  return 1 - k * k * k;
+}
+
 /** The title card's opacity at video time τ (0 without a title). */
 export function titleAlpha(b: VideoBookends | undefined, tau: Seconds): number {
   if (!b?.title || b.title.text.trim() === '') return 0;
   const x = tau - TITLE_AT;
   if (x <= 0) return 0;
-  if (x < TITLE_IN) return ease(x / TITLE_IN);
+  if (x < TITLE_IN) return easeOut(x / TITLE_IN);
   if (x <= TITLE_IN + TITLE_HOLD) return 1;
-  return 1 - ease((x - TITLE_IN - TITLE_HOLD) / TITLE_OUT);
+  const k = 1 - (x - TITLE_IN - TITLE_HOLD) / TITLE_OUT;
+  if (k < 1e-9) return 0;
+  return k * k;
+}
+
+/** How far below its place the title still is at τ: 1 at its first frame, 0 once faded in. */
+export function titleDrop(b: VideoBookends | undefined, tau: Seconds): number {
+  if (!b?.title || b.title.text.trim() === '') return 0;
+  const x = tau - TITLE_AT;
+  return x <= 0 ? 1 : x < TITLE_IN ? 1 - easeOut(x / TITLE_IN) : 0;
 }
 
 /** What a frame at video time τ shows. */
@@ -428,6 +453,8 @@ export interface BookendState {
   t: Seconds;
   /** Title card opacity. */
   title: number;
+  /** Title card's way still to rise, 0..1 (`titleDrop`). */
+  titleDrop: number;
   /** The end card's share of the picture (0 none, 1 the card alone). */
   end: number;
   /** Black over everything (the fades). */
@@ -454,7 +481,7 @@ export function bookendsAt(
   const fi = num0(b?.fadeIn);
   const fo = num0(b?.fadeOut);
   const black = Math.max(fi > 0 ? 1 - ease(tau / fi) : 0, fo > 0 ? ease((tau - (L - fo)) / fo) : 0);
-  return { t, title: titleAlpha(b, tau), end, black };
+  return { t, title: titleAlpha(b, tau), titleDrop: titleDrop(b, tau), end, black };
 }
 
 /**
@@ -556,9 +583,406 @@ export function drawEndCard(
   return view;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Title card
+// ---------------------------------------------------------------------------------------------
+
+/** Where the title block sits: a film title's place, the frame's top-left or bottom-left. */
+export type TitleSlot = 'top' | 'bottom';
+
+/** A title block, placed (layout px). Drawn with `drawTitleBlock`. */
+export interface TitleBlock {
+  slot: TitleSlot;
+  text: string;
+  /** The subtitle, in capitals ('' = none). */
+  sub: string;
+  /** Left edge and baselines. */
+  x: number;
+  y: number;
+  subY: number;
+  font: string;
+  subFont: string;
+  /** The subtitle's letter-spacing, px. */
+  spacing: number;
+  colour: string;
+  subColour: string;
+  /** Room the glyphs take (a little extra for antialiasing), at rest. */
+  box: { x: number; y: number; w: number; h: number };
+  /**
+   * A hard knockout outline in the background's colour, when lines still pass behind the block
+   * (busy pictures, thumbnails): lines stop a hair short of the glyphs. Absent where it is clear.
+   */
+  halo?: string;
+  /** The title's and subtitle's type sizes, layout px. */
+  px: number;
+  subPx: number;
+  /** The box with breathing room: what its place is judged on (nothing else should be there). */
+  room: { x: number; y: number; w: number; h: number };
+}
+
+const FONT_RE = /^(.*?)(\d+(?:\.\d+)?)px (.+)$/;
+
 /**
- * The title (and subtitle) centred over the picture at `alpha`, in the serif, on a soft scrim of
- * the background colour so it reads over lines. `size` is the title's type in layout px.
+ * The title's type, the poster's: its title's face, weight and colour, and its small text's
+ * (the credit line's) face for the subtitle. A poster laid out in another theme lends its faces
+ * only. Without a poster: the poster's defaults (serif 400 in ink, mono in ink2).
+ */
+function titleType(style: ScoreStyle, poster?: PosterLayout) {
+  const t = {
+    pre: '',
+    family: poster?.fonts.serif ?? DEFAULT_SERIF,
+    colour: style.paint?.title ?? style.tokens.ink,
+    subFamily: poster?.fonts.mono ?? style.fontMono ?? DEFAULT_MONO,
+    subColour: style.paint?.title ?? style.tokens.ink2,
+  };
+  if (!poster) return t;
+  const same = poster.style.tokens.paper === style.tokens.paper;
+  let title = false;
+  let credit = false;
+  for (const o of poster.objects) {
+    if (o.type !== 'text') continue;
+    const m = FONT_RE.exec(o.font);
+    if (!m) continue;
+    if (o.kind === 'title' && !title) {
+      title = true;
+      t.pre = m[1];
+      t.family = m[3];
+      if (same) t.colour = o.colour;
+    } else if (o.kind === 'credit' && !credit) {
+      credit = true;
+      t.subFamily = m[3];
+      if (same) t.subColour = o.colour;
+    }
+  }
+  return t;
+}
+
+/**
+ * The title block in `slot` on a frame `layout` px: left-aligned at a margin of 8% of the
+ * shorter side, the title at `size` × that side (shrunk to fit), the subtitle under it. The top
+ * slot hangs from the margin; the bottom one sits on the plot's bottom (above the HUD) or the
+ * margin. Null without a title.
+ */
+export function titleBlock(
+  ctx: Ctx2D,
+  layout: { width: number; height: number },
+  style: ScoreStyle,
+  title: { text: string; subtitle?: string },
+  size: number,
+  slot: TitleSlot,
+  plotBottom?: number,
+  poster?: PosterLayout,
+): TitleBlock | null {
+  const text = title.text.trim();
+  if (!text) return null;
+  const g = ctx as CanvasRenderingContext2D;
+  const { width: W, height: H } = layout;
+  const S = Math.min(W, H);
+  const m = 0.08 * S;
+  const avail = W - 2 * m;
+  const type = titleType(style, poster);
+  const font = (px: number) => `${type.pre}${round2(px)}px ${type.family}`;
+  let px = size * S;
+  g.font = font(px);
+  let w = g.measureText(text).width;
+  if (w > avail && w > 0) {
+    px *= avail / w;
+    w = avail;
+  }
+  const sub = (title.subtitle?.trim() ?? '').toUpperCase();
+  let subPx = Math.max(9, (SUBTITLE_SIZE / TITLE_SIZE) * size * S);
+  const subFont = (p: number) => `${round2(p)}px ${type.subFamily}`;
+  let subW = 0;
+  if (sub) {
+    g.font = subFont(subPx);
+    subW = g.measureText(sub).width + SUBTITLE_TRACKING * subPx * sub.length;
+    if (subW > avail) {
+      subPx *= avail / subW;
+      subW = avail;
+    }
+  }
+  const asc = 0.8 * px;
+  const subY0 = asc + 0.42 * px + 0.95 * subPx;
+  const h = sub ? subY0 + 0.25 * subPx : asc + 0.25 * px;
+  const top = slot === 'top' ? m : Math.min(H - m, plotBottom ?? H - m) - h;
+  return {
+    slot,
+    text,
+    sub,
+    x: m,
+    y: top + asc,
+    subY: top + subY0,
+    font: font(px),
+    subFont: subFont(subPx),
+    spacing: round2(SUBTITLE_TRACKING * subPx),
+    px,
+    subPx,
+    colour: type.colour,
+    subColour: type.subColour,
+    box: { x: m - 0.1 * px, y: top - 0.15 * px, w: Math.max(w, subW) + 0.2 * px, h: h + 0.3 * px },
+    room: { x: m - 0.5 * px, y: top - 0.6 * px, w: Math.max(w, subW) + px, h: h + 1.2 * px },
+  };
+}
+
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+/** Draws `b` at `alpha`, `dy` layout px below its place, on a canvas `dpr` px per layout px. */
+export function drawTitleBlock(
+  ctx: Ctx2D,
+  b: TitleBlock,
+  dpr: number,
+  alpha: number,
+  dy = 0,
+): void {
+  if (!(alpha > 0)) return;
+  const g = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.globalAlpha = alpha;
+  g.font = b.font;
+  g.fillStyle = b.colour;
+  if (b.halo) {
+    g.strokeStyle = b.halo;
+    g.lineJoin = 'round';
+    g.lineWidth = 0.12 * b.px;
+    g.strokeText(b.text, b.x, b.y + dy);
+  }
+  g.fillText(b.text, b.x, b.y + dy);
+  if (b.sub) {
+    g.font = b.subFont;
+    g.fillStyle = b.subColour;
+    if ('letterSpacing' in g) g.letterSpacing = `${b.spacing}px`;
+    if (b.halo) {
+      g.lineWidth = 0.3 * b.subPx;
+      g.strokeText(b.sub, b.x, b.subY + dy);
+    }
+    g.fillText(b.sub, b.x, b.subY + dy);
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+  }
+  g.globalAlpha = 1;
+}
+
+/** Line ink inside `r` (geometry, no pixels): drawn lines' samples every 2 px across. */
+function inkIn(
+  compiled: CompiledScore,
+  view: View,
+  style: ScoreStyle,
+  r: TitleBlock['box'],
+): number {
+  const ahead = style.aheadHidden === true ? 0 : style.futureOpacity;
+  let n = 0;
+  for (let x = Math.max(0, r.x); x <= r.x + r.w; x += 2) {
+    const t = view.start + x / view.pps;
+    if (t < 0 || t > compiled.duration) continue;
+    const wt = t <= view.t ? 1 : ahead;
+    if (!(wt > 0)) continue;
+    for (const voice of compiled.voices) {
+      if (style.voices && !style.voices.has(voice.index)) continue;
+      const p = pitchAt(voice, t);
+      if (p === null) continue;
+      const y = pitchToY(view, p);
+      if (y >= r.y && y <= r.y + r.h) n += wt;
+    }
+  }
+  return n / Math.max(1, r.w / 2);
+}
+
+/** Whether the title's place is judged on pixels for `target` (a raster canvas, not SVG). */
+function raster(target: Ctx2D): boolean {
+  return (
+    typeof (target as Partial<CanvasRenderingContext2D>).getImageData === 'function' &&
+    typeof OffscreenCanvas !== 'undefined'
+  );
+}
+
+/** One canvas, one layout px per px, the title's places are judged on (CPU raster everywhere). */
+let probe: CanvasRenderingContext2D | null | undefined;
+function probeFor(target: Ctx2D, w: number, h: number): CanvasRenderingContext2D | null {
+  if (!raster(target)) return null;
+  if (probe === undefined) {
+    try {
+      probe =
+        typeof OffscreenCanvas === 'undefined'
+          ? null
+          : (new OffscreenCanvas(w, h).getContext('2d', {
+              willReadFrequently: true,
+            }) as unknown as CanvasRenderingContext2D | null);
+    } catch {
+      probe = null;
+    }
+  }
+  if (!probe) return null;
+  const c = probe.canvas;
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  return probe;
+}
+
+/**
+ * Ink inside `r` on the probe: its pixels more than 14 levels of luminance off the box's median
+ * (lines, labels, HUD text, pictures; a smooth background is none), weighted by how far off (a
+ * bright readout counts more than a dim line), per pixel.
+ */
+function inkPx(g: CanvasRenderingContext2D, r: TitleBlock['box']): number {
+  const x0 = Math.max(0, Math.floor(r.x));
+  const y0 = Math.max(0, Math.floor(r.y));
+  const x1 = Math.min(g.canvas.width, Math.ceil(r.x + r.w));
+  const y1 = Math.min(g.canvas.height, Math.ceil(r.y + r.h));
+  if (x1 <= x0 || y1 <= y0) return 0;
+  const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  const n = d.length / 4;
+  const lum = new Uint8Array(n);
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) {
+    const l = (d[i * 4] * 54 + d[i * 4 + 1] * 183 + d[i * 4 + 2] * 19) >> 8;
+    lum[i] = l;
+    hist[l]++;
+  }
+  let med = 0;
+  for (let acc = 0; med < 255 && (acc += hist[med]) < n / 2; med++);
+  let ink = 0;
+  for (let i = 0; i < n; i++) {
+    const dl = Math.abs(lum[i] - med);
+    if (dl > 14) ink += dl / 64;
+  }
+  return ink / n;
+}
+
+/** A picture the title goes over: a score time of the video, or the end card's whole piece. */
+type Shot = Seconds | 'whole';
+
+/**
+ * The title block over `shots`: in the slot with less ink behind it (the bottom one only when
+ * clearly so; the top one when even). Judged on small renders of the pictures where the target is
+ * a raster canvas, else (SVG, test doubles) from One row's line geometry; Over the poster without
+ * pixels, the top slot.
+ */
+function placeTitle(
+  ctx: Ctx2D,
+  compiled: CompiledScore,
+  opts: VideoFrameOptions,
+  title: { text: string; subtitle?: string },
+  size: number,
+  shots: readonly Shot[],
+): TitleBlock | null {
+  const lay = videoLayout(opts.aspect, opts.size);
+  const overPoster = opts.frame === 'poster' && opts.poster !== undefined;
+  const g = shots.length > 0 ? probeFor(ctx, Math.ceil(lay.width), Math.ceil(lay.height)) : null;
+  const style = rowStyle(opts);
+  const viewOf = (at: Shot): View =>
+    at === 'whole'
+      ? scoreView(
+          compiled,
+          endCardCamera(compiled, opts),
+          endCardStyle(opts.style, compiled),
+          compiled.duration,
+          lay,
+        )
+      : scoreView(compiled, videoCamera(opts.camera, compiled, at, opts), style, at, lay);
+  const draw = (at: Shot): View =>
+    at === 'whole'
+      ? drawEndCard(g!, compiled, opts, 1 / lay.dpr, false)
+      : drawVideoFrameAt(g!, compiled, opts, at, 1 / lay.dpr);
+  if (!g && (overPoster || shots.length === 0))
+    return titleBlock(ctx, lay, opts.style, title, size, 'top', undefined, opts.poster);
+  let top: TitleBlock | null = null;
+  let bottom: TitleBlock | null = null;
+  let a = 0;
+  let b = 0;
+  for (const at of shots) {
+    const view = g ? draw(at) : viewOf(at);
+    if (!top) {
+      const plotBottom = lay.height - view.padB;
+      top = titleBlock(ctx, lay, opts.style, title, size, 'top', plotBottom, opts.poster);
+      bottom = titleBlock(ctx, lay, opts.style, title, size, 'bottom', plotBottom, opts.poster);
+      if (!top || !bottom) return null;
+    }
+    if (g) {
+      a += inkPx(g, top.room);
+      b += inkPx(g, bottom!.room);
+    } else {
+      const st = at === 'whole' ? endCardStyle(opts.style, compiled) : style;
+      a += inkIn(compiled, view, st, top.room);
+      b += inkIn(compiled, view, st, bottom!.room);
+    }
+  }
+  const pick = b < a * 0.8 - 0.002 * shots.length ? bottom! : top!;
+  // Lines behind the type on average (pixels: over 0.3% of its room; geometry: any): outlined.
+  const ink = (pick === top ? a : b) / shots.length;
+  if (ink > (g ? 0.003 : 0)) {
+    const paint = opts.style.paint?.background;
+    pick.halo = backgroundColour(paint, opts.style.tokens.paper);
+  }
+  return pick;
+}
+
+/** Times through the title card (from half its fade-in to its fade-out) its place is judged at. */
+const TITLE_SAMPLES = 7;
+
+/** A stable id per object (the poster layout is kept per piece; the style is rebuilt per call). */
+const objectIds = new WeakMap<object, number>();
+let nextObjectId = 1;
+function idOf(o: object | undefined): number {
+  if (!o) return 0;
+  let id = objectIds.get(o);
+  if (id === undefined) objectIds.set(o, (id = nextObjectId++));
+  return id;
+}
+
+/** What the title's place depends on, as text (frame options rebuilt per preview frame match). */
+function titleKey(opts: VideoFrameOptions, extra: string): string {
+  const { style, poster, ...rest } = opts;
+  const sets = (_k: string, v: unknown): unknown => (v instanceof Set ? [...v] : v);
+  return `${extra}\n${idOf(poster)}\n${JSON.stringify(rest, sets)}\n${JSON.stringify(style, sets)}`;
+}
+
+/** Title places by score and key (a few each: the preview's and the export's). */
+const titleCache = new WeakMap<CompiledScore, Map<string, TitleBlock | null>>();
+function cachedTitle(
+  compiled: CompiledScore,
+  key: string,
+  make: () => TitleBlock | null,
+): TitleBlock | null {
+  let m = titleCache.get(compiled);
+  if (!m) titleCache.set(compiled, (m = new Map()));
+  if (m.has(key)) return m.get(key)!;
+  const block = make();
+  if (m.size >= 8) m.delete(m.keys().next().value!);
+  m.set(key, block);
+  return block;
+}
+
+/**
+ * The video's title block, one place for the whole card: judged from the pictures through the
+ * card's time (cached, so preview, export and every frame agree).
+ */
+export function videoTitleBlock(
+  ctx: Ctx2D,
+  compiled: CompiledScore,
+  opts: VideoFrameOptions,
+): TitleBlock | null {
+  const b = opts.bookends;
+  if (!b?.title || b.title.text.trim() === '') return null;
+  return cachedTitle(compiled, titleKey(opts, `video ${raster(ctx)}`), () => {
+    const span = videoSpan(compiled.duration, opts.section);
+    const shots: Shot[] = [];
+    for (let i = 0; i < TITLE_SAMPLES; i++) {
+      const tau = TITLE_AT + TITLE_IN / 2 + ((TITLE_IN / 2 + TITLE_HOLD) * i) / (TITLE_SAMPLES - 1);
+      const st = bookendsAt(b, span, tau, opts.length);
+      if (st.end > 0) break;
+      shots.push(st.t);
+    }
+    return placeTitle(ctx, compiled, opts, b.title!, TITLE_SIZE, shots);
+  });
+}
+
+/**
+ * The title (and subtitle) as a film title at `alpha`, in the slot given (top by default), on a
+ * canvas `dpr` px per layout px. No backdrop: the place keeps it readable.
  */
 export function drawTitleText(
   ctx: Ctx2D,
@@ -567,51 +991,11 @@ export function drawTitleText(
   dpr: number,
   title: { text: string; subtitle?: string },
   alpha: number,
-  size = TITLE_PX,
-  at = 0.44,
+  size = TITLE_SIZE,
+  slot: TitleSlot = 'top',
 ): void {
-  const g = ctx as CanvasRenderingContext2D;
-  const { width: W, height: H } = layout;
-  const text = title.text.trim();
-  if (!text || !(alpha > 0)) return;
-  const sub = title.subtitle?.trim() ?? '';
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.globalCompositeOperation = 'source-over';
-  g.textAlign = 'center';
-  g.textBaseline = 'alphabetic';
-  g.font = `500 ${size}px ${DEFAULT_SERIF}`;
-  const w = g.measureText(text).width;
-  const px = w > W * 0.86 ? (size * W * 0.86) / w : size;
-  const subPx = Math.max(9, px * 0.42);
-  const y = H * at + px * 0.35;
-  // The scrim: the background's colour, strongest behind the text, gone at its edges.
-  const paper = backgroundColour(style.paint?.background, style.tokens.paper);
-  const cy = H * at + (sub ? subPx * 0.6 : 0);
-  const rx = Math.min(W * 0.48, Math.max(w, px * 4) * 0.62);
-  g.save();
-  g.translate(W / 2, cy);
-  g.scale(rx, px * (sub ? 2.4 : 1.9));
-  const scrim = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-  scrim.addColorStop(0, paper);
-  scrim.addColorStop(0.55, paper);
-  scrim.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  g.globalAlpha = alpha * 0.7;
-  g.fillStyle = scrim;
-  g.beginPath();
-  g.arc(0, 0, 1, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  g.globalAlpha = alpha;
-  g.fillStyle = style.paint?.title ?? style.tokens.ink;
-  g.font = `500 ${px}px ${DEFAULT_SERIF}`;
-  g.fillText(text, W / 2, y);
-  if (sub) {
-    g.font = `italic ${subPx}px ${DEFAULT_SERIF}`;
-    g.fillStyle = style.paint?.title ?? style.tokens.ink2;
-    g.fillText(sub, W / 2, y + subPx * 1.9);
-  }
-  g.globalAlpha = 1;
-  g.textAlign = 'left';
+  const b = titleBlock(ctx, layout, style, title, size, slot);
+  if (b) drawTitleBlock(ctx, b, dpr, alpha);
 }
 
 /**
@@ -652,9 +1036,11 @@ export function drawVideoMoment(
       } else if (st.end >= 0.5) view = drawEndCard(ctx, compiled, opts, scale);
     }
   }
-  const lay = videoLayout(opts.aspect, opts.size);
-  if (st.title > 0 && b?.title) {
-    drawTitleText(ctx, opts.style, lay, lay.dpr * scale, b.title, st.title);
+  if (st.title > 0) {
+    const block = videoTitleBlock(ctx, compiled, opts);
+    const lay = videoLayout(opts.aspect, opts.size);
+    const dy = st.titleDrop * TITLE_RISE * lay.height;
+    if (block) drawTitleBlock(ctx, block, lay.dpr * scale, st.title, dy);
   }
   if (st.black > 0) {
     const g = ctx as CanvasRenderingContext2D;
@@ -678,8 +1064,8 @@ export function thumbnailSize(aspect: VideoAspect): { width: number; height: num
   return { width: 1080, height: 1080 };
 }
 
-/** The thumbnail title's type, layout px (shrunk to fit). */
-export const THUMB_TITLE_PX = 60;
+/** The thumbnail title's type, a share of the frame's shorter side (shrunk to fit). */
+export const THUMB_TITLE_SIZE = 0.125;
 
 export interface ThumbnailOptions {
   /** The picture: the frame at this score time (clamped to the section), or the whole piece. */
@@ -700,8 +1086,15 @@ export function drawThumbnail(
 ): void {
   const px = videoSize(opts.aspect, opts.size);
   const scale = thumbnailSize(opts.aspect).width / px.width;
+  const lay = videoLayout(opts.aspect, opts.size);
   if (thumb.at === 'whole') drawEndCard(ctx, compiled, opts, scale, false);
   else drawVideoFrameAt(ctx, compiled, opts, thumb.at, scale);
-  const lay = videoLayout(opts.aspect, opts.size);
-  drawTitleText(ctx, opts.style, lay, lay.dpr * scale, thumb.title, 1, THUMB_TITLE_PX, 0.42);
+  const span = videoSpan(compiled.duration, opts.section);
+  const at: Shot =
+    thumb.at === 'whole' ? 'whole' : Math.min(Math.max(span.start, thumb.at), span.end);
+  const key = `thumb ${raster(ctx)} ${at} ${thumb.title.text}\n${thumb.title.subtitle ?? ''}`;
+  const block = cachedTitle(compiled, titleKey(opts, key), () =>
+    placeTitle(ctx, compiled, opts, thumb.title, THUMB_TITLE_SIZE, [at]),
+  );
+  if (block) drawTitleBlock(ctx, block, lay.dpr * scale, 1);
 }

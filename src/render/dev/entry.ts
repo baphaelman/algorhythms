@@ -11,7 +11,13 @@ import { DARK_TOKENS, LIGHT_TOKENS, supportsOklch } from '../index';
 import { pitchAt } from '../../core/query';
 import { strandsOf } from '../strands';
 import {
+  TITLE_RISE,
+  drawThumbnail,
   drawVideoFrame,
+  drawVideoMoment,
+  videoLayout,
+  videoTitleBlock,
+  type VideoBookends,
   videoMarkers,
   videoSize,
   videoStyle,
@@ -405,6 +411,68 @@ async function videoFrames(json: unknown, o: VideoOptions, frames: number[], png
   return { frames: out, png: url, pngs, repeats, duration: score.duration, width: w, height: h };
 }
 
+/**
+ * The title card at video time τ against the same frame without a title: pixels that differ
+ * outside the title block's box (with its rise and 2 px), and inside it; the block's slot; the
+ * frame drawn twice (a fresh canvas between) the same; and the thumbnail's slot. PNGs for review.
+ */
+async function titleCheck(json: unknown, o: VideoOptions, bookends: VideoBookends, tau: number) {
+  const { score, canvas, g, opts } = videoSetup(json, o);
+  const { width: w, height: h } = canvas;
+  const titled = { ...opts, bookends };
+  const plain = { ...opts, bookends: { ...bookends, title: { text: '' } } };
+  drawVideoMoment(g, score, titled, tau);
+  const a = g.getImageData(0, 0, w, h).data;
+  const png = await pngOf(canvas);
+  const block = videoTitleBlock(g, score, titled);
+  if (!block) throw new Error('no title block');
+  drawVideoMoment(g, score, plain, tau);
+  const b = g.getImageData(0, 0, w, h).data;
+  // Again on a fresh canvas and options object: the same title in the same place.
+  const again = new OffscreenCanvas(w, h).getContext('2d', { alpha: false })!;
+  drawVideoMoment(again, score, { ...titled }, tau);
+  const c = again.getImageData(0, 0, w, h).data;
+  const lay = videoLayout(o.aspect, o.size);
+  const k = lay.dpr;
+  const rise = TITLE_RISE * lay.height;
+  const x0 = Math.floor(block.box.x * k) - 2;
+  const y0 = Math.floor(block.box.y * k) - 2;
+  const x1 = Math.ceil((block.box.x + block.box.w) * k) + 2;
+  const y1 = Math.ceil((block.box.y + block.box.h + rise) * k) + 2;
+  let outside = 0;
+  let inside = 0;
+  let repeat = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i] !== c[i] || a[i + 1] !== c[i + 1] || a[i + 2] !== c[i + 2]) repeat++;
+    if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2]) continue;
+    const x = (i >> 2) % w;
+    const y = Math.floor((i >> 2) / w);
+    if (x >= x0 && x < x1 && y >= y0 && y < y1) inside++;
+    else outside++;
+  }
+  const tc = new OffscreenCanvas(1280, 720);
+  const tg = tc.getContext('2d', { alpha: false })!;
+  drawThumbnail(tg, score, opts, { at: 'whole', title: bookends.title! });
+  return {
+    outside,
+    inside,
+    repeat,
+    slot: block.slot,
+    box: [x0, y0, x1, y1],
+    png,
+    thumb: await pngOf(tc),
+  };
+}
+
+async function pngOf(c: OffscreenCanvas): Promise<string> {
+  const blob = await c.convertToBlob({ type: 'image/png' });
+  return new Promise<string>((res) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result as string);
+    r.readAsDataURL(blob);
+  });
+}
+
 /** Frame cost (ms) over `n` frames spread across the piece, raster flushed with one pixel read. */
 function videoBench(json: unknown, o: VideoOptions, n: number) {
   const { score, g, opts } = videoSetup(json, o);
@@ -436,4 +504,5 @@ function videoBench(json: unknown, o: VideoOptions, n: number) {
   videoFrames,
   videoBench,
   posterEndCard,
+  titleCheck,
 };

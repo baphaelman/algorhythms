@@ -126,6 +126,26 @@ function markersByTime(spans: readonly MomentSpan[], times?: MomentTimes): Marke
   return out;
 }
 
+/** The view `drawScore` resolves for these arguments (no drawing). */
+export function scoreView(
+  compiled: CompiledScore,
+  camera: CameraState,
+  style: ScoreStyle,
+  t: Seconds,
+  size: { width: number; height: number },
+): View {
+  const rows = hudRows(hudItems(style));
+  const cv = cameraAt(
+    cameraScore(compiled),
+    camera,
+    t,
+    size,
+    rows > 0 ? rows : style.reserveHud === true,
+    style.hudExtra ?? 0,
+  );
+  return style.pads ? { ...cv, padT: style.pads.top, padB: style.pads.bottom } : cv;
+}
+
 /**
  * Paints one frame.
  *
@@ -157,16 +177,7 @@ export function drawScore(
   const MONO = style.fontMono ?? DEFAULT_MONO;
   const items = hudItems(style);
   const rows = hudRows(items);
-  const extra = style.hudExtra ?? 0;
-  const cv = cameraAt(
-    cameraScore(compiled),
-    camera,
-    t,
-    size,
-    rows > 0 ? rows : style.reserveHud === true,
-    extra,
-  );
-  const view = style.pads ? { ...cv, padT: style.pads.top, padB: style.pads.bottom } : cv;
+  const view = scoreView(compiled, camera, style, t, size);
   const { padT, padB } = view;
   const scale = style.lineScale ?? 1;
   F.level = style.levelOpacity !== false;
