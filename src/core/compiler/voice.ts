@@ -106,6 +106,8 @@ export interface RestSpan {
   fadeIn: Seconds;
   /** Fade-out at the rest's start (M13). */
   out: Seconds;
+  /** L1: a struck line rings on into it: its fade-out may fill the whole rest. */
+  ring?: true;
 }
 
 /** A birth (§7.4): never cancelled. */
@@ -397,6 +399,8 @@ export class VoiceRun {
   restFrom = NaN;
   /** M13: the fade-out of the rest the line is in (the resting tune's `restOut`, else the piece's). */
   restOut = 0;
+  /** L1: the rest the line is in rings (`TuneMoment.ring`); a pulse record decays it. */
+  restRing = false;
   /** Finished rests, in order (append-only). */
   readonly rests: RestSpan[] = [];
 
@@ -419,8 +423,15 @@ export class VoiceRun {
   /** Ends the rest at t; the line comes back fading in over `fadeIn` (Infinity: it never does). */
   endRest(t: Seconds, fadeIn: Seconds): void {
     if (!this.resting) return;
-    this.rests.push({ from: this.restFrom, to: t, fadeIn, out: this.restOut });
+    const r: RestSpan = { from: this.restFrom, to: t, fadeIn, out: this.restOut };
+    if (this.restRing) {
+      r.ring = true;
+      // L1: the ring's decay ends here (the line sounds at 1 again).
+      this.pulse.push({ t, accent: 1, decay: 0, floor: 1, strike: false });
+    }
+    this.rests.push(r);
     this.restFrom = NaN;
+    this.restRing = false;
   }
 
   /** Revision 9: its part ('' = the default group); lines merge only within a part. */

@@ -95,6 +95,7 @@ import {
   type UnisonMoment,
   type Seconds,
   type Segment,
+  type Timbre,
   type TimbreChange,
   type TimbreMoment,
   type TuneMoment,
@@ -342,6 +343,9 @@ interface HandoverRec {
 }
 
 /** A time for a message: rounded to 0.01 s. */
+/** L1: a tune's ring cap (`TuneMoment.ring`; 0: no ring). */
+const ringCap = (m: TuneMoment): Seconds => fadeLength(m.ring, 0);
+
 const secs = (t: Seconds): number => Math.round(t * 100) / 100;
 
 /**
@@ -1612,6 +1616,9 @@ export class Compiler {
     this.commitLines(col, res, T, i, ov);
     for (const b of res.births) {
       const run = this.voices[b.voice];
+      // L1: a tune's explicit restIn is its entry's fade-in too (a silent part coming in).
+      if (tune?.enter && m.type === 'tune' && m.restIn !== undefined)
+        b.fadeIn = this.restIn(m, run, b.t);
       run.status = Status.Active;
       run.pendingBirth = b;
       // A fork is targetable from now at its parent's level (a sibling of this moment is not born
@@ -2108,6 +2115,13 @@ export class Compiler {
         if (line.frontier.alive && !line.pendingBirth && !line.resting) {
           line.restFrom = starts[k];
           line.restOut = this.restOut(m);
+          const ring = this.ringLength(m, line, starts[k]);
+          if (ring > 0) {
+            // L1: a struck line rings on, decaying (a boundary at its comeback ends the decay).
+            line.restOut = ring;
+            line.restRing = true;
+            line.pulse.push({ t: starts[k], accent: 1, decay: ring, floor: 0, strike: false });
+          }
           moved = true;
         }
       }
@@ -2236,9 +2250,15 @@ export class Compiler {
     timbres: readonly TimbreChange[][],
   ): (v: number, lives: Life[], segs: readonly Segment[]) => Life[] {
     // By id and time: a progression's chords share its id.
-    const from = new Map<string, ChordMoment | UnisonMoment>();
+    const from = new Map<string, ChordMoment | UnisonMoment | TuneMoment>();
     this.moments.forEach((m, i) => {
-      if (this.valid[i] && (m.type === 'chord' || m.type === 'unison'))
+      if (!this.valid[i]) return;
+      // L1: a tune with an explicit restIn opening the piece fades in over it.
+      if (
+        m.type === 'chord' ||
+        m.type === 'unison' ||
+        (m.type === 'tune' && m.restIn !== undefined)
+      )
         from.set(`${m.id}@${m.at}`, m);
     });
     const all = this.voices.flatMap((r) => r.lives);
@@ -2252,7 +2272,8 @@ export class Compiler {
         const m = s?.momentId !== undefined ? from.get(`${s.momentId}@${l.born}`) : undefined;
         if (!m || !silentBefore(l.born)) return;
         let fade: Seconds;
-        if (m.fadeIn !== undefined) fade = fadeLength(m.fadeIn, this.fades.establish);
+        if (m.type === 'tune') fade = this.restIn(m, this.voices[v], l.born);
+        else if (m.fadeIn !== undefined) fade = fadeLength(m.fadeIn, this.fades.establish);
         else {
           let name = timbres[v][0]?.preset ?? 'sine';
           for (const c of timbres[v]) if (c.t <= l.born) name = c.preset;
@@ -2277,15 +2298,37 @@ export class Compiler {
    * piece's, or REST_ATTACK for a struck timbre (its strike is the entry).
    */
   private restIn(m: TuneMoment, run: VoiceRun, t: Seconds): Seconds {
-    if (m.restIn !== undefined) return fadeLength(m.restIn, this.fades.restIn);
+    if (m.restIn !== undefined) {
+      if (ringCap(m) > 0 && this.struckAt(run, t)) return REST_ATTACK; // L1: the strike enters
+      return fadeLength(m.restIn, this.fades.restIn);
+    }
     return this.struckAt(run, t) ? REST_ATTACK : this.fades.restIn;
+  }
+
+  /** `run`'s timbre at t, as its timbre moments so far set it. */
+  private timbreAt(run: VoiceRun, t: Seconds): Timbre | undefined {
+    let name = run.def.timbre;
+    for (const e of run.timbre) if (e.t <= t) name = e.preset;
+    return timbreNamed(name, this.piece.timbres);
   }
 
   /** True when `run`'s timbre at t (as its timbre moments so far set it) is struck. */
   private struckAt(run: VoiceRun, t: Seconds): boolean {
-    let name = run.def.timbre;
-    for (const e of run.timbre) if (e.t <= t) name = e.preset;
-    return isStruck(timbreNamed(name, this.piece.timbres));
+    return isStruck(this.timbreAt(run, t));
+  }
+
+  /**
+   * L1: how long tune `m`'s struck line rings on at a rest starting at t (`TuneMoment.ring`):
+   * its articulation's decay × 1.5, at least its `restOut`, at most `ring`; 0 for no ring (no
+   * `ring`, an unstruck timbre, or a line a pulse drives).
+   */
+  private ringLength(m: TuneMoment, run: VoiceRun, t: Seconds): Seconds {
+    const cap = ringCap(m);
+    if (!(cap > 0) || run.pulseOwner >= 0) return 0;
+    const tb = this.timbreAt(run, t);
+    if (!isStruck(tb)) return 0;
+    const decay = (tb?.articulation?.decay ?? 0) * 1.5;
+    return Math.min(cap, Math.max(this.restOut(m), decay));
   }
 
   /** Revision 10: resting `run` comes back at t on p (a jump), fading in over `fadeIn`. */

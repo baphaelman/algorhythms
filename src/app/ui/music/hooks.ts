@@ -54,7 +54,7 @@ export interface MusicHooks {
   /** The board canvas's style for a plain drawScore (fidelity checks). */
   scoreStyle(): unknown;
   /** The hit boxes of one kind as drawn (client centre, size, data). */
-  hits(kind: string): { x: number; y: number; w: number; h: number; data: unknown }[];
+  hits(kind: string): { x: number; y: number; w: number; h: number; data: unknown; tip?: string }[];
   rows(): { id: string; label: string; y: number; h: number }[];
   /** Opens a new empty song (prototype v9) with channels of these kinds ('pad', 'lead', 'drums'…). */
   newSong(tempo: boolean, kinds: string[]): void;
@@ -232,6 +232,7 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
           w: h.w,
           h: h.h,
           data: JSON.parse(JSON.stringify(h.data ?? null)),
+          ...(h.tip ? { tip: h.tip } : {}),
         })),
     rows: () => B.rows.map((r) => ({ ...r })),
     newSong(tempo, kinds) {

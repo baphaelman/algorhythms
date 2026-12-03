@@ -438,6 +438,12 @@ const MOMENT_SCHEMAS = {
       .describe(
         "Editor (phase 2): this level is the jump written for that moment's `from`. Playback reads it as usual.",
       ),
+    edge: z
+      .enum(['enter', 'leave'])
+      .optional()
+      .describe(
+        "Editor (L1): the channel's entry (a fade in from silence; the editor writes the silence jump at 0, `fromOf`) or exit (a ramp to 0 ending at the leave time). Playback ignores it.",
+      ),
   }),
   pulse: z.looseObject({
     type: z.literal('pulse'),
@@ -493,7 +499,16 @@ const MOMENT_SCHEMAS = {
   }),
   tune: z.looseObject({
     restOut: nonNegative.optional().describe('Fade-out at its rests (M13; absent: 0.2 s).'),
-    restIn: nonNegative.optional().describe('Fade-in of a note after a rest (M13; absent: 50 ms).'),
+    restIn: nonNegative
+      .optional()
+      .describe(
+        'Fade-in of a note after a rest (M13; absent: 50 ms); set, also of its first note bringing a silent part in or opening the piece (L1).',
+      ),
+    ring: nonNegative
+      .optional()
+      .describe(
+        'Struck timbres: rests and the end ring and decay for up to this many s instead of fading over restOut; notes come in on their strike (L1; absent or 0: no ring).',
+      ),
     type: z.literal('tune'),
     ...momentBase,
     notes: z
