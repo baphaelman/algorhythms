@@ -62,6 +62,7 @@ import {
   LayersList,
   MarginsField,
   RefitHint,
+  select,
   SelectionPanel,
   ToolRow,
   workspaceKey,
@@ -70,6 +71,7 @@ import { GradientHandles } from './GradientHandles';
 import { DetailsButton, DetailsPanel } from './PosterDetails';
 import type { DetailsId } from '../poster-details';
 import { PosterStrip } from './WorkspaceStrips';
+import { selectChannel, selectionChannel, useScreenSync } from '../screen-sync';
 import './workspace.css';
 
 /** Back to the editor; focus returns to the menu button (where Export was chosen). */
@@ -458,6 +460,30 @@ export function PosterWorkspace() {
       useWorkspace.setState({ selected: null, editing: null, layout: null, guides: null }),
     [],
   );
+  // One channel on every screen: a channel's (or a line's) layer selects its channel; a channel
+  // selected elsewhere selects its layer here.
+  useEffect(() => {
+    const follow = (ch: string | null) => {
+      const ws = useWorkspace.getState();
+      if (ch === null || !ws.layout) return;
+      if (selectionChannel(ws.selected, usePlayer.getState().piece) === ch) return;
+      const id = `part:${ch}`;
+      if (ws.layout.layers.some((l) => l.id === id)) select({ kind: 'layer', id });
+    };
+    const u1 = useWorkspace.subscribe((s, p) => {
+      if (s.selected !== p.selected) {
+        const ch = selectionChannel(s.selected, usePlayer.getState().piece);
+        if (ch !== undefined) selectChannel(ch);
+      } else if (s.layout && !p.layout && !s.selected) follow(useScreenSync.getState().channel);
+    });
+    const u2 = useScreenSync.subscribe((s, p) => {
+      if (s.channel !== p.channel) follow(s.channel);
+    });
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
 
   // Escape: blur a focused control, else (nothing focused or selected) back to music.
   useEffect(() => {

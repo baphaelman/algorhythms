@@ -418,8 +418,11 @@ export function previewVideo(
   ctx: VideoContext,
   v: Seconds,
   scale: number,
+  /** The selected channel's lines, lit (the preview only; exports never pass it). */
+  highlight?: ReadonlySet<number>,
 ): HudPlacement {
   const options = optionsOf(src, form, ctx);
+  if (highlight && highlight.size > 0) options.highlightVoices = highlight;
   if (!options.bookends) {
     lastPreview = { kind: 'video', options, t: v, scale };
     return previewVideoFrame(g, src.piece, src.compiled, options, v, scale);

@@ -114,7 +114,7 @@ export type ExportSectionKind = 'whole' | 'loop' | 'custom';
 
 export const SECTION_KINDS: readonly { id: ExportSectionKind; label: string }[] = [
   { id: 'whole', label: 'Whole piece' },
-  { id: 'loop', label: 'Loop region' },
+  { id: 'loop', label: 'Range' },
   { id: 'custom', label: 'Custom' },
 ];
 

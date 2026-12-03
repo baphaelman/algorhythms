@@ -469,7 +469,10 @@
 .ws-num input {
   width: 100%;
   min-width: 0;
-  font: 13px/1.2 var(--f-mono);
+  padding: 4px 3px;
+  font: 12px/1.2 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
 }
 
 .ws-textfield {
@@ -879,6 +882,11 @@
   padding-left: 0;
 }
 
+.ws-channels .ws-layer > .ws-layer-row {
+  gap: 6px;
+  padding-left: 8px;
+}
+
 .poster-ws .ws-layers :is(.ws-layer-toggle, .ws-rows-toggle) {
   display: inline-flex;
   align-items: center;
@@ -978,37 +986,6 @@
   box-shadow: 0 1px 10px color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-.video-ws .ws-bottom.video-timeline {
-  max-height: min(44vh, 380px);
-  overflow-y: auto;
-  padding: 8px 14px 0;
-  font-size: 13px;
-}
-
-.video-timeline .section-field fieldset {
-  margin-bottom: 0;
-}
-
-/* The preview's time: the strip moves it (press, drag), and it's a slider for the keyboard. */
-.video-timeline .section-range {
-  cursor: pointer;
-}
-
-.video-timeline .section-playhead {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1.5px solid var(--ink);
-  transform: translateX(-0.75px);
-  pointer-events: none;
-}
-
-.video-timeline .section-playhead:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* Under the preview: the time, then Play / Pause and Full screen at the right, as YouTube's. */
 .video-stage .export-preview .preview-time {
   justify-content: space-between;
@@ -1033,104 +1010,168 @@
   height: 100%;
 }
 
-.timeline-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0;
+/* Video: the stage and the strip, the Channels list at the left (no tool line). */
+.poster-ws.video-ws {
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'layers stage side'
+    'layers strip side';
 }
 
-.timeline-label {
-  font: 500 11px/1.4 var(--f-mono);
-  color: var(--ink-2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+/* The strip's Video rows: the section (a held block with its ends), cards, camera keys. */
+.video-timeline .section-track {
+  position: absolute;
+  inset: 0;
 }
 
-.timeline-keys {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.video-timeline .section-track .section-range {
+  position: absolute;
+  inset: 1px 0;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
-/* The keys share the section range's axis: the same box, less the markers' half width. */
-.timeline-lane {
-  position: relative;
-  height: 16px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--panel) 60%, var(--paper));
+.video-timeline .section-track .section-overview {
+  opacity: 0.55;
 }
 
-.video-timeline .timeline-lane .camera-key-track {
-  left: 0;
-  right: 0;
-  height: 16px;
+.video-timeline .section-track .section-shade {
+  background: var(--paper);
+  opacity: 0.6;
+}
+
+.video-timeline .section-track .section-sel {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.video-timeline .section-track .section-handle {
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  margin-left: -5px;
+}
+
+.video-timeline .section-track .section-handle::before {
+  left: 4px;
+  width: 2px;
+  border-radius: 0;
+}
+
+/* The preview's time: the strip moves it (press, drag), and it's a slider for the keyboard. */
+.video-timeline .section-range {
+  cursor: pointer;
+}
+
+.video-timeline .section-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid transparent;
+  pointer-events: none;
+}
+
+.video-timeline .section-playhead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
 .timeline-cards {
   display: flex;
-  gap: 2px;
-  min-height: 34px;
+  gap: 1px;
+  height: 100%;
 }
 
-.timeline-card {
+.poster-ws .video-timeline button.timeline-card {
   flex: 1 1 0;
-  min-width: 64px;
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
-  padding: 2px 8px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 5px;
+  overflow: hidden;
+  font: 500 9.5px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
   border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: var(--panel);
-  font-size: 12px;
-  line-height: 1.2;
-  text-align: left;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
 .timeline-card small {
+  font-size: 9px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
-.timeline-card.music {
-  min-width: 96px;
-  border-color: var(--accent);
+.poster-ws .video-timeline button.timeline-card.music {
+  min-width: 40px;
 }
 
-.timeline-card.add {
+.poster-ws .video-timeline button.timeline-card.add {
   flex: none;
-  align-items: center;
   border-style: dashed;
   background: none;
   color: var(--ink-2);
 }
 
-.timeline-card[aria-pressed='true'] {
+.poster-ws .video-timeline button.timeline-card:hover {
+  color: var(--accent);
+}
+
+.poster-ws .video-timeline button.timeline-card[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.video-timeline .timeline-foot {
-  position: sticky;
+.video-timeline .timeline-keys .camera-key-track {
+  left: 0;
+  right: 0;
+  top: 0;
   bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  margin: 6px -14px 0;
-  background: var(--paper);
+  height: auto;
 }
 
-.video-timeline .timeline-foot .export-status {
-  flex: 1 1 240px;
+.video-timeline .timeline-keys .camera-key {
+  top: 3px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-width: 1px;
+  border-radius: 0;
+}
+
+.timeline-keys.off {
+  display: flex;
+  align-items: center;
+}
+
+.timeline-note {
+  font: 10px/1 var(--f-mono);
+  color: var(--ink-2);
+}
+
+/* Camera key buttons in the panel (+ Key, Delete, the count). */
+.ws-side .camera-key-buttons {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 4px 0 10px;
+}
+
+.ws-side .camera-key-buttons output {
+  font: 11px/1.2 var(--f-mono);
+  color: var(--ink-2);
 }
 
 /* The section's times read as text; a click (or Tab) edits one in place. */
-.video-timeline .section-clock input[type='text'] {
+.ws-side .section-clock input[type='text'] {
   padding: 1px 2px;
   border-color: transparent;
   background: transparent;
@@ -1140,11 +1181,11 @@
   cursor: text;
 }
 
-.video-timeline .section-clock input[type='text']:hover {
+.ws-side .section-clock input[type='text']:hover {
   border-color: var(--rule);
 }
 
-.video-timeline .section-clock input[type='text']:focus {
+.ws-side .section-clock input[type='text']:focus {
   border-color: var(--accent);
   background: var(--paper);
 }
@@ -1163,7 +1204,7 @@
   visibility: hidden;
 }
 
-.video-ws.watching > :is(.ws-side, .ws-bottom) {
+.video-ws.watching > :is(.ws-side, .ws-bottom, .ws-strip, .ws-layers-col) {
   display: none;
 }
 

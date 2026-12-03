@@ -87,6 +87,8 @@ import { useQrCodes } from './poster-qr';
 import type { VideoWorkerReply, VideoWorkerRequest } from './video.worker';
 
 export interface VideoOptions {
+  /** Preview only (phase 2 sync): the selected channel's lines, lit as the editor lights them. */
+  highlightVoices?: ReadonlySet<number>;
   aspect: VideoAspect;
   size: VideoSize;
   fps: 30 | 60;
@@ -618,6 +620,8 @@ export function frameOptions(
   // A poster layer's colour shows in the video too (M14, owner).
   const voiceColors = posterVoiceColors(piece.poster, piece.voices);
   if (voiceColors) style.voiceColors = voiceColors;
+  if (opts.highlightVoices && opts.highlightVoices.size > 0)
+    style.highlightVoices = opts.highlightVoices;
   const o: VideoFrameOptions = { aspect: opts.aspect, size: opts.size, camera: opts.camera, style };
   // The poster the video plays (M15): Over the poster frames it; One row takes its styles.
   const frame = opts.frame ?? pieceVideoFrame(piece);

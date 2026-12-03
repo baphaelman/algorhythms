@@ -124,14 +124,14 @@ test('Section: Whole by default; Loop only with a loop region; Custom shows the 
   await switchMode(page, 'Poster');
   const sec = page.getByTestId('export-section');
   await expect(sec.getByLabel('Whole piece', { exact: true })).toBeChecked();
-  await expect(sec.getByLabel('Loop region', { exact: true })).toHaveCount(0);
+  await expect(sec.getByLabel('Range', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('section-range')).toHaveCount(0);
   expect(await previewSection(page)).toBeUndefined();
   await closeExport(page);
 
   await editPiece(page, { loop: { start: 12, end: 24 } });
   await openExport(page);
-  await choose(page, 'export-section', 'Loop region');
+  await choose(page, 'export-section', 'Range');
   await expect(page.getByTestId('section-summary')).toHaveText(/^0:12–0:24 of \d:\d\d \(12 s\)/);
   expect(await previewSection(page)).toEqual({ start: 12, end: 24 });
   await expect(page.getByTestId('export-prange')).not.toBeChecked();

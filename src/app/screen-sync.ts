@@ -6,6 +6,7 @@
  */
 
 import { create } from 'zustand';
+import type { Piece } from '../core/types';
 
 export const useScreenSync = create<{
   /** The selected channel (a part name; '' = lines without a part), or null. */
@@ -32,4 +33,26 @@ export function layerChannel(
   if (id.startsWith('part:')) return id.slice(5);
   if (id.startsWith('line:')) return partOf(id.slice(5)) ?? '';
   return null;
+}
+
+/** The pool indices of a channel's lines (null or no lines: undefined, nothing lit). */
+export function channelVoices(
+  piece: Pick<Piece, 'voices'>,
+  channel: string | null,
+): ReadonlySet<number> | undefined {
+  if (channel === null) return undefined;
+  const out = new Set<number>();
+  piece.voices.forEach((v, i) => {
+    if ((v.part ?? '') === channel) out.add(i);
+  });
+  return out.size > 0 ? out : undefined;
+}
+
+/** The channel a poster selection stands for (a channel's or a line's layer), else undefined. */
+export function selectionChannel(
+  sel: { kind: string; id?: string } | null,
+  piece: Pick<Piece, 'voices'>,
+): string | null | undefined {
+  if (!sel || sel.kind !== 'layer' || !sel.id) return undefined;
+  return layerChannel(sel.id, (id) => piece.voices.find((v) => v.id === id)?.part ?? '');
 }
