@@ -371,6 +371,8 @@ export interface LoadOptions {
   watch?: boolean;
   /** M17: the video frame an example's watch link names (`&f=`): the piece plays with it. */
   frame?: CameraFrame;
+  /** Edits My pieces may not hold yet (a reload right after an edit): autosave saves it. */
+  unsaved?: boolean;
 }
 
 /** Counts `loadPiece` calls, so a `usePlayer.subscribe` listener can tell loads from edits. */
@@ -385,6 +387,7 @@ const lastLoad = {
   keepHash: false,
   entryId: undefined as string | undefined,
   watch: false,
+  unsaved: false,
 };
 
 /** The number of loads so far and the latest one's source. */
@@ -441,6 +444,7 @@ export function loadPiece(given: Piece, opts: LoadOptions = {}): void {
   lastLoad.keepHash = opts.keepHash ?? false;
   lastLoad.entryId = opts.entryId;
   lastLoad.watch = opts.watch ?? false;
+  lastLoad.unsaved = opts.unsaved ?? false;
   camera.start = 0;
   set((s) => ({
     piece,
@@ -629,7 +633,8 @@ function sessionStore(): Storage | undefined {
   }
 }
 
-type LinkedEntry = (entryId: string, linked: Piece) => Promise<Piece>;
+/** `anyway`: take the entry's picture even when the entry differs from `linked` otherwise. */
+type LinkedEntry = (entryId: string, linked: Piece, anyway?: boolean) => Promise<Piece>;
 let linkedEntry: LinkedEntry | null = null;
 
 /**
@@ -675,6 +680,29 @@ export async function openShareHash(hash: string): Promise<boolean> {
     }
   }
   return openPieceJson(json, 'The shared piece', { keepHash: true, ...(watch ? { watch } : {}) });
+}
+
+/**
+ * A reload of this tab's URL after the page hid with an edit not yet in it (address-rules
+ * `flush`): opens that edited piece, still saving to its My pieces entry. False when there is none.
+ */
+function openPending(hash: string): boolean {
+  const own = ownRecord(hash, readRecord(sessionStore()));
+  if (own?.pending === undefined) return false;
+  const r = parsePiece(own.pending);
+  if (!r.ok) return false;
+  const entry = own.entry ?? undefined;
+  const withPicture =
+    entry && linkedEntry && own.pictureFromEntry
+      ? linkedEntry(entry, r.piece, true)
+      : Promise.resolve(r.piece);
+  // `unsaved`: My pieces may not have the edit yet (its save was cut short by the reload).
+  void withPicture.then((piece) =>
+    runOpen(() =>
+      loadPiece(piece, { source: entry ? 'library' : 'other', entryId: entry, unsaved: true }),
+    ),
+  );
+  return true;
 }
 
 /**
@@ -1006,7 +1034,9 @@ export function startPlayer(opts: { returning?: () => Promise<boolean> } = {}): 
     if (r.ok) loadPiece(r.piece, { keepNotices, example: featured.id, ...w });
   };
   const named = a.kind === 'example' ? EXAMPLES.find((e) => e.id === a.id) : undefined;
-  if (firstVisitExample) {
+  if (openPending(hash)) {
+    // The URL names the piece as it was before its last edit: that edit opens instead.
+  } else if (firstVisitExample) {
     // A first visit opens on the first-visit example in the watch view, paused on its first frame;
     // a visitor with saved pieces opens the featured example, as before.
     const first = firstVisitExample;
