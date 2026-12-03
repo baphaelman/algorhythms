@@ -1,0 +1,122 @@
+{
+  "kick": {
+    "harmonics": [1, 0.06],
+    "stretch": 0,
+    "strikePartials": [
+      {
+        "ratio": 1.5,
+        "amp": 1.4,
+        "decay": 0.07
+      },
+      {
+        "ratio": 2.25,
+        "amp": 0.9,
+        "decay": 0.045
+      },
+      {
+        "ratio": 3.4,
+        "amp": 0.45,
+        "decay": 0.025
+      },
+      {
+        "ratio": 22,
+        "amp": 0.12,
+        "decay": 0.008
+      },
+      {
+        "ratio": 29,
+        "amp": 0.1,
+        "decay": 0.006
+      }
+    ],
+    "brightness": {
+      "tilt": 0,
+      "track": 0
+    },
+    "detuneSpread": 0,
+    "accent": 0,
+    "articulation": {
+      "amount": 1,
+      "attack": 0.001,
+      "decay": 0.42,
+      "crisp": true
+    },
+    "vibrato": {
+      "rate": 5,
+      "depthCents": 0,
+      "delay": 0.5
+    }
+  },
+  "skin": {
+    "harmonics": [1, 0.15],
+    "stretch": 0,
+    "strikePartials": [
+      {
+        "ratio": 1.59,
+        "amp": 0.9,
+        "decay": 0.09
+      },
+      {
+        "ratio": 2.14,
+        "amp": 0.6,
+        "decay": 0.06
+      },
+      {
+        "ratio": 2.65,
+        "amp": 0.35,
+        "decay": 0.04
+      }
+    ],
+    "noise": {
+      "level": 1.2,
+      "bandwidth": 4
+    },
+    "brightness": {
+      "tilt": 0,
+      "track": 0
+    },
+    "detuneSpread": 0,
+    "accent": 0,
+    "articulation": {
+      "amount": 1,
+      "attack": 0.001,
+      "decay": 0.2,
+      "crisp": true
+    },
+    "vibrato": {
+      "rate": 5,
+      "depthCents": 0,
+      "delay": 0.5
+    }
+  },
+  "hat": {
+    "harmonics": [1],
+    "stretch": 0,
+    "fm": {
+      "ratio": 1.4142,
+      "index": 7,
+      "indexTrack": 0
+    },
+    "noise": {
+      "level": 3.2,
+      "bandwidth": 1.2
+    },
+    "brightness": {
+      "tilt": 0,
+      "track": 0
+    },
+    "detuneSpread": 0,
+    "accent": 0,
+    "articulation": {
+      "amount": 1,
+      "attack": 0.001,
+      "decay": 0.06,
+      "crisp": true
+    },
+    "vibrato": {
+      "rate": 5,
+      "depthCents": 0,
+      "delay": 0.5
+    }
+  }
+}

@@ -569,6 +569,14 @@ This is the *input* form: fields with defaults are optional here.
               }
             },
             "additionalProperties": {}
+          },
+          "melody": {
+            "description": "Editor (phase 2): the part plays melodies only, not the Song chords.",
+            "type": "boolean"
+          },
+          "drum": {
+            "description": "Editor (phase 2): a drum line, by kit piece ('kick', 'snare', 'hats').",
+            "type": "string"
           }
         },
         "required": [
@@ -833,6 +841,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "notes": {
                 "oneOf": [
@@ -1309,6 +1326,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "pitch": {
                 "default": "center",
                 "anyOf": [
@@ -1583,6 +1609,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "count": {
                 "type": "integer",
@@ -1931,6 +1966,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "count": {
                 "type": "integer",
                 "minimum": 0,
@@ -2208,6 +2252,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "by": {
                 "type": "number"
               },
@@ -2240,6 +2293,10 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "section": {
+                "description": "Editor (phase 2): a section marker, a shift by 0 that only carries its `label`. The lines are unchanged.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -2496,6 +2553,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "factor": {
                 "type": "number"
@@ -2780,6 +2846,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "until": {
                 "type": "number",
@@ -3143,6 +3218,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "from": {
                 "description": "One change: the sounding note to change (nearest within ½ semitone).",
                 "type": "number"
@@ -3438,6 +3522,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "voice": {
                 "type": "string",
                 "minLength": 1
@@ -3702,6 +3795,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "key": {
                 "type": "object",
@@ -4048,6 +4150,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "gain": {
                 "type": "number",
                 "minimum": 0
@@ -4312,6 +4423,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "until": {
                 "type": "number",
@@ -4658,6 +4778,15 @@ This is the *input* form: fields with defaults are optional here.
                   "additionalProperties": {}
                 }
               },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
+              },
               "notes": {
                 "default": [],
                 "description": "The melody, in order: from `at` the targeted line moves to each note in turn (glide default length 0.1 s, no stagger or jitter).",
@@ -4754,6 +4883,44 @@ This is the *input* form: fields with defaults are optional here.
                 },
                 "required": [
                   "seed"
+                ],
+                "additionalProperties": {}
+              },
+              "copy": {
+                "description": "Editor (phase 2): a copy of another tune. Its `at`, glide, `writtenIn` and notes are regenerated from the source before every compile. Playback reads the notes as usual.",
+                "type": "object",
+                "properties": {
+                  "of": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The source tune's id."
+                  },
+                  "shift": {
+                    "type": "string",
+                    "enum": [
+                      "same",
+                      "up",
+                      "down",
+                      "above",
+                      "below"
+                    ],
+                    "description": "Same notes, an octave up or down, or the nearest chord tone above or below."
+                  },
+                  "over": {
+                    "description": "Notes edited on this copy alone: the source note's index → pitch.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "number",
+                      "description": "Fractional MIDI note number; 69 = A4."
+                    }
+                  }
+                },
+                "required": [
+                  "of",
+                  "shift"
                 ],
                 "additionalProperties": {}
               }
@@ -5011,6 +5178,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "chords": {
                 "default": [],
@@ -5329,6 +5505,15 @@ This is the *input* form: fields with defaults are optional here.
                   ],
                   "additionalProperties": {}
                 }
+              },
+              "songChord": {
+                "description": "Editor (phase 2): the Song chord this moment belongs to, one moment per following part with the same id. Playback ignores it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "drums": {
+                "description": "Editor (phase 2): the drum part (a key of `drums`) this moment plays; its pulses are regenerated from the patterns. Playback ignores it.",
+                "type": "string"
               },
               "preset": {
                 "type": "string",
@@ -7538,6 +7723,67 @@ This is the *input* form: fields with defaults are optional here.
         }
       },
       "additionalProperties": {}
+    },
+    "drums": {
+      "description": "Editor (phase 2): drum parts by part name; each part's pulses are regenerated from its patterns. Playback ignores it.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "patterns": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "description": "Voice id → 16 step levels (0 = rest)."
+                }
+              },
+              "required": [
+                "name",
+                "rows"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "bars": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "The pattern each bar plays, from bar 1 (null: silent)."
+          }
+        },
+        "required": [
+          "patterns",
+          "bars"
+        ],
+        "additionalProperties": {}
+      }
     }
   },
   "required": [
