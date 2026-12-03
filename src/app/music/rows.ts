@@ -1,7 +1,8 @@
 // The rows under the score (prototype v9): Rhythm (Pulse, Arpeggio, Wander), Volume (level),
 // Sound (timbre) and key changes.
-import { hash32 } from '../../core/rng';
+import { base62Id, hash32 } from '../../core/rng';
 import type {
+  DrumPart,
   Key,
   KeyMoment,
   LevelMoment,
@@ -28,6 +29,7 @@ import {
   type Made,
   type Music,
 } from './context';
+import { pulseBars, STEPS } from './drums';
 import { tonicName, tonicPc } from './theory';
 
 export type RhythmKind = 'pulse' | 'arp' | 'wander';
@@ -75,8 +77,63 @@ export function rhythmMoment(
     mode: kind === 'arp' ? 'up' : 'together',
   };
   if (kind === 'arp' && tempo) m.restart = barSec(p);
+  // with a tempo a Pulse is a grid: eighths, loud on the beats (the step and accents above)
+  if (kind === 'pulse' && tempo) m.beat = gridFromPulse(p, m, 1);
   return m;
 }
+
+/**
+ * A pulse's hits as a grid: 16 cells a bar from `at`, each hit in the cell nearest it, over its
+ * bars (or the first `bars`); equal bars share a pattern. Exact for steps of ¼, ½, 1 … beats.
+ */
+export function gridFromPulse(p: Piece, m: PulseMoment, bars?: number): DrumPart {
+  const bs = barSec(p);
+  const nb = bars ?? pulseBars(p, m);
+  const cell = bs / STEPS;
+  const rows = Array.from({ length: nb }, () => Array<number>(STEPS).fill(0));
+  const put = (t: Seconds, acc: number) => {
+    if (!(acc > 0)) return;
+    const c = Math.round(t / cell - 1e-6);
+    const b = Math.floor(c / STEPS);
+    if (b < nb && c >= 0) rows[b][c % STEPS] = Math.max(rows[b][c % STEPS], acc);
+  };
+  const len = m.pattern.length || 1;
+  const end = Math.min(m.until - m.at, nb * bs);
+  if (m.step > 0) {
+    const r = m.restart && m.restart > 0 ? m.restart : end + 1;
+    for (let c = 0; c * r < end; c++)
+      for (let j = 0; j * m.step < r - 1e-9 && c * r + j * m.step < end - 1e-9; j++)
+        put(c * r + j * m.step, m.pattern[j % len] ?? 0);
+  }
+  const patterns: DrumPart['patterns'] = {};
+  const seen = new Map<string, string>();
+  const ids: string[] = [];
+  for (const row of rows) {
+    const key = row.join(',');
+    let id = seen.get(key);
+    if (!id) {
+      id = String.fromCharCode(65 + seen.size);
+      seen.set(key, id);
+      patterns[id] = { name: seen.size === 1 ? 'Main' : `Rhythm ${seen.size}`, rows: { '*': row } };
+    }
+    ids.push(id);
+  }
+  return { patterns, bars: ids };
+}
+/** A Pulse on a grid (`on`, with a tempo: its hits so far, in cells) or back to a Rate. */
+export const setPulseGrid = (mu: Music, id: string, on: boolean): Piece =>
+  apply(mu, (d) => {
+    const m = momentById(d.p, id);
+    if (m?.type !== 'pulse') return;
+    if (!on) {
+      delete m.beat;
+      m.step = hasTempo(d.p) ? beatSec(d.p) / 2 : 0.25;
+      m.pattern = [1, 0.6];
+    } else if (hasTempo(d.p) && !m.beat) {
+      m.beat = gridFromPulse(d.p, m);
+      m.mode = 'together';
+    }
+  });
 /** A rhythm on a part over [at, until). */
 export const addRhythm = (
   mu: Music,
@@ -108,6 +165,7 @@ export const setRhythmKind = (mu: Music, id: string, kind: RhythmKind | 'hold'):
     if (n.type === 'pulse' && m.type === 'pulse') {
       Object.assign(n, { step: m.step, pattern: m.pattern, decay: m.decay, floor: m.floor });
       n.mode = kind === 'arp' ? (m.mode === 'together' ? 'up' : m.mode) : 'together';
+      if (n.beat) n.beat = m.beat ?? gridFromPulse(p, { ...m, mode: 'together' });
     }
     p.moments[i] = n;
   });
@@ -128,6 +186,8 @@ export const setPulse = (
   apply(mu, (d) => {
     const m = momentById(d.p, id);
     if (m?.type !== 'pulse') return;
+    // a Rate or Accents choice replaces the grid
+    if (f.step !== undefined || f.pattern !== undefined) delete m.beat;
     Object.assign(m, f);
     if (m.mode === 'order' && !m.order) m.order = [1, 2, 3];
   });
@@ -176,18 +236,47 @@ export const addLevel = (mu: Music, part: string, at: Seconds, gain: number): Ma
     d.p.moments.push(m);
     return m.id;
   });
+/** A volume point's fields; `from: null` ramps from where the level is (no jump). */
 export const setLevel = (
   mu: Music,
   id: string,
-  f: Partial<Pick<LevelMoment, 'gain' | 'over' | 'at'>>,
+  f: Partial<Pick<LevelMoment, 'gain' | 'over' | 'at'>> & { from?: number | null },
 ): Piece =>
   apply(mu, (d) => {
     const m = momentById(d.p, id);
-    if (m?.type !== 'level') return;
+    if (m?.type !== 'level' || m.fromOf !== undefined) return;
     if (f.gain !== undefined) m.gain = clamp(f.gain, 0, 1.5);
     if (f.over !== undefined) m.over = Math.max(0, f.over);
     if (f.at !== undefined) m.at = Math.max(0, f.at);
+    if (f.from === null) delete m.from;
+    else if (f.from !== undefined) m.from = clamp(f.from, 0, 1.5);
   });
+
+/**
+ * Fades in: before each volume point with a `from`, a jump to it at the same time (over 0, so the
+ * ramp starts there); jumps whose point is gone or has no `from` go. In array order, just before
+ * their point (array order breaks ties at one time).
+ */
+export function deriveFades(p: Piece): void {
+  if (!p.moments.some((m) => m.type === 'level' && (m.from !== undefined || m.fromOf))) return;
+  const kept = p.moments.filter((m) => !(m.type === 'level' && m.fromOf !== undefined));
+  const used = new Set(kept.map((m) => m.id));
+  const out: Moment[] = [];
+  for (const m of kept) {
+    if (m.type === 'level' && m.from !== undefined) {
+      let n = 0;
+      let id = base62Id(hash32(m.id, 'from'));
+      while (used.has(id)) id = base62Id(hash32(m.id, 'from', ++n));
+      used.add(id);
+      const j: LevelMoment = { id, type: 'level', at: m.at, gain: m.from, over: 0, minOver: 0 };
+      if (m.target !== undefined) j.target = JSON.parse(JSON.stringify(m.target));
+      j.fromOf = m.id;
+      out.push(j);
+    }
+    out.push(m);
+  }
+  p.moments = out;
+}
 
 // ------------------------------------------------------------------ Sound
 /** A sound change on a part at `at` (default: bell, or glass on a bell part). */

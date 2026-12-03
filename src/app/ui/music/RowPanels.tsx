@@ -11,8 +11,14 @@ import { BUILTIN_TIMBRES } from '../../../core/timbres';
 import {
   addMelodyLine,
   addSound,
+  barPattern,
   BEATS,
   beatUses,
+  gridOf,
+  PULSES,
+  pulseBars,
+  setPulseGrid,
+  setTuneStrike,
   chordsFromOf,
   copyOn,
   keyAtT,
@@ -133,6 +139,64 @@ function NameField({
         else e.currentTarget.value = value;
       }}
     />
+  );
+}
+
+/**
+ * An exact time: "bar:beat" with a tempo (e.g. 18:4.5; a bar alone is its first beat), else
+ * seconds. Commits on Enter or blur.
+ */
+function AtField({
+  t,
+  onCommit,
+  testId,
+}: {
+  t: number;
+  onCommit: (t: number) => void;
+  testId?: string;
+}) {
+  const piece = usePlayer((s) => s.piece);
+  const bpm = piece.view.gridBpm;
+  const text = bpm ? atWords(piece, t).replace(/^bar /, '') : num(t, 3);
+  const parse = (v: string): number | null => {
+    if (!bpm) {
+      const x = Number(v.replace(/s$/, '').trim());
+      return Number.isFinite(x) && x >= 0 ? x : null;
+    }
+    const m = /^\s*(?:bar\s*)?(\d+)\s*(?:[:\s]\s*(\d+(?:\.\d+)?))?\s*$/i.exec(v);
+    if (!m) return null;
+    const beat = 60 / bpm;
+    const bar = Number(m[1]);
+    const bt = m[2] !== undefined ? Number(m[2]) : 1;
+    if (bar < 1 || bt < 1) return null;
+    return ((bar - 1) * (piece.view.meter ?? 4) + (bt - 1)) * beat;
+  };
+  return (
+    <label className="m-at">
+      <span>At</span>
+      <input
+        key={text}
+        className="m-title-in"
+        defaultValue={text}
+        aria-label={bpm ? 'At (bar:beat)' : 'At (seconds)'}
+        spellCheck={false}
+        data-testid={testId}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') {
+            e.currentTarget.value = text;
+            e.currentTarget.blur();
+          }
+          e.stopPropagation();
+        }}
+        onBlur={(e) => {
+          const v = parse(e.currentTarget.value);
+          if (v !== null && Math.abs(v - t) > 1e-4) onCommit(v);
+          else e.currentTarget.value = text;
+        }}
+      />
+      <small>{bpm ? 'bar:beat' : 's'}</small>
+    </label>
   );
 }
 
@@ -503,6 +567,18 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
               step={0.01}
               {...glide}
             />
+            <Seg<string>
+              label="Repeated notes"
+              testId="tune-strike"
+              value={mo.strike === false ? 'hold' : 'strike'}
+              options={[
+                { id: 'strike', label: 'Re-strike', title: 'A repeated note attacks again' },
+                { id: 'hold', label: 'Hold', title: 'A repeated note holds as one sound' },
+              ]}
+              onChange={(v) =>
+                musicEdit('Re-strike', (x) => setTuneStrike(x, mo.id, v === 'strike'))
+              }
+            />
           </Section>
         </>
       )}
@@ -574,18 +650,39 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
       </Section>
       {mo.type === 'pulse' ? (
         <>
-          <Section title="Rate" extra={piece.view.gridBpm ? 'beats per hit' : 'seconds'}>
+          <Section
+            title="Rate"
+            extra={
+              mo.beat ? 'cells under the score' : piece.view.gridBpm ? 'beats per hit' : 'seconds'
+            }
+            testId="rhythm-rate"
+          >
             <Seg<string>
               label="Rate"
-              value={num(mo.step, 6)}
+              value={mo.beat ? 'grid' : num(mo.step, 6)}
               options={[
-                [1, '1'],
-                [0.5, '½'],
-                [1 / 3, '⅓'],
-                [0.25, '¼'],
-              ].map(([v, l]) => ({ id: num((v as number) * unit, 6), label: l as string }))}
-              onChange={(v) => musicEdit('Rate', (x) => setPulse(x, mo.id, { step: Number(v) }))}
+                ...[
+                  [1, '1'],
+                  [0.5, '½'],
+                  [1 / 3, '⅓'],
+                  [0.25, '¼'],
+                ].map(([v, l]) => ({ id: num((v as number) * unit, 6), label: l as string })),
+                ...(piece.view.gridBpm && kind === 'pulse'
+                  ? [{ id: 'grid', label: 'Grid', testId: 'rhythm-grid' }]
+                  : []),
+              ]}
+              onChange={(v) =>
+                v === 'grid'
+                  ? musicEdit('Grid', (x) => setPulseGrid(x, mo.id, true))
+                  : musicEdit('Rate', (x) => setPulse(x, mo.id, { step: Number(v) }))
+              }
             />
+            {mo.beat && (
+              <p className="m-note">
+                16 cells a bar on the Rhythm row: click one for loud, soft, off; Alt-click for a
+                roll. Click a bar’s name to share or own its pattern.
+              </p>
+            )}
           </Section>
           {kind === 'arp' && (
             <Section title="Order" extra="which line plays each step">
@@ -625,22 +722,24 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
               )}
             </Section>
           )}
-          <Section title="Accents" extra="loud and soft steps">
-            <Seg<string>
-              label="Accents"
-              value={mo.pattern.join(',')}
-              options={[[1], [1, 0.6], [1, 0.5, 0.7, 0.5], [1, 0, 0.6, 0], [1, 0.4, 0.4]].map(
-                (pt) => ({
-                  id: pt.join(','),
-                  label: pt.map((x) => (x >= 0.9 ? '■' : x > 0 ? '▪' : '·')).join(''),
-                }),
-              )}
-              onChange={(v) =>
-                musicEdit('Accents', (x) =>
-                  setPulse(x, mo.id, { pattern: v.split(',').map(Number) }),
-                )
-              }
-            />
+          <Section title={mo.beat ? 'Hits' : 'Accents'} extra="loud and soft steps">
+            {!mo.beat && (
+              <Seg<string>
+                label="Accents"
+                value={mo.pattern.join(',')}
+                options={[[1], [1, 0.6], [1, 0.5, 0.7, 0.5], [1, 0, 0.6, 0], [1, 0.4, 0.4]].map(
+                  (pt) => ({
+                    id: pt.join(','),
+                    label: pt.map((x) => (x >= 0.9 ? '■' : x > 0 ? '▪' : '·')).join(''),
+                  }),
+                )}
+                onChange={(v) =>
+                  musicEdit('Accents', (x) =>
+                    setPulse(x, mo.id, { pattern: v.split(',').map(Number) }),
+                  )
+                }
+              />
+            )}
             <LExact
               label="Decay"
               value={mo.decay}
@@ -705,18 +804,24 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
 export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; m: MusicModel }) {
   const piece = usePlayer((s) => s.piece);
   const k = 'lv:' + mo.id + ':';
+  const beat = piece.view.gridBpm ? 60 / piece.view.gridBpm : 0;
   return (
     <>
       {rowCrumbs(piece, mo, m)}
       <Head
         kind="Volume"
-        title={`${Math.round(mo.gain * 100)}%`}
+        title={`${mo.from !== undefined ? `${Math.round(mo.from * 100)}% → ` : ''}${Math.round(mo.gain * 100)}%`}
         kv={[
           ['At', atWords(piece, mo.at)],
-          ['Over', `${num(mo.over)} s`],
+          ['Over', beat ? `${num(mo.over / beat)} beats` : `${num(mo.over)} s`],
         ]}
       />
       <Section title="Volume" extra="drag its point on the volume line" testId="level">
+        <AtField
+          t={mo.at}
+          testId="level-at"
+          onCommit={(t) => musicEdit('Volume', (x) => setLevel(x, mo.id, { at: t }))}
+        />
         <LExact
           label="Level"
           value={mo.gain}
@@ -726,15 +831,57 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
           testId="level-gain"
           {...sliderEdit(k + 'gain', 'Volume', (x, v) => setLevel(x, mo.id, { gain: v }))}
         />
-        <LExact
-          label="Ramp"
-          unit="s"
-          value={mo.over}
-          min={0}
-          max={12}
-          step={0.05}
-          {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v }))}
+        {beat ? (
+          <LExact
+            label="Ramp"
+            unit="beats"
+            value={mo.over / beat}
+            min={0}
+            max={32}
+            step={0.25}
+            testId="level-ramp"
+            {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v * beat }))}
+          />
+        ) : (
+          <LExact
+            label="Ramp"
+            unit="s"
+            value={mo.over}
+            min={0}
+            max={12}
+            step={0.05}
+            testId="level-ramp"
+            {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v }))}
+          />
+        )}
+        <Seg<string>
+          label="Starts from"
+          testId="level-from"
+          value={mo.from === undefined ? 'here' : mo.from === 0 ? 'silence' : 'level'}
+          options={[
+            { id: 'here', label: 'Where it is' },
+            { id: 'silence', label: 'Fade in', title: 'Ramp up from silence' },
+            { id: 'level', label: 'From…', title: 'Ramp from a level of its own' },
+          ]}
+          onChange={(v) =>
+            musicEdit('Volume', (x) =>
+              setLevel(x, mo.id, {
+                from: v === 'here' ? null : v === 'silence' ? 0 : Math.min(0.5, mo.gain / 2),
+              }),
+            )
+          }
         />
+        {mo.from !== undefined && (
+          <LExact
+            label="From"
+            value={mo.from}
+            min={0}
+            max={1.5}
+            step={0.01}
+            testId="level-from-gain"
+            {...sliderEdit(k + 'from', 'Volume', (x, v) => setLevel(x, mo.id, { from: v }))}
+          />
+        )}
       </Section>
       <Remove
         label="Remove"
@@ -911,28 +1058,46 @@ export function SpanPanel({ a, b }: { a: number; b: number }) {
   );
 }
 
-export function BeatPanel({ part, a, b }: { part: string; a: number; b: number }) {
+export function BeatPanel({
+  part,
+  a,
+  b,
+  pulse,
+}: {
+  part: string;
+  a: number;
+  b: number;
+  pulse?: string;
+}) {
   const piece = usePlayer((s) => s.piece);
-  const d = piece.drums?.[part];
+  const ref = { part, pulse };
+  const d = gridOf(piece, ref);
   if (!d) return null;
-  const pid = d.bars[a] ?? null;
+  const mo = pulse !== undefined ? piece.moments.find((x) => x.id === pulse) : undefined;
+  const n = mo?.type === 'pulse' ? pulseBars(piece, mo) : undefined;
+  const cyc = n !== undefined;
+  const pid = barPattern(d, a, cyc);
   const pat = pid !== null ? d.patterns[pid] : undefined;
-  const uses = beatUses(d);
-  const same = pid !== null ? d.bars.flatMap((x, i) => (x === pid ? [i + 1] : [])) : [];
+  const uses = beatUses(d, n);
+  const all = Array.from({ length: n ?? d.bars.length }, (_, i) => i);
+  const same =
+    pid !== null ? all.filter((i) => barPattern(d, i, cyc) === pid).map((i) => i + 1) : [];
   const bars = b > a ? `${a + 1}–${b + 1}` : String(a + 1);
+  const presets = pulse !== undefined ? Object.keys(PULSES) : Object.keys(BEATS);
   return (
     <>
       <Crumbs
         items={[
           ['Song', null],
           [part, { kind: 'channel', part }],
+          ...(pulse !== undefined ? ([['Rhythm', { kind: 'moment', id: pulse }]] as const) : []),
         ]}
       />
       <Head
-        kind="Beat"
+        kind={pulse !== undefined ? 'Rhythm bars' : 'Beat'}
         title={pat ? `${pid} · ${pat.name}` : 'Nothing'}
         kv={[
-          ['Bars', bars],
+          [pulse !== undefined ? 'Bars of the rhythm' : 'Bars', bars],
           ['Shared by', pid !== null ? `bars ${same.join(', ')}` : '—'],
         ]}
       />
@@ -952,12 +1117,12 @@ export function BeatPanel({ part, a, b }: { part: string; a: number; b: number }
               testId: `beat-use-${k}`,
             })),
           ]}
-          onChange={(v) => musicEdit('Beat', (x) => setBeat(x, part, a, b, v === '' ? null : v))}
+          onChange={(v) => musicEdit('Beat', (x) => setBeat(x, ref, a, b, v === '' ? null : v))}
         />
         <div className="m-acts">
           <Btn
             testId="beat-own"
-            onClick={() => musicEdit('Own beat', (x) => ownBeat(x, part, a, b))}
+            onClick={() => musicEdit('Own beat', (x) => ownBeat(x, ref, a, b))}
           >
             Make {b > a ? 'these bars' : 'this bar'} its own
           </Btn>
@@ -972,21 +1137,22 @@ export function BeatPanel({ part, a, b }: { part: string; a: number; b: number }
           <NameField
             value={pat.name}
             label="Pattern name"
-            onCommit={(v) => musicEdit('Name beat', (x) => nameBeat(x, part, pid, v))}
+            onCommit={(v) => musicEdit('Name beat', (x) => nameBeat(x, ref, pid, v))}
           />
           <div className="m-acts">
-            {Object.keys(BEATS).map((name) => (
+            {presets.map((name) => (
               <Btn
                 key={name}
                 testId={`beat-preset-${name}`}
-                onClick={() => musicEdit('Beat', (x) => presetBeat(x, part, pid, name))}
+                onClick={() => musicEdit('Beat', (x) => presetBeat(x, ref, pid, name))}
               >
                 {name}
               </Btn>
             ))}
           </div>
           <p className="m-note">
-            Click cells on the BEAT row under the score to add or remove hits.
+            Click a cell under the score: loud, soft, off. Alt-click splits it into a roll (2, then
+            3 hits).
           </p>
         </Section>
       )}

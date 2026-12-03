@@ -46,6 +46,30 @@ const nonNegative = z.number().min(0);
 const unitInterval = z.number().min(0).max(1);
 const pitch = z.number().describe('Fractional MIDI note number; 69 = A4.');
 const seconds = z.number().min(0).describe('Seconds from the start of the piece.');
+
+/** A drum part's beat (phase 2 editor); also a grid pulse's `beat`. Playback ignores it. */
+const DrumPartSchema = z.looseObject({
+  patterns: z.record(
+    z.string(),
+    z.looseObject({
+      name: z.string(),
+      rows: z
+        .record(z.string(), z.array(z.number().min(0).max(1)))
+        .describe('Voice id → 16 step levels (0 = rest).'),
+      rolls: z
+        .record(z.string(), z.array(z.number().int().min(0).max(3)))
+        .optional()
+        .describe('Voice id → per step 2 (two 32nds) or 3 (a triplet); other values: one hit.'),
+    }),
+  ),
+  bars: z
+    .array(z.string().nullable())
+    .describe('The pattern each bar plays, from bar 1 (null: silent).'),
+  decay: z
+    .record(z.string(), z.number().min(0))
+    .optional()
+    .describe("Hit fall time per line (voice id → s); absent: the kit piece's."),
+});
 const id = z.string().min(1);
 
 /** A [low, high] pitch pair with low ≤ high. */
@@ -397,6 +421,17 @@ const MOMENT_SCHEMAS = {
     ...momentBase,
     gain: nonNegative,
     over: nonNegative.default(D.level.over),
+    from: nonNegative
+      .optional()
+      .describe(
+        'Editor (phase 2): the level the ramp starts from; the editor writes the jump (`fromOf`). Playback ignores it.',
+      ),
+    fromOf: z
+      .string()
+      .optional()
+      .describe(
+        "Editor (phase 2): this level is the jump written for that moment's `from`. Playback reads it as usual.",
+      ),
   }),
   pulse: z.looseObject({
     type: z.literal('pulse'),
@@ -438,6 +473,9 @@ const MOMENT_SCHEMAS = {
       .boolean()
       .optional()
       .describe("Each hit re-strikes the timbre's articulation (absent: true)."),
+    beat: DrumPartSchema.optional().describe(
+      "Editor (phase 2): the pulse's rhythm grid (one row, '*'); step and pattern are regenerated from it. Playback ignores it.",
+    ),
     syllables: z
       .array(z.string().min(1).max(64))
       .min(1)
@@ -1204,23 +1242,7 @@ export const PieceSchema = z
     posterSaved: PosterSchema.optional().describe("The poster's save point (M14)."),
     video: VideoSchema.optional().describe("The video (M17); absent = the viewer's options."),
     drums: z
-      .record(
-        z.string(),
-        z.looseObject({
-          patterns: z.record(
-            z.string(),
-            z.looseObject({
-              name: z.string(),
-              rows: z
-                .record(z.string(), z.array(unitInterval))
-                .describe('Voice id → 16 step levels (0 = rest).'),
-            }),
-          ),
-          bars: z
-            .array(z.string().nullable())
-            .describe('The pattern each bar plays, from bar 1 (null: silent).'),
-        }),
-      )
+      .record(z.string(), DrumPartSchema)
       .optional()
       .describe(
         "Editor (phase 2): drum parts by part name; each part's pulses are regenerated from its patterns. Playback ignores it.",

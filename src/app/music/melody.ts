@@ -298,6 +298,17 @@ export const setTuneGlide = (mu: Music, id: string, length: Seconds): Piece =>
     const m = tuneIn(d, id);
     if (m) m.glide = { stagger: 0, jitter: 0, ...m.glide, length };
   });
+/**
+ * Re-strike (on: the default, `strike` absent): a note at the pitch of the note before it
+ * re-attacks. Off (`strike: false`) holds repeats as one sound. Copies follow their melody.
+ */
+export const setTuneStrike = (mu: Music, id: string, on: boolean): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (!m) return;
+    if (on) delete m.strike;
+    else m.strike = false;
+  });
 /** Remove a tune and its copies. */
 export const removeTune = (mu: Music, id: string): Piece =>
   apply(mu, (d) => {
@@ -382,7 +393,7 @@ export const addMelodyLine = (mu: Music, id: string): Made =>
     return c.id;
   });
 
-/** Writes a copy's at, glide, writtenIn and notes from its source (harmony from `score`). */
+/** Writes a copy's at, glide, writtenIn, strike and notes from its source (harmony from `score`). */
 export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, src: TuneMoment) {
   if (!c.copy) return;
   c.at = src.at;
@@ -390,6 +401,8 @@ export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, 
   else delete c.glide;
   if (src.writtenIn) c.writtenIn = src.writtenIn;
   else delete c.writtenIn;
+  if (src.strike === false) c.strike = false;
+  else delete c.strike;
   const shift = c.copy.shift;
   const over = c.copy.over;
   // harmony is read at the sounding pitch (writtenIn moves the tune to the key at `at`)

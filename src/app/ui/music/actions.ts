@@ -204,7 +204,7 @@ export const musicActions = {
       return;
     }
     if (s.kind === 'beat') {
-      musicEdit('No beat', (x) => useBeat(x, s.part, s.a, s.b, null));
+      musicEdit('No beat', (x) => useBeat(x, { part: s.part, pulse: s.pulse }, s.a, s.b, null));
       return;
     }
     if (s.kind === 'moment') {

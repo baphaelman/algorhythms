@@ -1,7 +1,15 @@
 // Drums (prototype v8/v9): a drum part's lines come in at fixed pitches (one chord, pitch i →
 // line i), with percussive timbres; its hits are one pulse per line over the whole song, 16 steps
 // a bar, regenerated from `piece.drums[part]` (patterns chosen per bar) by deriveDrums.
-import type { ChordMoment, DrumPart, Piece, PulseMoment, Timbre, VoiceDef } from '../../core/types';
+import type {
+  ChordMoment,
+  DrumPart,
+  DrumPattern,
+  Piece,
+  PulseMoment,
+  Timbre,
+  VoiceDef,
+} from '../../core/types';
 import { base62Id, hash32 } from '../../core/rng';
 import {
   apply,
@@ -9,11 +17,13 @@ import {
   barSec,
   clone,
   partVoices,
+  partsOf,
   songEnd,
   type Made,
   type Music,
 } from './context';
 import { uniqueVoiceId } from './melody';
+import { CHORD_ROW, isDrumPart } from './model';
 import DRUM_TIMBRES from './drum-timbres.json';
 
 export const KIT = [
@@ -133,6 +143,59 @@ export const addDrums = (mu: Music): Made =>
 /** The kit piece a drum line plays (by `drum`, else by its place in the part). */
 const kitOf = (v: VoiceDef, j: number) => KIT.find((k) => k.drum === v.drum) ?? KIT[j % 3];
 
+// ------------------------------------------------------------------ grids (drums and pulses)
+/** A grid pulse's one row (all its lines hit together). */
+export const PULSE_ROW = '*';
+/** A click's levels: loud, then soft, then off. */
+export const LOUD = { drum: HIT, pulse: 1 };
+export const SOFT = { drum: 0.4, pulse: 0.6 };
+/** A cell's next level on a click: off → loud → soft → off. */
+export function nextLevel(v: number, loud: number, soft: number): number {
+  if (!(v > 0)) return loud;
+  return v > soft + 1e-6 ? soft : 0;
+}
+/** A cell's next roll on an Alt-click: one hit → 2 (32nds) → 3 (a triplet) → one hit. */
+export const nextRoll = (r: number | undefined): number => (r === 2 ? 3 : r === 3 ? 0 : 2);
+/** A cell's hits: 1, or its roll (2 or 3) when it sounds. */
+export const rollOf = (dp: DrumPart, pid: string, row: string, i: number): number => {
+  const r = dp.patterns[pid]?.rolls?.[row]?.[i];
+  return r === 2 || r === 3 ? r : 1;
+};
+
+/**
+ * A row's pulse pattern over the grid's bars: 16 cells a bar, each split into `sub` steps (1; 2,
+ * 3 or 6 when its cells roll), a cell's hits on its sub-steps.
+ */
+export function gridPattern(dp: DrumPart, row: string): { sub: number; pattern: number[] } {
+  let r2 = false;
+  let r3 = false;
+  for (const pid of dp.bars) {
+    const pat = pid !== null ? dp.patterns[pid] : undefined;
+    const lv = pat?.rows?.[row] ?? [];
+    (pat?.rolls?.[row] ?? []).forEach((r, s) => {
+      if (!((lv[s] ?? 0) > 0)) return;
+      if (r === 2) r2 = true;
+      if (r === 3) r3 = true;
+    });
+  }
+  const sub = (r2 ? 2 : 1) * (r3 ? 3 : 1);
+  const pattern: number[] = [];
+  for (const pid of dp.bars) {
+    const pat = pid !== null ? dp.patterns[pid] : undefined;
+    const lv = pat?.rows?.[row] ?? [];
+    const rl = pat?.rolls?.[row] ?? [];
+    for (let s = 0; s < STEPS; s++) {
+      const v = lv[s] ?? 0;
+      const r = v > 0 && (rl[s] === 2 || rl[s] === 3) ? rl[s] : 1;
+      for (let j = 0; j < sub; j++) pattern.push(v > 0 && j % (sub / r) === 0 ? v : 0);
+    }
+  }
+  return { sub, pattern };
+}
+
+/** A region's end stored to the ms, rounded down (rounded up it would let one more step in). */
+const msDown = (t: number): number => Math.floor(t * 1000 + 1e-6) / 1000;
+
 /** Regenerates every drum part's pulses from its patterns (needs a tempo). */
 export function deriveDrums(p: Piece): void {
   const drums = p.drums;
@@ -143,21 +206,16 @@ export function deriveDrums(p: Piece): void {
     const made = new Map<string, PulseMoment>();
     const nb = dp.bars.length;
     for (const [j, v] of vs.entries()) {
-      const pattern: number[] = [];
-      for (let b = 0; b < nb; b++) {
-        const pid = dp.bars[b];
-        const row = (pid !== null ? dp.patterns[pid]?.rows?.[v.id] : undefined) ?? [];
-        for (let s = 0; s < STEPS; s++) pattern.push(row[s] ?? 0);
-      }
+      const { sub, pattern } = gridPattern(dp, v.id);
       const m: PulseMoment = {
         id: base62Id(hash32(part, v.id, 'beat')),
         type: 'pulse',
         at: 0,
         target: { voices: [v.id] },
-        until: Math.max(nb * bs, 0.01),
-        step: bs / STEPS,
+        until: Math.max(msDown(nb * bs), 0.01),
+        step: bs / (STEPS * sub),
         pattern: pattern.some((x) => x > 0) ? pattern : [0],
-        decay: kitOf(v, j).decay,
+        decay: dp.decay?.[v.id] ?? kitOf(v, j).decay,
         floor: 0,
         mode: 'together',
         drums: part,
@@ -177,23 +235,81 @@ export function deriveDrums(p: Piece): void {
   }
 }
 
-// ------------------------------------------------------------------ the BEAT row
-const drumPart = (p: Piece, part: string): DrumPart | undefined => p.drums?.[part];
+/** Regenerates every grid pulse's step and pattern from its `beat` (needs a tempo). */
+export function derivePulseGrids(p: Piece): void {
+  if (!p.view.gridBpm) return;
+  const bs = barSec(p);
+  for (const m of p.moments) {
+    if (m.type !== 'pulse' || !m.beat) continue;
+    const { sub, pattern } = gridPattern(m.beat, PULSE_ROW);
+    m.step = bs / (STEPS * sub);
+    // an end on a step, stored to the ms, may round past it: one hit too many
+    const n = (m.until - m.at) / m.step;
+    const k = Math.round(n);
+    if (k > 0 && Math.abs(n - k) * m.step < 0.0011) m.until = msDown(m.at + k * m.step);
+    m.pattern = pattern.some((x) => x > 0) ? pattern : [0];
+    m.mode = 'together';
+    delete m.restart;
+    delete m.order;
+  }
+}
+
+// ------------------------------------------------------------------ the BEAT row and pulse grids
+/** Where a grid lives: a drum part's beat (`piece.drums[part]`), or a pulse's own (`pulse`). */
+export interface GridRef {
+  part: string;
+  pulse?: string;
+}
+type GridArg = string | GridRef;
+const refOf = (g: GridArg): GridRef => (typeof g === 'string' ? { part: g } : g);
+/** The grid a ref names, in `p`. */
+export function gridOf(p: Piece, g: GridArg): DrumPart | undefined {
+  const r = refOf(g);
+  if (r.pulse === undefined) return p.drums?.[r.part];
+  const m = p.moments.find((x) => x.id === r.pulse);
+  return m?.type === 'pulse' ? m.beat : undefined;
+}
+/** A grid pulse's bars: how many bars it spans (the last may be cut short). */
+export function pulseBars(p: Piece, m: PulseMoment): number {
+  const bs = barSec(p);
+  return bs > 0 ? Math.max(1, Math.ceil((m.until - m.at) / bs - 1e-6)) : 0;
+}
+/** The pattern bar `i` plays: a pulse's bars cycle, a drum part's end. */
+export function barPattern(dp: DrumPart, i: number, cycle: boolean): string | null {
+  const n = dp.bars.length;
+  if (!n) return null;
+  return (cycle ? dp.bars[i % n] : dp.bars[i]) ?? null;
+}
+/** Before an edit of bars up to `b`: a pulse's cycling bars written out to there. */
+function spell(g: GridRef, dp: DrumPart, b: number): void {
+  if (g.pulse === undefined) return;
+  const n = dp.bars.length;
+  for (let i = n; i <= b && n > 0; i++) dp.bars[i] = dp.bars[i % n];
+}
+/** The row a grid's line uses: a drum line's voice id, or a pulse's one row. */
+const rowKey = (g: GridRef, voice: string): string => (g.pulse !== undefined ? PULSE_ROW : voice);
+const loudOf = (g: GridRef) => (g.pulse !== undefined ? LOUD.pulse : LOUD.drum);
+const softOf = (g: GridRef) => (g.pulse !== undefined ? SOFT.pulse : SOFT.drum);
+
 /** Bars a..b (0-based, inclusive) play pattern `pid` (null: silent). */
-export const useBeat = (mu: Music, part: string, a: number, b: number, pid: string | null): Piece =>
+export const useBeat = (mu: Music, g: GridArg, a: number, b: number, pid: string | null): Piece =>
   apply(mu, (d) => {
-    const dp = drumPart(d.p, part);
+    const r = refOf(g);
+    const dp = gridOf(d.p, r);
     if (!dp) return;
+    spell(r, dp, b);
     for (let i = a; i <= b; i++) dp.bars[i] = pid;
   });
 /**
  * Make bars a..b their own: a new pattern copied from the one bar a plays, used by bars a..b only
  * (the other bars keep the shared pattern). Returns the new pattern's id.
  */
-export const ownBeat = (mu: Music, part: string, a: number, b: number): Made =>
+export const ownBeat = (mu: Music, g: GridArg, a: number, b: number): Made =>
   applyMade(mu, (d) => {
-    const dp = drumPart(d.p, part);
+    const r = refOf(g);
+    const dp = gridOf(d.p, r);
     if (!dp) return '';
+    spell(r, dp, b);
     const n = Object.keys(dp.patterns).length;
     let k = n;
     let id = String.fromCharCode(65 + k);
@@ -201,32 +317,213 @@ export const ownBeat = (mu: Music, part: string, a: number, b: number): Made =>
     const pid = dp.bars[a];
     const base = pid !== null && pid !== undefined ? dp.patterns[pid] : { name: 'Beat', rows: {} };
     dp.patterns[id] = { name: `${base?.name ?? 'Beat'} ${n + 1}`, rows: clone(base?.rows ?? {}) };
+    if (base?.rolls) dp.patterns[id].rolls = clone(base.rolls);
     for (let i = a; i <= b; i++) dp.bars[i] = id;
     return id;
   });
-/** A preset (BEATS) into pattern `pid`. */
-export const presetBeat = (mu: Music, part: string, pid: string, beat: string): Piece =>
+/** Pulse grid presets: the cells that hit (loud on the first, soft on the rest). */
+export const PULSES: Record<string, number[]> = {
+  Beats: [0, 4, 8, 12],
+  Eighths: [0, 2, 4, 6, 8, 10, 12, 14],
+  'Off-beats': [2, 6, 10, 14],
+  'Three-three-two': [0, 6, 12],
+  Charleston: [0, 6],
+};
+/** A pulse grid's row for a preset: hits on the beats loud, the others soft. */
+export const pulseRow = (cells: number[]): number[] =>
+  Array.from({ length: STEPS }, (_, s) =>
+    cells.includes(s) ? (s % 4 === 0 ? LOUD.pulse : SOFT.pulse) : 0,
+  );
+/** A preset into pattern `pid`: a drum beat (BEATS) or a pulse rhythm (PULSES). */
+export const presetBeat = (mu: Music, g: GridArg, pid: string, beat: string): Piece =>
   apply(mu, (d) => {
-    const pat = drumPart(d.p, part)?.patterns[pid];
+    const r = refOf(g);
+    const pat = gridOf(d.p, r)?.patterns[pid];
     if (!pat) return;
-    partVoices(d.p, part).forEach((v, j) => (pat.rows[v.id] = presetRow(beat, j)));
+    delete pat.rolls;
+    if (r.pulse !== undefined) pat.rows[PULSE_ROW] = pulseRow(PULSES[beat] ?? []);
+    else partVoices(d.p, r.part).forEach((v, j) => (pat.rows[v.id] = presetRow(beat, j)));
   });
-/** Toggle step i of a line in pattern `pid` (every bar using it changes). */
-export const toggleHit = (mu: Music, part: string, pid: string, voice: string, i: number): Piece =>
+/** A click on step i of a line in pattern `pid`: off → loud → soft → off (every bar using it). */
+export const cycleHit = (mu: Music, g: GridArg, pid: string, voice: string, i: number): Piece =>
   apply(mu, (d) => {
-    const pat = drumPart(d.p, part)?.patterns[pid];
+    const r = refOf(g);
+    const pat = gridOf(d.p, r)?.patterns[pid];
     if (!pat) return;
-    const r = (pat.rows[voice] ??= Array<number>(STEPS).fill(0));
-    r[i] = r[i] > 0 ? 0 : HIT;
+    const k = rowKey(r, voice);
+    const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
+    row[i] = nextLevel(row[i] ?? 0, loudOf(r), softOf(r));
+    const rolls = pat.rolls?.[k];
+    if (!row[i] && rolls?.[i]) {
+      rolls[i] = 0;
+      if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls![k];
+      if (!Object.keys(pat.rolls!).length) delete pat.rolls;
+    }
   });
-export const nameBeat = (mu: Music, part: string, pid: string, name: string): Piece =>
+/** The BEAT row's click (kept name): `cycleHit`. */
+export const toggleHit = cycleHit;
+/** An Alt-click on step i: its roll cycles one hit → 2 → 3 → one (an empty cell comes in loud). */
+export const rollHit = (mu: Music, g: GridArg, pid: string, voice: string, i: number): Piece =>
   apply(mu, (d) => {
-    const pat = drumPart(d.p, part)?.patterns[pid];
+    const r = refOf(g);
+    const pat = gridOf(d.p, r)?.patterns[pid];
+    if (!pat) return;
+    const k = rowKey(r, voice);
+    const row = (pat.rows[k] ??= Array<number>(STEPS).fill(0));
+    const rolls = ((pat.rolls ??= {})[k] ??= Array<number>(STEPS).fill(0));
+    if (!((row[i] ?? 0) > 0)) {
+      row[i] = loudOf(r);
+      rolls[i] = 2;
+    } else rolls[i] = nextRoll(rolls[i]);
+    if (rolls.every((x) => x !== 2 && x !== 3)) delete pat.rolls[k];
+    if (!Object.keys(pat.rolls).length) delete pat.rolls;
+  });
+export const nameBeat = (mu: Music, g: GridArg, pid: string, name: string): Piece =>
+  apply(mu, (d) => {
+    const pat = gridOf(d.p, refOf(g))?.patterns[pid];
     if (pat) pat.name = name;
   });
-/** How many bars use each pattern (a shared pattern: more than one). */
-export function beatUses(dp: DrumPart): Record<string, number> {
+/** How many bars use each pattern (a shared pattern: more than one); `n`: a pulse's bar count. */
+export function beatUses(dp: DrumPart, n?: number): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const b of dp.bars) if (b !== null) out[b] = (out[b] ?? 0) + 1;
+  const len = n ?? dp.bars.length;
+  for (let i = 0; i < len; i++) {
+    const b = barPattern(dp, i, n !== undefined);
+    if (b !== null) out[b] = (out[b] ?? 0) + 1;
+  }
   return out;
 }
+
+// ------------------------------------------------------------------ Make drums
+/** The kit piece a line most likely is, by its sound and name ('kick', 'snare', 'hats', …). */
+export function drumKind(v: VoiceDef, name: string): string {
+  const s = `${v.timbre} ${name}`.toLowerCase();
+  if (/kick|808|bd|boom/.test(s)) return 'kick';
+  if (/hat|hh|cymbal|ride|shaker/.test(s)) return 'hats';
+  if (/snare|clap|skin|wires|rim|sd/.test(s)) return 'snare';
+  return name.toLowerCase() || 'drum';
+}
+
+/**
+ * Make drums: channels `parts` become the lines of one new drum part, each line keeping its sound,
+ * gain, pan and its channel's name (a second line: "Clap 2"). Their hits so far (the compiled
+ * pulse hits) become the beat: 16 cells a bar, a hit between cells a roll (2 or 3) or the nearest
+ * cell, equal bars sharing a pattern, bars without hits silent (no hits at all: one empty pattern
+ * on every bar). Their chords and rhythms go (a drum chord holds each line on the pitch it first
+ * sounded); their volume, sound and melody moments stay, on the same lines. Needs a tempo.
+ * Returns the drum part's name.
+ */
+export const makeDrums = (mu: Music, parts: string[]): Made =>
+  applyMade(mu, (d) => {
+    const p = d.p;
+    const bs = barSec(p);
+    const chosen = parts.filter((x) => partVoices(p, x).length && !isDrumPart(p, x));
+    if (!(bs > 0) || !chosen.length) return '';
+    let name = 'Drums';
+    let n = 2;
+    while (p.voices.some((v) => v.part === name)) name = 'Drums ' + n++;
+    const cell = bs / STEPS;
+    const nb = Math.max(1, Math.round(songEnd(p, d.score) / bs));
+    const rows = new Map<string, number[][]>();
+    const rolls = new Map<string, number[][]>();
+    const decay: Record<string, number> = {};
+    const pitches = new Map<string, number>();
+    let any = false;
+    /** voice id → the channel it came from */
+    const from = new Map<string, string>();
+    for (const part of chosen) {
+      const vs = partVoices(p, part);
+      vs.forEach((v, j) => {
+        const vi = p.voices.indexOf(v);
+        const cv = d.score.voices[vi];
+        const seg = cv?.segments.find((x) => Number.isFinite(x.p0));
+        pitches.set(v.id, seg ? seg.p0 : (v.range[0] + v.range[1]) / 2);
+        const r = Array.from({ length: nb }, () => Array<number>(STEPS).fill(0));
+        const rl = Array.from({ length: nb }, () => Array<number>(STEPS).fill(0));
+        for (const h of cv?.pulse ?? []) {
+          if (!h.hit || !(h.accent > 0)) continue;
+          const u = h.t / cell;
+          let s = Math.floor(u + 0.02);
+          const f = u - s;
+          let roll = 0;
+          if (f > 0.02) {
+            if (Math.abs(f - 0.5) < 0.04) roll = 2;
+            else if (Math.abs(f - 1 / 3) < 0.04 || Math.abs(f - 2 / 3) < 0.04) roll = 3;
+            else s = Math.round(u);
+          }
+          const b = Math.floor(s / STEPS);
+          if (b < 0 || b >= nb) continue;
+          const c = s % STEPS;
+          if (roll) rl[b][c] = Math.max(rl[b][c], roll);
+          else r[b][c] = Math.max(r[b][c], Math.round(Math.min(1, h.accent) * 100) / 100);
+          if (!(v.id in decay) && h.decay > 0) decay[v.id] = h.decay;
+          any = true;
+        }
+        // a roll's later hits without its first: the cell sounds as the roll
+        r.forEach((row, b) => row.forEach((x, c) => (rl[b][c] && !x ? (row[c] = 0.8) : 0)));
+        rows.set(v.id, r);
+        rolls.set(v.id, rl);
+        v.part = name;
+        v.name = vs.length > 1 && j > 0 ? `${part} ${j + 1}` : part;
+        v.drum = drumKind(v, part);
+        delete v.melody;
+        from.set(v.id, part);
+      });
+    }
+    // the chosen channels' chords and rhythms go; the rest move with their lines
+    p.moments = p.moments.filter((m) => {
+      if (m.drums !== undefined) return true;
+      const ps = partsOf(mu.piece, m.target, []);
+      const only = ps.length > 0 && ps.every((x) => chosen.includes(x));
+      return !(only && (CHORD_ROW.has(m.type) || m.type === 'pulse' || m.type === 'walk'));
+    });
+    for (const m of p.moments) {
+      const t = m.target;
+      if (!t || typeof t !== 'object') continue;
+      if ('part' in t && chosen.includes(t.part)) {
+        const old = t.part;
+        m.target = { voices: [...from].filter(([, x]) => x === old).map(([id]) => id) };
+      } else if ('parts' in t && chosen.every((x) => t.parts.includes(x))) {
+        t.parts = [...new Set(t.parts.map((x) => (chosen.includes(x) ? name : x)))];
+      }
+    }
+    const kit = partVoices(p, name);
+    p.moments.push(
+      drumChord(
+        name,
+        kit.map((v) => pitches.get(v.id) ?? 60),
+        d.id(),
+      ),
+    );
+    const bars: (string | null)[] = [];
+    const patterns: DrumPart['patterns'] = {};
+    const seen = new Map<string, string>();
+    for (let b = 0; b < nb; b++) {
+      const bar: DrumPattern = { name: '', rows: {} };
+      let hit = false;
+      for (const v of kit) {
+        const r = rows.get(v.id)?.[b] ?? Array<number>(STEPS).fill(0);
+        bar.rows[v.id] = r;
+        if (r.some((x) => x > 0)) hit = true;
+        const rl = rolls.get(v.id)?.[b];
+        if (rl?.some((x) => x > 1)) (bar.rolls ??= {})[v.id] = [...rl];
+      }
+      if (!hit && any) {
+        bars.push(null);
+        continue;
+      }
+      const key = JSON.stringify([bar.rows, bar.rolls ?? null]);
+      let id = seen.get(key);
+      if (!id) {
+        id = String.fromCharCode(65 + seen.size);
+        seen.set(key, id);
+        bar.name = seen.size === 1 ? 'Main' : `Beat ${seen.size}`;
+        patterns[id] = bar;
+      }
+      bars.push(id);
+    }
+    const dp: DrumPart = { patterns, bars };
+    if (Object.keys(decay).length) dp.decay = decay;
+    p.drums = { ...p.drums, [name]: dp };
+    return name;
+  });

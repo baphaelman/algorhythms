@@ -46,7 +46,12 @@ describe('rows', () => {
     mu = step(r);
     const m = () => mu.piece.moments.find((x) => x.id === r.id)!;
     expect(m()).toMatchObject({ type: 'pulse', mode: 'together' });
-    expect((m() as PulseMoment).step).toBeCloseTo(BEAT / 2, 5);
+    // with a tempo a new Pulse is a grid (H3): eighths, loud on the beats, in 16th cells
+    expect((m() as PulseMoment).beat!.bars).toEqual(['A']);
+    expect((m() as PulseMoment).step).toBeCloseTo(BEAT / 4, 5);
+    expect((m() as PulseMoment).pattern).toEqual(
+      Array.from({ length: 16 }, (_, s) => (s % 4 === 0 ? 1 : s % 2 === 0 ? 0.6 : 0)),
+    );
     expect((m() as PulseMoment).until).toBeCloseTo(8 * BEAT, 2);
     expect(mu.model.place.get(r.id)).toBe('rhythm');
     expect(mu.model.rows.get('Pad')!.rhythm.map((x) => x.id)).toEqual([r.id]);

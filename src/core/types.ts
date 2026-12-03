@@ -547,6 +547,16 @@ export interface LevelMoment extends MomentBase {
   over: Seconds;
   /** M13: the shortest ramp (absent: `defaults.fades.levelMin`, 30 ms); 0 lets `over: 0` step. */
   minOver?: Seconds;
+  /**
+   * Phase 2 editor: the level the ramp starts from (0: a fade in from silence). The editor writes
+   * a jump to it at `at`, just before this moment (`fromOf`). The compiler ignores it.
+   */
+  from?: number;
+  /**
+   * Phase 2 editor: this level is the jump the editor writes for moment `fromOf`'s `from`
+   * (regenerated before every compile). Playback reads it as usual.
+   */
+  fromOf?: MomentId;
 }
 
 /**
@@ -589,6 +599,12 @@ export interface PulseMoment extends MomentBase {
   restart?: Seconds;
   /** Each hit re-strikes the timbre's articulation. Absent means true. */
   strike?: boolean;
+  /**
+   * Phase 2 editor: the pulse's rhythm grid, as a drum part's beat with one row (`'*'`): 16 cells
+   * a bar from `at`, the bars cycling when the pulse runs past them. When set, `step` and
+   * `pattern` are regenerated from it before every compile (with a tempo). The compiler ignores it.
+   */
+  beat?: DrumPart;
   /**
    * M13: per-hit syllables, cycling with the steps (step k takes syllables[k mod length]): each
    * names a timbre, or on a formant timbre sings its vowel (core/syllables.ts). Absent: none.
@@ -1376,6 +1392,8 @@ export interface DrumPart {
   patterns: Record<string, DrumPattern>;
   /** The pattern each bar plays, from bar 1 (null: silent). Needs a tempo. */
   bars: (string | null)[];
+  /** Hit fall time per line (voice id → seconds), kept by Make drums. Absent: the kit piece's. */
+  decay?: Record<VoiceId, Seconds>;
 }
 
 /** One bar of drums: for each drum line, 16 sixteenth-note steps of hit levels (0 = rest). */
@@ -1383,6 +1401,8 @@ export interface DrumPattern {
   name: string;
   /** Voice id → 16 levels (0..1). */
   rows: Record<VoiceId, number[]>;
+  /** Rolls: voice id → per step 2 (two 32nds) or 3 (a triplet); other values: one hit. */
+  rolls?: Record<VoiceId, number[]>;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -88,6 +88,9 @@ function addChordBlockD(d: Draft, strip: string, at: Seconds, symbol: string): s
     const after = hasBefore(d, 'song', at);
     if (!follows.length) {
       const m = chordMoment(p, d.id(), at, null, symbol, { after });
+      // (H3) never onto melody or drum lines
+      const skip = d.model.channels.filter((c) => c.melody || c.drum).map((c) => c.part);
+      if (skip.length) m.target = { exceptParts: skip };
       p.moments.push(m);
       return m.id;
     }
@@ -408,10 +411,10 @@ export const setChordsFrom = (mu: Music, part: string, how: ChordsFrom): Piece =
             count: newCount(p, part),
           }),
         );
-      for (const v of voices) delete v.melody;
+      for (const v of voices) v.melody = false;
     } else if (how === 'song') {
       p.moments = p.moments.filter((x) => !own.includes(x));
-      for (const v of voices) delete v.melody;
+      for (const v of voices) v.melody = false;
       const song = d.model.strips.find((s) => s.id === 'song');
       for (const [i, b] of (song?.blocks ?? []).entries()) {
         const gid = b.m.songChord;

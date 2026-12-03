@@ -31,7 +31,10 @@ import {
   snapSection,
   songEnd,
   STEPS,
-  toggleHit,
+  barPattern,
+  pulseBars,
+  cycleHit,
+  rollHit,
   tuneNotes,
 } from '../../music';
 import {
@@ -505,11 +508,54 @@ export function attachBoardInput(
         if (pid === null || pid === undefined) return;
         const bs = barSec(piece);
         const step = clamp(Math.floor(((T(p.x) - bar * bs) / bs) * STEPS), 0, STEPS - 1);
-        musicEdit('Hit', (x) => toggleHit(x, part, pid, voice, step));
+        if (alt) musicEdit('Roll', (x) => rollHit(x, part, pid, voice, step));
+        else musicEdit('Hit', (x) => cycleHit(x, part, pid, voice, step));
         const vi = piece.voices.findIndex((v) => v.id === voice);
         const cv = compiled.voices[vi];
         const pitch = cv ? (pitchAt(cv, bar * bs + 1e-3) ?? cv.segments[0]?.p0) : undefined;
         if (!playing() && pitch !== undefined) audition([{ voice: vi, pitch }], bar * bs);
+        return;
+      }
+      case 'pulseBar': {
+        // a grid pulse's bar on the Rhythm row: pick it (drag across bars for several)
+        const d = data as { part: string; id: MomentId; bar: number; t: number };
+        const bs = barSec(usePlayer.getState().piece);
+        const t0 = d.t - d.bar * bs;
+        const pick = (b: number) =>
+          selectMusic({
+            kind: 'beat',
+            part: d.part,
+            pulse: d.id,
+            a: Math.min(d.bar, b),
+            b: Math.max(d.bar, b),
+          });
+        pick(d.bar);
+        capture(
+          e,
+          (q) => {
+            const mo = momentOf(d.id);
+            const last =
+              mo?.type === 'pulse' ? pulseBars(usePlayer.getState().piece, mo) - 1 : d.bar;
+            pick(clamp(Math.floor((T(q.x) - t0) / bs), 0, last));
+          },
+          () => undefined,
+        );
+        return;
+      }
+      case 'pulseCell': {
+        // a grid pulse's cell: click cycles loud, soft, off; Alt-click splits it into a roll
+        const d = data as { part: string; id: MomentId; bar: number; t: number };
+        const { piece } = usePlayer.getState();
+        const mo = momentOf(d.id);
+        if (mo?.type !== 'pulse' || !mo.beat) return;
+        selectMusic({ kind: 'beat', part: d.part, pulse: d.id, a: d.bar, b: d.bar });
+        const pid = barPattern(mo.beat, d.bar, true);
+        if (pid === null) return;
+        const bs = barSec(piece);
+        const step = clamp(Math.floor(((T(p.x) - d.t) / bs) * STEPS), 0, STEPS - 1);
+        const ref = { part: d.part, pulse: d.id };
+        if (alt) musicEdit('Roll', (x) => rollHit(x, ref, pid, '', step));
+        else musicEdit('Hit', (x) => cycleHit(x, ref, pid, '', step));
         return;
       }
       case 'tuneNote':
@@ -926,6 +972,7 @@ export function attachMusicKeys(): () => void {
 function escapeTo(s: MusicSel): MusicSel {
   if (!s) return null;
   if (s.kind === 'note') return { kind: 'moment', id: s.id };
+  if (s.kind === 'beat' && s.pulse !== undefined) return { kind: 'moment', id: s.pulse };
   if (s.kind === 'beat') return { kind: 'channel', part: s.part };
   if (s.kind === 'moment' && s.note !== undefined) return { kind: 'moment', id: s.id };
   if (s.kind === 'moment') {

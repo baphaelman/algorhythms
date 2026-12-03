@@ -96,11 +96,12 @@ function hintsFor(sel: MusicSel, kind: string | undefined, onStrip: boolean): [s
   }
   if (sel?.kind === 'beat') {
     return [
-      'BEAT',
+      sel.pulse !== undefined ? 'RHYTHM BARS' : 'BEAT',
       [
-        [[], 'click cells to add hits'],
+        [[], 'click a cell: loud · soft · off'],
+        [['Alt'], 'click: roll ×2 · ×3'],
         [[], 'drag across bars'],
-        [['⌫'], 'no beat'],
+        [['⌫'], sel.pulse !== undefined ? 'silent' : 'no beat'],
         [['Esc'], 'back'],
       ],
     ];

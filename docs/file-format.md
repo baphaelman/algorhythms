@@ -4167,6 +4167,15 @@ This is the *input* form: fields with defaults are optional here.
                 "default": 1,
                 "type": "number",
                 "minimum": 0
+              },
+              "from": {
+                "description": "Editor (phase 2): the level the ramp starts from; the editor writes the jump (`fromOf`). Playback ignores it.",
+                "type": "number",
+                "minimum": 0
+              },
+              "fromOf": {
+                "description": "Editor (phase 2): this level is the jump written for that moment's `from`. Playback reads it as usual.",
+                "type": "string"
               }
             },
             "required": [
@@ -4500,6 +4509,87 @@ This is the *input* form: fields with defaults are optional here.
               "strike": {
                 "description": "Each hit re-strikes the timbre's articulation (absent: true).",
                 "type": "boolean"
+              },
+              "beat": {
+                "description": "Editor (phase 2): the pulse's rhythm grid (one row, '*'); step and pattern are regenerated from it. Playback ignores it.",
+                "type": "object",
+                "properties": {
+                  "patterns": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "rows": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "description": "Voice id → 16 step levels (0 = rest)."
+                        },
+                        "rolls": {
+                          "description": "Voice id → per step 2 (two 32nds) or 3 (a triplet); other values: one hit.",
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "rows"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "bars": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "The pattern each bar plays, from bar 1 (null: silent)."
+                  },
+                  "decay": {
+                    "description": "Hit fall time per line (voice id → s); absent: the kit piece's.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "required": [
+                  "patterns",
+                  "bars"
+                ],
+                "additionalProperties": {}
               },
               "syllables": {
                 "description": "Per-hit syllables cycling with the steps: a timbre name, or a vowel on a formant timbre.",
@@ -7758,6 +7848,21 @@ This is the *input* form: fields with defaults are optional here.
                     }
                   },
                   "description": "Voice id → 16 step levels (0 = rest)."
+                },
+                "rolls": {
+                  "description": "Voice id → per step 2 (two 32nds) or 3 (a triplet); other values: one hit.",
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
                 }
               },
               "required": [
@@ -7776,6 +7881,17 @@ This is the *input* form: fields with defaults are optional here.
               ]
             },
             "description": "The pattern each bar plays, from bar 1 (null: silent)."
+          },
+          "decay": {
+            "description": "Hit fall time per line (voice id → s); absent: the kit piece's.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         "required": [

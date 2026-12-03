@@ -60,7 +60,8 @@ export const addChannel = (mu: Music, kind: string): Made =>
         range: [k.range[0], k.range[1]],
         color: k.color,
       };
-      if (k.melody) v.melody = true;
+      // explicit either way: a one-line chord channel follows the Song before it has chords
+      v.melody = !!k.melody;
       p.voices.push(v);
     }
     if (!k.melody) {

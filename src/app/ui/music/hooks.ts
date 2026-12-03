@@ -3,7 +3,7 @@
  * The hooks only say where things are; specs click and type like a person.
  */
 
-import { addChannel, addDrums, emptySong, music, prepare } from '../../music';
+import { addChannel, addDrums, barSec, emptySong, music, prepare } from '../../music';
 import { pitchAt } from '../../../core/query';
 import { useMusic } from '../../music-selection';
 import { loadPiece, usePlayer } from '../../store';
@@ -77,6 +77,13 @@ export interface MusicHooks {
     bar: number,
     step: number,
   ): { x: number; y: number };
+  /**
+   * The page point of a grid pulse's bar on `part`'s Rhythm row: the pulse bar that starts at the
+   * ruler's bar `bar` (1-based), else the one covering it.
+   */
+  pulseBar(part: string, bar: number): { x: number; y: number };
+  /** The page point of a grid pulse's cell: ruler bar (1-based), step 1–16. */
+  pulseCell(part: string, bar: number, step: number): { x: number; y: number };
 }
 
 declare global {
@@ -101,7 +108,18 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
         c.part.toLowerCase() === name.toLowerCase() || c.name.toLowerCase() === name.toLowerCase(),
     );
   const dataOf = (h: { data?: unknown }) =>
-    (h.data ?? {}) as { part?: string; bar?: number; voice?: string };
+    (h.data ?? {}) as { part?: string; bar?: number; voice?: string; t?: number };
+  /** The grid pulse hit of `kind` on part's Rhythm row covering ruler bar `bar`. */
+  const pulseHit = (kind: string, part: string, bar: number): (typeof B.hits)[number] => {
+    const bs = barSec(usePlayer.getState().piece);
+    const t = (bar - 1) * bs;
+    const hs = B.hits.filter((x) => x.kind === kind && dataOf(x).part === part);
+    const h =
+      hs.find((x) => Math.abs((dataOf(x).t ?? -1) - t) < 1e-3) ??
+      hs.find((x) => (dataOf(x).t ?? -1) <= t + 1e-3 && (dataOf(x).t ?? -1) + bs > t);
+    if (!h) throw new Error(`No grid pulse at bar ${bar} on ${part}'s Rhythm row`);
+    return h;
+  };
   const hooks: MusicHooks = {
     layout: () => ({
       score: { ...B.score },
@@ -238,6 +256,15 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       );
       if (!h) throw new Error(`No cells in bar ${bar} on ${part} (a silent bar?)`);
       return client(h.x + ((step - 0.5) / 16) * h.w, h.y + h.h / 2);
+    },
+    pulseBar(part, bar) {
+      const h = pulseHit('pulseBar', part, bar);
+      return client(h.x + h.w / 2, h.y + h.h / 2);
+    },
+    pulseCell(part, bar, step) {
+      const h = pulseHit('pulseCell', part, bar);
+      const w = barSec(usePlayer.getState().piece) * B.pps;
+      return client(X(dataOf(h).t ?? 0) + ((step - 0.5) / 16) * w, h.y + h.h / 2);
     },
   };
   window.__music = hooks;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCompose } from '../../compose';
 import { attachPinchZoom } from '../../pinch-zoom';
-import { addChannel, addDrums, CHANNEL_KINDS, toggleChannel } from '../../music';
+import { addChannel, addDrums, CHANNEL_KINDS, makeDrums, toggleChannel } from '../../music';
 import { selectMusic, setDraw, setHz, setTool, togglePanel, useMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { ComposePanel } from '../ComposePanel';
@@ -192,7 +192,10 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
   const sel = useMusic((s) => s.sel);
   const focus = useMusic((s) => s.focus);
   const [adding, setAdding] = useState(false);
+  /** Make drums: the channels picked to become one kit (null: the picker is closed). */
+  const [kit, setKit] = useState<string[] | null>(null);
   const m = musicModel(piece, compiled);
+  const kitFrom = m.channels.filter((c) => !c.drum);
   const fp = focusPart(m, focus);
   return (
     <div ref={boxRef} className="m-parts" data-testid="music-channels">
@@ -244,7 +247,10 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
         type="button"
         className="m-addpart"
         aria-expanded={adding}
-        onClick={() => setAdding(!adding)}
+        onClick={() => {
+          setAdding(!adding);
+          setKit(null);
+        }}
       >
         + Channel
       </button>
@@ -285,6 +291,56 @@ function Channels({ boxRef }: { boxRef: React.RefObject<HTMLDivElement> }) {
               Drums
               <small>kick, snare, hats · BEAT row</small>
             </button>
+          ) : null}
+          {piece.view.gridBpm && kitFrom.length ? (
+            kit === null ? (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="music-make-drums"
+                onClick={() => setKit([])}
+              >
+                Drums from channels…
+                <small>pick channels to become one kit</small>
+              </button>
+            ) : (
+              <div className="m-kitpick" data-testid="make-drums-pick">
+                <span>Lines of one kit, each keeping its sound and name:</span>
+                {kitFrom.map((c) => (
+                  <label key={c.part}>
+                    <input
+                      type="checkbox"
+                      data-testid={`make-drums-${c.part}`}
+                      checked={kit.includes(c.part)}
+                      onChange={(e) =>
+                        setKit(
+                          e.currentTarget.checked
+                            ? [...kit, c.part]
+                            : kit.filter((x) => x !== c.part),
+                        )
+                      }
+                    />
+                    {c.name}
+                    <small>
+                      {c.voices.length} line{c.voices.length === 1 ? '' : 's'}
+                    </small>
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  data-testid="make-drums-go"
+                  disabled={!kit.length}
+                  onClick={() => {
+                    const name = musicEdit('Make drums', (x) => makeDrums(x, kit));
+                    setAdding(false);
+                    setKit(null);
+                    if (name) selectMusic({ kind: 'channel', part: name });
+                  }}
+                >
+                  Make drums
+                </button>
+              </div>
+            )
           ) : null}
         </div>
       )}

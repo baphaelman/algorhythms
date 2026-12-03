@@ -53,9 +53,11 @@ export const setEnd = (mu: Music, at: Seconds): Piece =>
 /** Times are stored to the millisecond (core/canonical.ts). */
 const EPS = 1e-3;
 const round3 = (t: Seconds): Seconds => Math.round(t * 1000) / 1000;
-/** Derived moments follow their source (drum pulses, melody copies): they never place time. */
+/** Derived moments follow their source (drum pulses, melody copies, fade-in jumps): they never place time. */
 const derivedMoment = (m: Piece['moments'][number]): boolean =>
-  m.drums !== undefined || (m.type === 'tune' && !!m.copy);
+  m.drums !== undefined ||
+  (m.type === 'tune' && !!m.copy) ||
+  (m.type === 'level' && m.fromOf !== undefined);
 
 /**
  * The end an edit grows the song to (phase 2 H1, B4): the length changes only when the user sets

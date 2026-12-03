@@ -5,13 +5,21 @@ import { compile } from '../../core/compiler/compile';
 import { jsonEqual } from '../../core/schema';
 import type { CompiledScore, Piece } from '../../core/types';
 import { clone, type Music } from './context';
-import { deriveDrums } from './drums';
+import { deriveDrums, derivePulseGrids } from './drums';
 import { copyNotes, isTune } from './melody';
 import { buildModel } from './model';
+import { deriveFades } from './rows';
 
 /** Whether a piece has anything to derive. */
 export const hasDerived = (p: Piece): boolean =>
-  !!p.drums || p.moments.some((m) => m.drums !== undefined || (isTune(m) && !!m.copy));
+  !!p.drums ||
+  p.moments.some(
+    (m) =>
+      m.drums !== undefined ||
+      (isTune(m) && !!m.copy) ||
+      (m.type === 'pulse' && !!m.beat) ||
+      (m.type === 'level' && (m.from !== undefined || m.fromOf !== undefined)),
+  );
 
 /**
  * A copy whose source is gone goes; with a score (`prepare`: the piece without copies), copies
@@ -30,7 +38,8 @@ export function deriveCopies(p: Piece, score: CompiledScore | null): void {
 }
 
 /**
- * The derived moments of a piece, rewritten: drum pulses, orphan copies removed and, given the
+ * The derived moments of a piece, rewritten: drum pulses, grid pulses' steps, fade-in jumps,
+ * orphan copies removed and, given the
  * score of the piece without copies, the copies' notes. Returns `p` itself when nothing changes.
  */
 export function derive(p: Piece, score: CompiledScore | null = null): Piece {
@@ -38,6 +47,8 @@ export function derive(p: Piece, score: CompiledScore | null = null): Piece {
   const q = clone(p);
   deriveCopies(q, score);
   deriveDrums(q);
+  derivePulseGrids(q);
+  deriveFades(q);
   const c = canonicalPiece(q);
   return jsonEqual(c.moments, p.moments) ? p : c;
 }

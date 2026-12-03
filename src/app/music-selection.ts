@@ -22,8 +22,11 @@ export type MusicSel =
   /** A moment; on a melody, `note` is the selected note's index (its handle). */
   | { kind: 'moment'; id: MomentId; note?: number }
   | { kind: 'span'; a: number; b: number }
-  /** Bars `a`…`b` (0-based) on a drum channel's BEAT row. */
-  | { kind: 'beat'; part: string; a: number; b: number };
+  /**
+   * Bars `a`…`b` (0-based) on a drum channel's BEAT row, or (`pulse`) of a grid pulse's bars on
+   * the Rhythm row, counted from the pulse's start.
+   */
+  | { kind: 'beat'; part: string; a: number; b: number; pulse?: MomentId };
 
 /** The board's tool: Select, or Draw (melodies, D). */
 export type MusicTool = 'select' | 'draw';
@@ -167,6 +170,13 @@ usePlayer.subscribe((s, prev) => {
   const parts = new Set(s.piece.voices.map((v) => v.part ?? ''));
   const patch: Partial<MusicState> = {};
   if ((sel?.kind === 'channel' || sel?.kind === 'beat') && !parts.has(sel.part)) patch.sel = null;
+  if (
+    sel?.kind === 'beat' &&
+    sel.pulse !== undefined &&
+    !s.piece.moments.some((m) => m.id === sel.pulse && m.type === 'pulse' && m.beat)
+  ) {
+    patch.sel = null;
+  }
   if (
     (sel?.kind === 'moment' || sel?.kind === 'note') &&
     !s.piece.moments.some((m) => m.id === sel.id)

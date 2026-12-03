@@ -32,7 +32,19 @@ import { frameStats } from '../../loop';
 import { live as liveEngine } from '../../live';
 import { LiveTrailBuffer } from '../../live-trail';
 import { live, writeText } from '../../dom';
-import { barSec, blockRamp, hasTempo, keyAtT, pName, songEnd, STEPS, tuneNotes } from '../../music';
+import {
+  barPattern,
+  barSec,
+  blockRamp,
+  hasTempo,
+  keyAtT,
+  pName,
+  PULSE_ROW,
+  pulseBars,
+  songEnd,
+  STEPS,
+  tuneNotes,
+} from '../../music';
 import { keyLabel } from '../../music/theory';
 import { setCam, useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
@@ -179,7 +191,9 @@ function layout(W: number, H: number, m: MusicModel, focus: string | null): void
   const rows: { id: RowBox['id']; label: string; h: number }[] = [];
   const ch = m.channels.find((c) => c.part === fp);
   if (ch) {
-    rows.push({ id: 'rhythm', label: 'Rhythm', h: 14 });
+    // a grid pulse adds its bars and cells under the rhythm blocks
+    const grid = hasTempo(m.mu.piece) && m.rows(ch.part).rhythm.some((x) => isGridPulse(x));
+    rows.push({ id: 'rhythm', label: 'Rhythm', h: grid ? 14 + GRID_H : 14 });
     rows.push({ id: 'level', label: 'Volume', h: 24 });
     if (ch.drum && hasTempo(m.mu.piece)) {
       rows.push({ id: 'beat', label: 'Beat', h: 16 + ch.voices.length * 9 });
@@ -498,22 +512,30 @@ function drawRows(
     });
     if (r.id === 'other') drawOtherRow(g, k, m, r, sel);
     if (!ch) continue;
-    if (r.id === 'rhythm') drawRhythmRow(g, k, m, r, ch.part, sel);
+    if (r.id === 'rhythm') drawRhythmRow(g, k, m, r, ch, sel);
     else if (r.id === 'level') drawLevelRow(g, k, m, r, ch, sel);
     else if (r.id === 'beat') drawBeatRow(g, k, r, ch, sel);
   }
 }
 
+/** A grid pulse's bars and cells under the Rhythm row's blocks. */
+export const GRID_H = 24;
+const isGridPulse = (x: Moment): x is Extract<Moment, { type: 'pulse' }> =>
+  x.type === 'pulse' && !!x.beat;
+
 function drawRhythmRow(
   g: CanvasRenderingContext2D,
   k: StripColors,
   m: MusicModel,
-  r: RowBox,
-  part: string,
+  r0: RowBox,
+  ch: { part: string; color: string },
   sel: MusicSel,
 ): void {
+  const part = ch.part;
   const on = selId(sel);
   const list = m.rows(part).rhythm;
+  const r = { ...r0, h: 14 };
+  if (r0.h > 14) for (const mo of list) if (isGridPulse(mo)) drawPulseGrid(g, k, r0, ch, mo, sel);
   if (!list.length) {
     drawLabel(
       g,
@@ -674,7 +696,104 @@ function drawLevelRow(
   });
 }
 
-/** The BEAT row: each bar's pattern, and under it the hits of each drum line (click toggles). */
+/** One grid cell's hits: a bar, or 2–3 thin ones for a roll; soft hits fainter. */
+function drawCell(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  acc: number,
+  roll: number,
+): void {
+  g.globalAlpha = 0.35 + 0.65 * Math.min(1, acc);
+  if (roll > 1 && w >= roll * 2) {
+    const sw = w / roll;
+    for (let j = 0; j < roll; j++) g.fillRect(x + j * sw, y, Math.max(1, sw - 1), h);
+  } else g.fillRect(x, y, w, h);
+  g.globalAlpha = 1;
+}
+
+/** A grid pulse on the Rhythm row: each bar's pattern (from the pulse's start), then its cells. */
+function drawPulseGrid(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  r: RowBox,
+  ch: { part: string; color: string },
+  mo: Extract<Moment, { type: 'pulse' }>,
+  sel: MusicSel,
+): void {
+  const { piece } = usePlayer.getState();
+  const dp = mo.beat;
+  const bs = barSec(piece);
+  if (!dp || !(bs > 0)) return;
+  const nb = pulseBars(piece, mo);
+  const selBars = sel?.kind === 'beat' && sel.pulse === mo.id ? sel : null;
+  const col = ch.color || k.accent;
+  const y0 = r.y + 14;
+  const cy = y0 + 14;
+  for (let i = 0; i < nb; i++) {
+    const t0 = mo.at + i * bs;
+    const a = X(t0);
+    const z = X(Math.min(mo.until, t0 + bs));
+    if (z < B.G || a > B.W) continue;
+    const pid = barPattern(dp, i, true);
+    const pat = pid !== null ? dp.patterns[pid] : undefined;
+    const lit = selBars !== null && i >= selBars.a && i <= selBars.b;
+    g.strokeStyle = lit ? k.accent : k.rule;
+    g.lineWidth = 1;
+    g.strokeRect(a + 1.5, y0 + 0.5, Math.max(1, z - a - 3), 12);
+    drawLabel(
+      g,
+      'rhythm',
+      pat ? [`${pid} · ${pat.name}`, pid!] : ['–'],
+      a + 1,
+      z - 1,
+      y0 + 7,
+      pat ? k.ink : k.ink2,
+      '9px',
+      3,
+    );
+    B.hits.push({
+      x: a,
+      y: y0,
+      w: z - a,
+      h: 13,
+      kind: 'pulseBar',
+      data: { part: ch.part, id: mo.id, bar: i, t: t0 },
+      cursor: 'pointer',
+      tip: pat ? `Rhythm bar ${i + 1} · ${pid} · ${pat.name}` : `Rhythm bar ${i + 1} · silent`,
+    });
+    if (!pat) continue;
+    const steps = pat.rows[PULSE_ROW] ?? [];
+    const rolls = pat.rolls?.[PULSE_ROW] ?? [];
+    const cw = (bs / STEPS) * B.pps;
+    g.fillStyle = col;
+    steps.forEach((acc, st) => {
+      const t = t0 + (st * bs) / STEPS;
+      if (!acc || t >= mo.until - 1e-6) return;
+      drawCell(g, X(t), cy, Math.max(2, cw - 1), 8, acc, rolls[st] ?? 1);
+    });
+    // the empty cells' grid, faint
+    g.fillStyle = k.rule;
+    for (let st = 0; st < STEPS && cw >= 4; st++) {
+      const t = t0 + (st * bs) / STEPS;
+      if (t >= mo.until - 1e-6) break;
+      if (!steps[st]) g.fillRect(X(t), cy + 7, Math.max(1, cw - 1), 1);
+    }
+    B.hits.push({
+      x: a,
+      y: cy - 1,
+      w: z - a,
+      h: 10,
+      kind: 'pulseCell',
+      data: { part: ch.part, id: mo.id, bar: i, t: t0 },
+      cursor: 'pointer',
+    });
+  }
+}
+
+/** The BEAT row: each bar's pattern, and under it the hits of each drum line (click cycles). */
 function drawBeatRow(
   g: CanvasRenderingContext2D,
   k: StripColors,
@@ -733,15 +852,14 @@ function drawBeatRow(
     ch.voices.forEach((vi, j) => {
       const vid = piece.voices[vi]?.id ?? '';
       const steps = pat.rows[vid] ?? [];
+      const rolls = pat.rolls?.[vid] ?? [];
       const y = r.y + 16 + j * 9;
       g.fillStyle = col;
       steps.forEach((acc, st) => {
         if (!acc) return;
         const x = X(i * bs + (st * bs) / STEPS);
-        g.globalAlpha = 0.4 + 0.6 * acc;
-        g.fillRect(x, y, Math.max(2, (bs / STEPS) * B.pps - 1), 6);
+        drawCell(g, x, y, Math.max(2, (bs / STEPS) * B.pps - 1), 6, acc, rolls[st] ?? 1);
       });
-      g.globalAlpha = 1;
       B.hits.push({
         x: a,
         y,

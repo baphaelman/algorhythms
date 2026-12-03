@@ -90,9 +90,20 @@ export const PALETTE = [
 
 export const isDrumPart = (p: Piece, part: string): boolean =>
   p.voices.some((v) => (v.part ?? '') === part && !!v.drum);
-/** A channel that only plays melodies (its lines come in with a tune). */
-export const melodyOnly = (p: Piece, part: string): boolean =>
-  p.voices.some((v) => (v.part ?? '') === part && !!v.melody);
+/**
+ * A channel that only plays melodies, so Song chords don't land on it: marked (`melody: true`),
+ * or (H3, unmarked older pieces) one line that no chord moment touches. `melody: false` marks a
+ * channel that follows chords whatever it holds (+ Channel's chord kinds, Chords from).
+ */
+export function melodyOnly(p: Piece, part: string): boolean {
+  const vs = p.voices.filter((v) => (v.part ?? '') === part);
+  if (vs.some((v) => v.melody === true)) return true;
+  if (vs.length !== 1 || vs.some((v) => v.melody === false || !!v.drum)) return false;
+  return !p.moments.some(
+    (m) =>
+      CHORD_ROW.has(m.type) && m.drums === undefined && partsOf(p, m.target, [part]).includes(part),
+  );
+}
 
 /** The channels of a piece, in pool order of their first line. */
 export function channelsOf(p: Piece): Channel[] {
@@ -148,6 +159,11 @@ export function buildModel(p: Piece, score: CompiledScore): Model {
     if (m.drums !== undefined) {
       place.set(m.id, 'beat');
       beats.push(m);
+      continue;
+    }
+    if (m.type === 'level' && m.fromOf !== undefined) {
+      // a fade in's jump: drawn as part of its volume point
+      place.set(m.id, 'level');
       continue;
     }
     if (m.type === 'shift' && m.section) {
