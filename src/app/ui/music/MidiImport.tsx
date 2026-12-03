@@ -1,7 +1,7 @@
 /**
  * Import MIDI (phase 2 I1): a `.mid` file's notes become melodies on a channel. Three ways in,
  * none typed: the channel panel's "Import MIDI…", a file dropped on the board (over a channel's
- * strip, name or line; it starts at the drop point, on the beat), and Menu → Open file (asks for
+ * strip, name or line; its bar 1 goes to the bar of the drop point), and Menu → Open file (asks for
  * the channel). A file with several tracks or channels asks which one. One undo; the hint line
  * says what came in.
  */
@@ -14,6 +14,7 @@ import {
   beatSec,
   importMidi,
   importNotice,
+  midiStartAt,
   midiChoices,
   music,
   pName,
@@ -63,11 +64,9 @@ function melodyChannels(): { part: string; name: string }[] {
   return musicModel(piece, compiled).channels.filter((c) => !c.drum);
 }
 
-/** The playhead, on the beat with a tempo. */
+/** (K1) The file's start: the start of the playhead's bar with a tempo, else the playhead. */
 function playheadAt(): number {
-  const beat = beatSec(usePlayer.getState().piece);
-  const t = currentTime();
-  return Math.max(0, beat ? Math.round(t / beat) * beat : t);
+  return midiStartAt(usePlayer.getState().piece, currentTime());
 }
 
 /**
@@ -121,7 +120,9 @@ function runImport(f: MidiFile, c: MidiChoice, part: string, at: number): void {
   const done = info as MidiImportInfo | null;
   const name =
     melodyChannels().find((x) => x.part === onto)?.name ?? (onto === NEW ? 'a new channel' : onto);
-  const text = done ? importNotice(done, name) : `Nothing imported on ${name}`;
+  const text = done
+    ? importNotice(done, name, usePlayer.getState().piece)
+    : `Nothing imported on ${name}`;
   musicNotice(text);
   announce(text);
   if (id) {
@@ -162,7 +163,7 @@ export function MidiImportDialog() {
         <>
           <h2 id={`${id}-title`}>Import MIDI</h2>
           <p className="dialog-note">
-            {name} · from {atWords(piece, at)}
+            {name} · its bar 1 at {atWords(piece, at)}
             {piece.view.gridBpm ? ', its beats on the song’s' : ', in its own seconds'}
           </p>
           {choices.length > 1 && (
@@ -278,9 +279,8 @@ export function dropTarget(
   }
   if (part !== undefined && !chans.some((c) => c.part === part)) part = undefined;
   if (named !== undefined || x < B.G) return { part, at: playheadAt() };
-  const beat = beatSec(p);
   const t = Math.max(0, T(x));
-  return { part, at: beat ? Math.round(t / beat) * beat : Math.round(t * 1000) / 1000 };
+  return { part, at: midiStartAt(p, beatSec(p) ? t : Math.round(t * 1000) / 1000) };
 }
 
 /** A MIDI file dropped on the board imports where it lands. Returns the detach. */

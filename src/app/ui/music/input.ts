@@ -9,6 +9,7 @@ import type { MomentId } from '../../../core/types';
 import { audition, auditionMoment } from '../../audition';
 import {
   addChordStep,
+  songFallbackNotice,
   addLevel,
   addRhythm,
   barSec,
@@ -20,7 +21,9 @@ import {
   moveMoment,
   moveNoteTime,
   moveSection,
+  moveTune,
   moveTuneTo,
+  tuneStep,
   nameSection,
   setEnd,
   setLevel,
@@ -451,7 +454,12 @@ export function attachBoardInput(
         return;
       case 'addChord': {
         const strip = h.data as string;
-        const id = musicEdit('Add chord', (x) => addChordStep(x, strip));
+        let why: string | null = null;
+        const id = musicEdit('Add chord', (x) => {
+          why = songFallbackNotice(x, strip);
+          return addChordStep(x, strip);
+        });
+        if (id && why) musicNotice(why);
         if (id) {
           const sel: MusicSel = { kind: 'moment', id };
           selectMusic(sel);
@@ -573,6 +581,12 @@ export function attachBoardInput(
         const part = data?.part as string;
         const a = data?.bar as number;
         const bs = barSec(usePlayer.getState().piece);
+        const s0 = useMusic.getState().sel;
+        // (K1) Shift-click: the picked bars grow to this one, wherever they began
+        if (e.shiftKey && s0?.kind === 'beat' && s0.part === part && s0.pulse === undefined) {
+          selectMusic({ kind: 'beat', part, a: Math.min(s0.a, a), b: Math.max(s0.b, a) });
+          return;
+        }
         selectMusic({ kind: 'beat', part, a, b: a });
         capture(
           e,
@@ -625,6 +639,11 @@ export function attachBoardInput(
             a: Math.min(d.bar, b),
             b: Math.max(d.bar, b),
           });
+        const s0 = useMusic.getState().sel;
+        if (e.shiftKey && s0?.kind === 'beat' && s0.pulse === d.id) {
+          selectMusic({ ...s0, a: Math.min(s0.a, d.bar), b: Math.max(s0.b, d.bar) });
+          return;
+        }
         pick(d.bar);
         capture(
           e,
@@ -1157,6 +1176,23 @@ export function attachMusicKeys(): () => void {
       e.preventDefault();
       musicActions.pasteAtPlayhead();
       return;
+    }
+    // (K1) Alt+← / Alt+→ on a selected melody: a beat earlier or later (Shift: a bar). The plain
+    // arrows step into its notes, so the move takes Alt.
+    if (
+      e.altKey &&
+      !meta &&
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+      s?.kind === 'moment' &&
+      s.note === undefined
+    ) {
+      const m = momentOf(s.id);
+      if (m?.type === 'tune' && !m.copy) {
+        e.preventDefault();
+        const d = e.key === 'ArrowLeft' ? -1 : 1;
+        musicEdit('Move melody', (x) => moveTune(x, s.id, d * tuneStep(x, e.shiftKey)));
+        return;
+      }
     }
     if (meta || e.altKey) return;
     const st = useMusic.getState();

@@ -3,7 +3,15 @@
 // Nothing is ever dropped: a moment no row takes goes to Other.
 import { nameChord } from '../../core/harmony';
 import { keyAt, segmentIndexAt } from '../../core/query';
-import type { CompiledScore, Glide, Moment, MomentType, Piece, Seconds } from '../../core/types';
+import type {
+  CompiledScore,
+  Glide,
+  Moment,
+  MomentType,
+  Piece,
+  Seconds,
+  VoiceDef,
+} from '../../core/types';
 import { partsOf, singlePart, type Music } from './context';
 import { chordName, mod, pName, parsePick, pretty } from './theory';
 
@@ -90,20 +98,59 @@ export const PALETTE = [
 
 export const isDrumPart = (p: Piece, part: string): boolean =>
   p.voices.some((v) => (v.part ?? '') === part && !!v.drum);
+/** A line that sounds like a drum: by its sound's name or its channel's (K1). */
+const DRUM_WORD = /kick|snare|clap|hat|cymbal|shaker|perc|drum|skin|wires/i;
+const drumLine = (v: VoiceDef): boolean =>
+  !!v.drum || DRUM_WORD.test(v.timbre) || DRUM_WORD.test(v.part ?? '');
+/** Holds a melody (a tune or a copy on the channel). */
+export const holdsMelody = (p: Piece, part: string): boolean =>
+  p.moments.some(
+    (m) => m.type === 'tune' && m.drums === undefined && singlePart(p, m.target) === part,
+  );
+/** Every line of the channel sounds like a drum (old pieces' Kick, Clap, Hat). */
+export const holdsDrums = (p: Piece, part: string): boolean => {
+  const vs = p.voices.filter((v) => (v.part ?? '') === part);
+  return vs.length > 0 && vs.every(drumLine);
+};
 /**
  * A channel that only plays melodies, so Song chords don't land on it: marked (`melody: true`),
- * or (H3; I2: whatever its line count) an unmarked channel that no chord moment touches. `melody:
- * false` marks a channel that follows chords whatever it holds (+ Channel's chord kinds, Chords
- * from). Drum channels are neither (`isDrumPart`). Read only by the editor: compiling is unchanged.
+ * or (K1) an unmarked channel that no chord moment touches (a chord on `all` counts) and that
+ * shows it: it holds a melody, its lines sound like drums, or it has one line (H3). A channel of
+ * 2+ lines with nothing in it follows the Song. `melody: false` marks a channel that follows
+ * chords whatever it holds (+ Channel's chord kinds, Chords from). Drum channels are neither
+ * (`isDrumPart`). Read only by the editor: compiling is unchanged.
  */
 export function melodyOnly(p: Piece, part: string): boolean {
   const vs = p.voices.filter((v) => (v.part ?? '') === part);
   if (vs.some((v) => v.melody === true)) return true;
   if (!vs.length || vs.some((v) => v.melody === false || !!v.drum)) return false;
-  return !p.moments.some(
+  const chords = p.moments.some(
     (m) =>
       CHORD_ROW.has(m.type) && m.drums === undefined && partsOf(p, m.target, [part]).includes(part),
   );
+  if (chords) return false;
+  return vs.length === 1 || holdsMelody(p, part) || holdsDrums(p, part);
+}
+
+/**
+ * The channels a Song chord plays on when no channel follows the Song (K1: never none): the
+ * channels without melodies or drums (not marked melody-only), else every channel of 2+ lines,
+ * else every channel. Drum channels never. `why` names the rule for the hint line.
+ */
+export function songFallback(
+  p: Piece,
+  channels: readonly Channel[],
+): { parts: string[]; why: 'free' | 'multi' | 'any' } {
+  const pitched = channels.filter((c) => !c.drum);
+  const marked = (c: Channel) =>
+    p.voices.some((v) => (v.part ?? '') === c.part && v.melody === true);
+  const free = pitched.filter(
+    (c) => !marked(c) && !holdsMelody(p, c.part) && !holdsDrums(p, c.part),
+  );
+  if (free.length) return { parts: free.map((c) => c.part), why: 'free' };
+  const multi = pitched.filter((c) => c.voices.length > 1);
+  if (multi.length) return { parts: multi.map((c) => c.part), why: 'multi' };
+  return { parts: pitched.map((c) => c.part), why: 'any' };
 }
 
 /** The channels of a piece, in pool order of their first line. */

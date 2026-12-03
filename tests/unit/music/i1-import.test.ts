@@ -10,6 +10,7 @@ import {
   fitOctaves,
   importMidi,
   importNotice,
+  midiStartAt,
   layStroke,
   midiChoices,
   midiLanes,
@@ -82,24 +83,32 @@ const tuneFile = (bpm = 64) =>
   );
 
 describe('Import MIDI: timing', () => {
-  it("a 64 bpm file lands on a 64 bpm piece's beats; empty bars before its first note are skipped", () => {
+  it("a 64 bpm file lands on a 64 bpm piece's beats; (K1) it keeps its empty bars", () => {
     const mu = song(64);
     const B = 60 / 64;
     const ns = midiTimeline(mu.piece, tuneFile(), null, 4 * B);
-    // the first note keeps its place in the bar: beat 2 of the bar the import starts on
-    expect(ns.map((n) => +((n.t0 - 4 * B) / B).toFixed(3))).toEqual([1, 1.5, 2, 3, 4.5, 5]);
+    // the file's bar 1 at bar 2: its first note (bar 3 beat 2 of the file) at the song's 4:2
+    expect(ns.map((n) => +((n.t0 - 4 * B) / B).toFixed(3))).toEqual([9, 9.5, 10, 11, 12.5, 13]);
     expect(ns.map((n) => +(n.len / B).toFixed(3))).toEqual([0.5, 0.5, 1, 1.5, 0.5, 2]);
   });
   it('beats map to the piece’s tempo, whatever the file’s', () => {
     const mu = song(90);
     const B = 60 / 90;
     const ns = midiTimeline(mu.piece, tuneFile(140), null, 0);
-    expect(ns.map((n) => +(n.t0 / B).toFixed(3))).toEqual([1, 1.5, 2, 3, 4.5, 5]);
+    expect(ns.map((n) => +(n.t0 / B).toFixed(3))).toEqual([9, 9.5, 10, 11, 12.5, 13]);
   });
   it('without a tempo the file’s seconds are used', () => {
     const mu = song(null);
     const ns = midiTimeline(mu.piece, tuneFile(120), null, 2);
-    expect(ns.map((n) => +n.t0.toFixed(3))).toEqual([2.5, 2.75, 3, 3.5, 4.25, 4.5]);
+    expect(ns.map((n) => +n.t0.toFixed(3))).toEqual([6.5, 6.75, 7, 7.5, 8.25, 8.5]);
+  });
+  it('(K1) the file starts at the start of the playhead’s bar', () => {
+    const B = 60 / 64;
+    expect(midiStartAt(song(64).piece, 4 * B)).toBeCloseTo(4 * B, 9);
+    expect(midiStartAt(song(64).piece, 4 * B - 0.001)).toBeCloseTo(4 * B, 9);
+    expect(midiStartAt(song(64).piece, 6.5 * B)).toBeCloseTo(4 * B, 9);
+    expect(midiStartAt(song(64).piece, 3.9 * B)).toBe(0);
+    expect(midiStartAt(song(null).piece, 2.3)).toBe(2.3);
   });
 });
 
@@ -160,14 +169,15 @@ describe('Import MIDI onto a channel', () => {
   it('a melody on Lead from the playhead, sounding the file’s notes', () => {
     const mu = song(64);
     const B = 60 / 64;
-    const r = importMidi(mu, tuneFile(), { track: 1, channel: 0 }, 'Lead', 4 * B);
+    const r = importMidi(mu, tuneFile(), { track: 1, channel: 0 }, 'Lead', 0);
     expect(r.info).toMatchObject({ notes: 6, melodies: 1, octaves: 0, moved: 0, lines: [] });
     expect(importNotice(r.info, 'Lead')).toBe('Imported 6 notes on Lead');
+    expect(importNotice(r.info, 'Lead', mu.piece)).toBe('Imported 6 notes on Lead from bar 3:2');
     const after = step(r);
     const ns = notesOf(after, 'Lead');
     expect(ns.map((n) => n.pitch)).toEqual([74, 76, 78, 81, 79, 78]);
-    expect(near(ns[0]!.t0, 5 * B)).toBe(true);
-    expect(heard(after, 'Lead', 7.5 * B + 0.2)).toEqual([81]);
+    expect(near(ns[0]!.t0, 9 * B)).toBe(true);
+    expect(heard(after, 'Lead', 11.5 * B + 0.2)).toEqual([81]);
   });
   it('a long rest starts a new melody (2 bars, as Draw joins)', () => {
     const mu = song(64);

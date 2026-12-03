@@ -1,21 +1,25 @@
 // Import MIDI (phase 2 I1): a Standard MIDI File's notes become melodies on one channel.
 // - Timing: with a tempo the file's quarter notes are the piece's beats (a 64 bpm file lands on
-//   a 64 bpm piece's grid); without one, the file's seconds. The file's empty bars before its
-//   first note are skipped, so its first note keeps its place in the bar.
+//   a 64 bpm piece's grid); without one, the file's seconds. (K1) The file keeps its own bars,
+//   empty ones before its first note included: its bar 1 goes to the start of the playhead's bar.
 // - Overlapping notes (chords) go to lanes, lowest first; a small legato overlap is trimmed, not
 //   a chord. Lane 1 is the channel; each other lane is a new line of it, a channel "Lead 2", …
 //   as the Melody panel's + Line makes (the compiler brings one melody line per channel in).
 // - A long rest (more than `joinGap`, 2 bars) starts a new melody (H2's join rule).
 // - Out-of-range notes move by octaves into the channel's range (the whole import first).
 import type { Pitch, Piece, Seconds, TuneMoment, VoiceDef } from '../../core/types';
+import { midiBeats, midiSeconds, type MidiFile, type MidiNote } from '../../midi/read';
 import {
-  midiBarStart,
-  midiBeats,
-  midiSeconds,
-  type MidiFile,
-  type MidiNote,
-} from '../../midi/read';
-import { applyMade, beatSec, clone, hasTempo, partVoices, type Draft, type Music } from './context';
+  applyMade,
+  barSec,
+  beatSec,
+  clone,
+  hasTempo,
+  meter,
+  partVoices,
+  type Draft,
+  type Music,
+} from './context';
 import { joinGap, layNotesD, setTuneTimeline, uniqueVoiceId, type TimedNote } from './melody';
 
 /** One track and channel of a file that has notes: what Import asks to choose between. */
@@ -66,19 +70,26 @@ const pick = (f: MidiFile, src: MidiSource): MidiNote[] =>
   src ? f.notes.filter((n) => n.track === src.track && n.channel === src.channel) : f.notes;
 
 /**
- * The chosen notes on the piece's time axis from `at`: by beats with a tempo, else by the file's
- * seconds. The file's bars before the bar of its first note are skipped.
+ * Where an import from time `t` (the playhead, a drop) puts the file's start: (K1) the start of
+ * the bar holding `t` with a tempo (read with N5's 2 ms tolerance), else `t`.
+ */
+export function midiStartAt(p: Piece, t: Seconds): Seconds {
+  const bs = barSec(p);
+  if (!(bs > 0)) return Math.max(0, t);
+  return Math.max(0, Math.floor((t + 0.002) / bs) * bs);
+}
+
+/**
+ * The chosen notes on the piece's time axis, the file's start (its bar 1) at `at`: by beats with
+ * a tempo, else by the file's seconds. (K1) The file's empty bars before its first note are kept.
  */
 export function midiTimeline(p: Piece, f: MidiFile, src: MidiSource, at: Seconds): TimedNote[] {
   const ns = pick(f, src);
   if (!ns.length) return [];
-  const base = midiBarStart(f, Math.min(...ns.map((n) => n.on)));
   const bs = beatSec(p);
   const beats = hasTempo(p) && midiBeats(f, 0) !== null;
-  const b0 = midiBeats(f, base) ?? 0;
-  const s0 = midiSeconds(f, base);
   const time = (tick: number): Seconds =>
-    beats ? at + ((midiBeats(f, tick) ?? 0) - b0) * bs : at + midiSeconds(f, tick) - s0;
+    beats ? at + (midiBeats(f, tick) ?? 0) * bs : at + midiSeconds(f, tick);
   return ns
     .map((n) => {
       const t0 = time(n.on);
@@ -322,10 +333,26 @@ export function importMidi(
   return { ...r, info: info! };
 }
 
-/** The notice after an import: "Imported 100 notes on Lead · moved up an octave to fit". */
-export function importNotice(info: MidiImportInfo, name: string): string {
+/** "bar 2:4.5" (ruler bars, beats to 1/100) with a tempo, else "3.25 s". */
+export function midiAtWords(p: Piece, t: Seconds): string {
+  const beat = beatSec(p);
+  const r = (v: number) => String(Math.round(v * 100) / 100);
+  if (!beat) return `${r(t)} s`;
+  const b = Math.round((t / beat) * 100) / 100;
+  const bar = Math.floor(b / meter(p) + 1e-9);
+  return `bar ${bar + 1}:${r(b - bar * meter(p) + 1)}`;
+}
+
+/**
+ * The notice after an import: "Imported 100 notes on Lead from bar 2:4.5 · moved up an octave to
+ * fit" (where it starts: with `p`).
+ */
+export function importNotice(info: MidiImportInfo, name: string, p?: Piece): string {
   if (!info.notes) return `Nothing imported: no notes for ${name}`;
-  const parts = [`Imported ${info.notes} note${info.notes === 1 ? '' : 's'} on ${name}`];
+  const parts = [
+    `Imported ${info.notes} note${info.notes === 1 ? '' : 's'} on ${name}` +
+      (p ? ` from ${midiAtWords(p, info.from)}` : ''),
+  ];
   if (info.melodies > 1) parts.push(`${info.melodies} melodies`);
   if (info.octaves) {
     const k = Math.abs(info.octaves);

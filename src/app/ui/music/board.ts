@@ -248,7 +248,7 @@ function layout(W: number, H: number, m: MusicModel, focus: string | null): void
     rows.push({ id: 'rhythm', label: 'Rhythm', h: grid ? 14 + GRID_H : 14 });
     rows.push({ id: 'level', label: 'Volume', h: 24 });
     if (ch.drum && hasTempo(m.mu.piece)) {
-      rows.push({ id: 'beat', label: 'Beat', h: 16 + beatLines(ch).length * 9 });
+      rows.push({ id: 'beat', label: 'Beat', h: 16 + beatLines(ch).length * BEAT_LINE_H });
     }
   }
   if (m.mu.model.other.length) rows.push({ id: 'other', label: 'Other', h: 14 });
@@ -602,6 +602,8 @@ function drawRows(
 
 /** A grid pulse's bars and cells under the Rhythm row's blocks. */
 export const GRID_H = 24;
+/** (K1, N14) A BEAT row line's height: a 14 px target, room for its gutter name. */
+export const BEAT_LINE_H = 14;
 const isGridPulse = (x: Moment): x is Extract<Moment, { type: 'pulse' }> =>
   x.type === 'pulse' && !!x.beat;
 
@@ -946,31 +948,35 @@ function drawBeatRow(
     lines.forEach(([vid = ''], j) => {
       const steps = pat.rows[vid] ?? [];
       const rolls = pat.rolls?.[vid] ?? [];
-      const y = r.y + 16 + j * 9;
+      const y = r.y + 16 + j * BEAT_LINE_H;
       g.fillStyle = col;
       steps.forEach((acc, st) => {
         if (!acc) return;
         const x = X(i * bs + (st * bs) / STEPS);
-        drawCell(g, x, y, Math.max(2, (bs / STEPS) * B.pps - 1), 6, acc, rolls[st] ?? 1);
+        const w = Math.max(2, (bs / STEPS) * B.pps - 1);
+        drawCell(g, x, y + 2, w, BEAT_LINE_H - 5, acc, rolls[st] ?? 1);
       });
       B.hits.push({
         x: a,
         y,
         w: z - a,
-        h: 9,
+        h: BEAT_LINE_H,
         kind: 'drumCell',
         data: { part: ch.part, bar: i, voice: vid },
         cursor: 'pointer',
       });
     });
   }
+  // one name per line, centred on it; a name with no room (a short board) is left out
   lines.forEach((ids, j) => {
+    const y = r.y + 16 + j * BEAT_LINE_H + BEAT_LINE_H / 2;
+    if (y + 5 > r.y + r.h || y > B.H - 4) return;
     const n = piece.voices.find((v) => v.id === ids[0])?.name ?? 'drum';
     const lab =
       ids.length > 1
         ? [`${n} · layers: ${ids.length}`, `${n} ×${ids.length}`, n.slice(0, 5)]
         : [n, n.slice(0, 5)];
-    drawGutter(g, lab, 4, B.G - 8, r.y + 19 + j * 9, k.ink2, '8.5px');
+    drawGutter(g, lab, 4, B.G - 8, y, k.ink2, '8.5px');
   });
 }
 

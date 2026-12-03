@@ -23,6 +23,7 @@ import {
   harmonyAtT,
   hasTempo,
   keyAtT,
+  meter,
   momentById,
   partVoices,
   singlePart,
@@ -313,6 +314,8 @@ export const removeNote = (mu: Music, id: string, i: number): Piece =>
     else d.p.moments = d.p.moments.filter((x) => x.id !== id);
   });
 /** Move a tune by `beats` (half-seconds without a tempo). */
+/** (K1) What a melody move steps, in `moveTune`'s beats: one, or a bar (`bar`). */
+export const tuneStep = (mu: Music, bar: boolean): number => (bar ? meter(mu.piece) : 1);
 export const moveTune = (mu: Music, id: string, beats: number): Piece =>
   apply(mu, (d) => {
     const m = tuneIn(d, id);

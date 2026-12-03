@@ -344,8 +344,12 @@ function MusicHelp() {
           ['Click a chord block', 'Pick the chord; drag it to move it (Alt: no snapping)'],
           ['+ on a strip', 'Add the next chord'],
           [
+            'Song chords',
+            'Play on the channels whose Chords from is the Song strip. With none yet, on the channels without melodies or drums (the hint line names them)',
+          ],
+          [
             'Click or drag the ruler',
-            'Move the playhead, or select a span (Shift: extend it). With a channel, or its note or chord, selected, the span acts on that channel only',
+            'Move the playhead, or select a span (Shift-click: extend it, also past the view). With a channel, or its note or chord, selected, the span acts on that channel only',
           ],
           ['Double-click the sections band', 'Name a section'],
           ['Click the Rhythm row', 'Add a rhythm (with a tempo: a grid of 16 cells a bar)'],
@@ -353,7 +357,10 @@ function MusicHelp() {
           ['Shift-click a grid cell', 'Soft (again: off)'],
           ['Drag across grid cells', 'Paint: every cell crossed takes the first one’s new state'],
           ['Alt-click a grid cell', 'Split it into a roll: 2 hits, then 3, then 1'],
-          ['Click a grid bar’s name', 'Pick the bar (drag: several); share or own its pattern'],
+          [
+            'Click a grid bar’s name',
+            'Pick the bar (drag: several; Shift-click: extend, also past the view); share or own its pattern',
+          ],
           ['Click the Volume row', 'Add a volume point; its panel has At, Ramp and Fade in'],
           [
             '+ Channel → Drums from channels…',
@@ -374,9 +381,13 @@ function MusicHelp() {
           ['Draw near a melody', 'Within 2 bars after its end, the notes extend it'],
           [
             'Import MIDI…',
-            'In a channel’s panel: a .mid file’s notes as melodies from the playhead. Or drop the file on the board (where it lands), or Menu → Open file',
+            'In a channel’s panel: a .mid file’s notes as melodies, its bar 1 at the playhead’s bar (empty bars kept). Or drop the file on the board (the bar it lands in), or Menu → Open file',
           ],
           [['S'], 'On a melody: split it at the playhead into two (their Plays on copy over)'],
+          [
+            ['Alt', '←', '→'],
+            'On a melody: a beat earlier or later (Shift: a bar). Its panel: At (bar:beat), ← Earlier / Later → (Shift-click: a bar)',
+          ],
           [
             'Plays on bars',
             'A copy plays only from bar … to bar … (From ▸: the playhead; Span: the ruler’s)',

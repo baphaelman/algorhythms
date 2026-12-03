@@ -11,13 +11,14 @@ import {
   keyAtT,
   momentById,
   partVoices,
+  partsOf,
   singlePart,
   type Draft,
   type Made,
   type Music,
 } from './context';
 import { ensureVoices } from './melody';
-import { CHORD_ROW, blockOf, stripOf } from './model';
+import { CHORD_ROW, blockOf, songFallback, stripOf } from './model';
 import { nextSymbolAfter, parsePick, symbolOf, type ChordPick } from './theory';
 
 /** A part's range: the lowest low and highest high of its lines. */
@@ -84,13 +85,12 @@ const hasBefore = (d: Draft, strip: string, at: Seconds): boolean =>
 function addChordBlockD(d: Draft, strip: string, at: Seconds, symbol: string): string {
   const p = d.p;
   if (strip === 'song') {
-    const follows = d.model.strips.find((s) => s.id === 'song')?.follows ?? [];
+    let follows = d.model.strips.find((s) => s.id === 'song')?.follows ?? [];
     const after = hasBefore(d, 'song', at);
+    // (K1) never onto no channel: when none follows, the fallback's channels do
+    if (!follows.length) follows = songFallback(p, d.model.channels).parts;
     if (!follows.length) {
       const m = chordMoment(p, d.id(), at, null, symbol, { after });
-      // (H3) never onto melody or drum lines
-      const skip = d.model.channels.filter((c) => c.melody || c.drum).map((c) => c.part);
-      if (skip.length) m.target = { exceptParts: skip };
       p.moments.push(m);
       return m.id;
     }
@@ -116,6 +116,25 @@ function addChordBlockD(d: Draft, strip: string, at: Seconds, symbol: string): s
  */
 export function joinGroup(p: Piece, part: string, m: Moment, gid: string, i: number): NewChord {
   return { count: newCount(p, part), gid, after: i > 0, glide: m.glide ?? {} };
+}
+/**
+ * (K1) The hint line's words when a chord added to `strip` plays on the fallback's channels
+ * (no channel follows the Song yet), else null.
+ */
+export function songFallbackNotice(mu: Music, strip: string): string | null {
+  if (strip !== 'song' || mu.model.strips[0]?.follows.length) return null;
+  const { parts, why } = songFallback(mu.piece, mu.model.channels);
+  if (!parts.length) return null;
+  const names = parts.map((x) => mu.model.channels.find((c) => c.part === x)?.name ?? x);
+  const list =
+    names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
+  const rule =
+    why === 'free'
+      ? 'the channels without melodies or drums'
+      : why === 'multi'
+        ? 'every channel of 2+ lines'
+        : 'every channel';
+  return `No channel followed the Song, so its chords play on ${rule}: ${list}`;
 }
 /** Add a chord block to a strip at `at` (Song: one moment per following channel, grouped). */
 export const addChordBlock = (mu: Music, strip: string, at: Seconds, symbol: string): Made =>
@@ -416,10 +435,17 @@ export const setChordsFrom = (mu: Music, part: string, how: ChordsFrom): Piece =
       p.moments = p.moments.filter((x) => !own.includes(x));
       for (const v of voices) v.melody = false;
       const song = d.model.strips.find((s) => s.id === 'song');
+      const all = d.model.channels.map((c) => c.part);
       for (const [i, b] of (song?.blocks ?? []).entries()) {
-        const gid = b.m.songChord;
+        let gid = b.m.songChord;
         const sym = b.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
-        if (!gid || !sym) continue;
+        if (!sym) continue;
+        if (!gid) {
+          // (K1, N12) a Song chord on several channels that skips this one: it joins as a group
+          if (partsOf(p, b.m.target, all).includes(part)) continue;
+          gid = d.id();
+          for (const x of p.moments) if (b.ids.includes(x.id)) x.songChord = gid;
+        } else if (mine.some((x) => x.songChord === gid)) continue;
         p.moments.push(chordMoment(p, d.id(), b.at, part, sym, joinGroup(p, part, b.m, gid, i)));
       }
     } else {

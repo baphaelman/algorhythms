@@ -28,6 +28,8 @@ import {
   MOODS,
   moodOfKey,
   moveTune,
+  moveTuneTo,
+  tuneStep,
   nameBeat,
   ownBeat,
   pName,
@@ -564,11 +566,28 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
             </div>
           </Section>
           <Section title="Whole melody" extra="drag its first note" testId="tune-whole">
+            <AtField
+              t={mo.at}
+              testId="tune-at"
+              onCommit={(t) => musicEdit('Move melody', (x) => moveTuneTo(x, mo.id, t))}
+            />
             <div className="m-acts">
-              <Btn onClick={() => musicEdit('Move melody', (x) => moveTune(x, mo.id, -1))}>
+              <Btn
+                testId="tune-earlier"
+                title="A beat earlier (Shift: a bar; keys: Alt+←, Alt+Shift+←)"
+                onClick={(e) =>
+                  musicEdit('Move melody', (x) => moveTune(x, mo.id, -tuneStep(x, e.shiftKey)))
+                }
+              >
                 ← Earlier
               </Btn>
-              <Btn onClick={() => musicEdit('Move melody', (x) => moveTune(x, mo.id, 1))}>
+              <Btn
+                testId="tune-later"
+                title="A beat later (Shift: a bar; keys: Alt+→, Alt+Shift+→)"
+                onClick={(e) =>
+                  musicEdit('Move melody', (x) => moveTune(x, mo.id, tuneStep(x, e.shiftKey)))
+                }
+              >
                 Later →
               </Btn>
               <Btn onClick={() => musicEdit('Melody', (x) => transposeTune(x, mo.id, -1))}>

@@ -2,6 +2,7 @@ import type { Moment } from '../../../core/types';
 import { auditionMoment } from '../../audition';
 import {
   addChordAfter,
+  songFallbackNotice,
   anyChordGrid,
   arriveOf,
   chordColours,
@@ -9,6 +10,7 @@ import {
   feel,
   keyAtT,
   pickChordOf,
+  partsOf,
   pickOf,
   pName,
   roman,
@@ -19,7 +21,6 @@ import {
   setGlide,
   shapeOf,
   shapeStep,
-  singlePart,
   spell,
   deleteBlock,
   type Arrive,
@@ -29,6 +30,7 @@ import { selectMusic } from '../../music-selection';
 import { usePlayer } from '../../store';
 import { Btn, Exact, Row, Section, Seg } from '../kit';
 import { hear, musicEdit } from './actions';
+import { musicNotice } from './Hints';
 import type { MusicModel } from './model';
 import { atWords, Crumbs, Head, holds } from './Panel';
 
@@ -73,8 +75,14 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
   const plays =
     strip.id === 'song'
       ? blk.ids
-          .map((x) => singlePart(piece, piece.moments.find((y) => y.id === x)?.target) ?? 'all')
-          .join(', ')
+          .flatMap((x) =>
+            partsOf(
+              piece,
+              piece.moments.find((y) => y.id === x)?.target,
+              m.channels.map((c) => c.part),
+            ),
+          )
+          .join(', ') || 'no channel'
       : strip.label;
   const voicing =
     mo.type === 'chord'
@@ -310,7 +318,12 @@ export function ChordPanel({ m, mo }: { m: MusicModel; mo: Moment }) {
         </Btn>
         <Btn
           onClick={() => {
-            const nid = musicEdit('Add chord', (x) => addChordAfter(x, id));
+            let why: string | null = null;
+            const nid = musicEdit('Add chord', (x) => {
+              why = songFallbackNotice(x, strip.id);
+              return addChordAfter(x, id);
+            });
+            if (nid && why) musicNotice(why);
             if (nid) {
               selectMusic({ kind: 'moment', id: nid });
               hear(nid);

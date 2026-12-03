@@ -1,6 +1,6 @@
 /**
  * Phase 2 I1 on the Music screen: Import MIDI through the channel panel (one undo), a `.mid`
- * dropped on a channel's strip (it starts at the drop point, on the beat), Menu → Open file with
+ * dropped on a channel's strip (K1: its bar 1 at the bar it lands in), Menu → Open file with
  * a two-track file (choose the track and channel), and Plays on from a bar with Split here (S).
  * Nothing plays (no Play); the page's sound goes through a silent gain (WebKit can't be muted).
  */
@@ -143,19 +143,19 @@ async function drop(page: Page, file: string, pt: { x: number; y: number }): Pro
   );
 }
 
-test('a .mid dropped on the board imports where it lands: the channel there, on the beat', async ({
+test('a .mid dropped on the board imports where it lands: the channel there, from that bar', async ({
   page,
 }) => {
   await newSong(page, ['pad', 'lead']);
   await channel(page, 'Lead');
-  // on the score (no line under it): the focused channel, from the drop point's beat
+  // on the score (no line under it): the focused channel, from the start of the drop point's bar
   const L = await page.evaluate(() => (window as unknown as Win).__music.layout());
   const pt = await page.evaluate(
     ([t, y]) => (window as unknown as Win).__music.xy(t!, y!),
-    [2 * BAR + 0.3 * BEAT, L.score.y + L.score.h / 2],
+    [2 * BAR + 1.3 * BEAT, L.score.y + L.score.h / 2],
   );
   await drop(page, 'i1-tune.mid', pt);
-  await expect(hints(page)).toContainText('Imported 7 notes on Lead');
+  await expect(hints(page)).toContainText('Imported 7 notes on Lead from bar 3:1');
   expect(notesOn(await piece(page), 'Lead').map((n) => n[0])).toEqual([8, 9, 10, 11, 12.5, 14, 15]);
   // no new piece opened: the song's channels are still there
   expect((await piece(page)).voices.some((v) => v.part === 'Pad')).toBe(true);
