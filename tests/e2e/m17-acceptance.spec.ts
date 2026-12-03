@@ -363,7 +363,7 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
         await p.getByTestId('watch-open-music').click();
         await expect(p.getByTestId('watch-view')).toHaveCount(0);
         await expect(videoWorkspace(p)).toHaveCount(0);
-        await expect(p.getByTestId('timeline')).toBeVisible();
+        await expect(p.getByTestId('music-board')).toBeVisible();
         await expect(p.getByTestId('menu-button')).toBeVisible();
       }
       await p.close();
@@ -420,7 +420,7 @@ test("the corner's Edit video lands in the Video workspace; the end screen's Ope
   await page.getByTestId('watch-end-music').click();
   await expect(page.getByTestId('watch-view')).toHaveCount(0);
   await expect(videoWorkspace(page)).toHaveCount(0);
-  await expect(page.getByTestId('timeline')).toBeVisible();
+  await expect(page.getByTestId('music-board')).toBeVisible();
 });
 
 test.describe('old pieces, files and links open as before M17', () => {
@@ -429,7 +429,7 @@ test.describe('old pieces, files and links open as before M17', () => {
     await ready(p);
     await expect(p.getByTestId('watch-view')).toHaveCount(0);
     await expect(videoWorkspace(p)).toHaveCount(0);
-    await expect(p.getByTestId('timeline')).toBeVisible();
+    await expect(p.getByTestId('music-board')).toBeVisible();
     const piece = await pieceOf(p);
     expect(piece.meta.title).toBe(title);
     expect(piece.video).toBeUndefined();
