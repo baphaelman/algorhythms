@@ -93,6 +93,12 @@ Music editor:
 - 2026-11-22: Sunday Lane ships in Compositions whole, although its link is about 2,530 characters, over the 2,000 limit; Share offers a file instead. The alternatives were dropping the second whistle, the pad and the colours, or cutting sections.
 
 ## Decided by the integrator (veto if wrong)
+- **Delete span keeps the song's length (H1, 2026-12-03):** later moments still move back, but the end stays (the rule: only the user's Length, or a moment placed at the end, changes it).
+- **Growing without a tempo (H1, 2026-12-03):** a moment placed at or past the end grows the song to 2 s after its start (with a tempo: to the next whole bar).
+- **A channel joining Song chords (H1, 2026-12-03):** + Channel and Chords from → Song give the new channel's moments each Song block's own glide (one block arrives one way), not Land; brand-new chords land.
+- **Paste lands only into an empty strip (H1, 2026-12-03):** a pasted chord with no Land/Float of its own lands when its strip was empty; elsewhere a paste or Repeat keeps the copy's arrival.
+- **Shape → chord is voiced nearest (H1, 2026-12-03):** picking a chord on a stepped or spread block voices it nearest the block before (it was close in the range); a relative block's label can name an inversion ("A/C♯").
+- **New chord lines (H1, 2026-12-03):** a new chord sounds on all of its channel's lines, even past 8 (the Lines buttons stop at 8).
 - **Editor prototype, blocks follow the sound** (2026-12-02): a moment's block on its strip runs from where its change really starts (a Land chord glides before its time) to where the next one starts, so it matches what lights up when selected; a tick marks the beat it lands on. Dragging still moves the moment's time.
 - **Line editor, Delete** (2026-12-02): Delete on a note still falls back to the moment, as you asked; run 1's request to keep the selection on the line was declined.
 - **K4 fades UI (2026-12-01):** with the new direction, fades by default get one piece-wide "Fades" switch (on; off = the old 20/10 ms), and no per-moment fade fields in the inspector.

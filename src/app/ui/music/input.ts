@@ -581,11 +581,7 @@ export function attachBoardInput(
           musicEdit('Erase', (x) => eraseNotes(x, part, a, z));
           return;
         }
-        const id = musicEdit('Draw', (x) => {
-          const r = layStroke(x, part, notes);
-          if (z > songEnd(r.piece, x.score)) r.piece.end = { ...r.piece.end, at: z };
-          return r;
-        });
+        const id = musicEdit('Draw', (x) => layStroke(x, part, notes));
         if (id) {
           selectMusic({ kind: 'moment', id });
           if (!playing()) auditionMelodyNotes(notes);

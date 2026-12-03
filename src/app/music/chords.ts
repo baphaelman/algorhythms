@@ -12,7 +12,6 @@ import {
   momentById,
   partVoices,
   singlePart,
-  songEnd,
   type Draft,
   type Made,
   type Music,
@@ -30,56 +29,90 @@ export function partRange(p: Piece, part: string): [Pitch, Pitch] {
 /** How many lines a part has. */
 export const poolOf = (p: Piece, part: string): number => partVoices(p, part).length;
 
-/** A new chord moment: close voicing in the part's range, so the register can't drift. */
+/**
+ * How every chord the editor makes arrives (phase 2 H1): Land, a 0.35 s glide with no stagger or
+ * jitter, whatever the piece's glide defaults are.
+ */
+export const LAND: Partial<Glide> = { land: true, length: 0.35, stagger: 0, jitter: 0 };
+
+export interface NewChord {
+  count?: number;
+  /** Its Song chord group. */
+  gid?: string;
+  /**
+   * A chord before it on its strip: voiced nearest to it (every chord tone kept), so Bm → Am
+   * slides down a step. Without one: close in the part's range.
+   */
+  after?: boolean;
+  /** Its glide (default LAND): a channel joining a Song chord takes the group's. */
+  glide?: Partial<Glide>;
+}
+/** A new chord moment in the part's range (so the register can't drift), landing (LAND). */
 export function chordMoment(
   p: Piece,
   id: string,
   at: Seconds,
   part: string | null,
   symbol: string,
-  count?: number,
-  gid?: string,
+  o: NewChord = {},
 ): ChordMoment {
   const m: ChordMoment = {
     id,
     type: 'chord',
     at,
     notes: { kind: 'chord', symbol },
-    voicing: 'close',
+    voicing: o.after ? 'nearest' : 'close',
     assign: 'ordered',
   };
   if (part !== null) {
     m.target = { part };
     m.register = partRange(p, part);
   }
-  if (count) m.count = count;
-  if (gid) m.songChord = gid;
+  if (o.count) m.count = o.count;
+  if (o.gid) m.songChord = o.gid;
+  if (o.glide) {
+    if (Object.keys(o.glide).length) m.glide = { ...o.glide };
+  } else m.glide = { ...LAND };
   return m;
 }
-/** The count a new chord gets on a part: its lines, up to 4. */
-const newCount = (p: Piece, part: string) => Math.max(1, Math.min(poolOf(p, part), 4));
+/** The count a new chord gets on a part: its lines. */
+export const newCount = (p: Piece, part: string): number => Math.max(1, poolOf(p, part));
+/** True when strip `strip` (of the model before the edit) has a block before `at`. */
+const hasBefore = (d: Draft, strip: string, at: Seconds): boolean =>
+  !!d.model.strips.find((s) => s.id === strip)?.blocks.some((b) => b.at < at - 1e-3);
 
 function addChordBlockD(d: Draft, strip: string, at: Seconds, symbol: string): string {
   const p = d.p;
   if (strip === 'song') {
     const follows = d.model.strips.find((s) => s.id === 'song')?.follows ?? [];
+    const after = hasBefore(d, 'song', at);
     if (!follows.length) {
-      const m = chordMoment(p, d.id(), at, null, symbol);
+      const m = chordMoment(p, d.id(), at, null, symbol, { after });
       p.moments.push(m);
       return m.id;
     }
     const gid = d.id();
     let first = '';
     for (const part of follows) {
-      const m = chordMoment(p, d.id(), at, part, symbol, newCount(p, part), gid);
+      const m = chordMoment(p, d.id(), at, part, symbol, { count: newCount(p, part), gid, after });
       p.moments.push(m);
       first ||= m.id;
     }
     return first;
   }
-  const m = chordMoment(p, d.id(), at, strip, symbol, newCount(p, strip));
+  const m = chordMoment(p, d.id(), at, strip, symbol, {
+    count: newCount(p, strip),
+    after: hasBefore(d, strip, at),
+  });
   p.moments.push(m);
   return m.id;
+}
+/**
+ * A channel's moment joining Song chord `m`'s group (block `i` of the Song strip): the group's
+ * glide (one block arrives one way), nearest after the first block, the channel's line count.
+ */
+export function joinGroup(p: Piece, part: string, m: Moment, gid: string, i: number): NewChord {
+  return { count: newCount(p, part), gid, after: i > 0, glide: m.glide ?? {} };
 }
 /** Add a chord block to a strip at `at` (Song: one moment per following channel, grouped). */
 export const addChordBlock = (mu: Music, strip: string, at: Seconds, symbol: string): Made =>
@@ -94,7 +127,11 @@ function stepAfter(p: Piece, strip: { blocks: { at: Seconds }[] }, b: { at: Seco
   if (!b) return 0;
   const step = chordStep(p);
   const next = strip.blocks[strip.blocks.indexOf(b) + 1];
-  if (!next || b.at + step < next.at - 1e-3) return b.at + step;
+  // on the bar grid: stored times are rounded to the ms, so adding a bar to one drifts
+  let t = b.at + step;
+  if (hasTempo(p) && Math.abs(t / step - Math.round(t / step)) * step < 0.002)
+    t = Math.round(t / step) * step;
+  if (!next || t < next.at - 1e-3) return t;
   return (b.at + next.at) / 2;
 }
 function addAfterD(d: Draft, mu: Music, stripId: string, after: string | null): string {
@@ -102,14 +139,13 @@ function addAfterD(d: Draft, mu: Music, stripId: string, after: string | null): 
   if (!strip) return '';
   const b = after ? (blockOf(mu, after) ?? null) : (strip.blocks[strip.blocks.length - 1] ?? null);
   const t = stepAfter(d.p, strip, b);
-  // the song grows only when the new chord starts at or past its end
-  if (t + 0.01 >= songEnd(d.p, d.score)) d.p.end = { ...d.p.end, at: t + chordStep(d.p) };
   const sym = b?.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
   return addChordBlockD(d, strip.id, t, nextSymbolAfter(sym, keyAtT(d.score, t)));
 }
 /**
  * + Chord on a strip (step entry): after its last chord, one bar after that chord's start (no
- * tempo: 2 s), with the usual next chord (NEXT); the song grows only when that is past its end.
+ * tempo: 2 s), with the usual next chord (NEXT); the song grows (history's `followContent`) only
+ * when that is at or past its end.
  * An empty strip starts at 0.
  */
 export const addChordStep = (mu: Music, strip: string): Made =>
@@ -134,11 +170,14 @@ function strip(m: Moment, keep: readonly string[]): Record<string, unknown> {
 }
 const KEEP = ['id', 'at', 'target', 'glide', 'seed', 'label', 'muted', 'songChord'] as const;
 
-/** A chord the editor writes sounds close in its part's range ('even' over a wide range leaps). */
+/**
+ * A chord the editor writes sounds close in its part's range ('even' over a wide range leaps), or
+ * nearest to the chord before it when it already is (a new chord after another).
+ */
 function closeVoicing(p: Piece, m: Moment): void {
   if (m.type !== 'chord' || m.notes.kind !== 'chord') return;
   const part = singlePart(p, m.target);
-  m.voicing = 'close';
+  if (m.voicing !== 'nearest') m.voicing = 'close';
   if (part !== null && !m.register) m.register = partRange(p, part);
 }
 /** Pick a chord for a block: chord notes by symbol; shapes become chords again. */
@@ -147,8 +186,9 @@ export const pickChord = (mu: Music, id: string, symbol: string): Piece =>
     for (const m of blockMoments(d, id)) {
       let c: ChordMoment;
       if (m.type !== 'chord') {
+        // a shape follows the block before it: as a chord it is voiced nearest to that one
         const r = strip(m, KEEP);
-        Object.assign(r, { type: 'chord', voicing: 'close', assign: 'ordered' });
+        Object.assign(r, { type: 'chord', voicing: 'nearest', assign: 'ordered' });
         c = r as unknown as ChordMoment;
         const part = singlePart(d.p, c.target);
         if (part !== null) c.register = partRange(d.p, part);
@@ -278,6 +318,24 @@ export function linesAt(mu: Music, m: Moment): number {
     ).length || 1
   );
 }
+/** The most lines the Lines buttons offer. */
+export const MAX_LINES = 8;
+/**
+ * The Lines buttons for block `id`: 1 to 8, or to its channel's line count when lower (a Song
+ * block: its largest channel's; no single channel: every line).
+ */
+export function lineChoices(mu: Music, id: string): number[] {
+  const b = blockOf(mu, id);
+  let most = 0;
+  for (const x of b ? b.ids : [id]) {
+    const m = momentById(mu.piece, x);
+    if (!m) continue;
+    const part = singlePart(mu.piece, m.target);
+    most = Math.max(most, part !== null ? poolOf(mu.piece, part) : mu.piece.voices.length);
+  }
+  const n = Math.max(1, Math.min(MAX_LINES, most));
+  return Array.from({ length: n }, (_, i) => i + 1);
+}
 /** Lines: how many lines sound the block's chord (a channel's own strip adds lines as needed). */
 export const setCount = (mu: Music, id: string, n: number): Piece =>
   apply(mu, (d) => {
@@ -346,25 +404,20 @@ export const setChordsFrom = (mu: Music, part: string, how: ChordsFrom): Piece =
       for (const x of mine) delete x.songChord; // the Song's chords become this channel's own
       if (!mine.length)
         p.moments.push(
-          chordMoment(
-            p,
-            d.id(),
-            0,
-            part,
-            nextSymbolAfter(null, keyAtT(d.score, 0)),
-            newCount(p, part),
-          ),
+          chordMoment(p, d.id(), 0, part, nextSymbolAfter(null, keyAtT(d.score, 0)), {
+            count: newCount(p, part),
+          }),
         );
       for (const v of voices) delete v.melody;
     } else if (how === 'song') {
       p.moments = p.moments.filter((x) => !own.includes(x));
       for (const v of voices) delete v.melody;
       const song = d.model.strips.find((s) => s.id === 'song');
-      for (const b of song?.blocks ?? []) {
+      for (const [i, b] of (song?.blocks ?? []).entries()) {
         const gid = b.m.songChord;
         const sym = b.m.type === 'chord' && b.m.notes.kind === 'chord' ? b.m.notes.symbol : null;
         if (!gid || !sym) continue;
-        p.moments.push(chordMoment(p, d.id(), b.at, part, sym, newCount(p, part), gid));
+        p.moments.push(chordMoment(p, d.id(), b.at, part, sym, joinGroup(p, part, b.m, gid, i)));
       }
     } else {
       p.moments = p.moments.filter((x) => !own.includes(x) && !mine.includes(x));

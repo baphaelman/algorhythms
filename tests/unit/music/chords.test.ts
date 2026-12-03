@@ -13,6 +13,7 @@ import {
   chordsFromOf,
   deleteBlock,
   emptySong,
+  fitEnd,
   music,
   pickChord,
   setArrive,
@@ -88,9 +89,11 @@ describe('Song chords', () => {
     expect(mu.model.strips[0].blocks.map((b) => +(b.at / bar).toFixed(3))).toEqual([0, 1, 2]);
     expect(mu.piece.end.at).toBeCloseTo(8 * bar, 3);
     // a two-bar song: the third chord grows it by a bar
+    // (history grows the song: `fitEnd`, as `followContent` applies it to every edit)
     let short = song('pad');
     short = music({ ...short.piece, end: { ...short.piece.end, at: 2 * bar } });
-    for (let i = 0; i < 3; i++) short = step(short, (x) => addChordStep(x, 'song'));
+    for (let i = 0; i < 3; i++)
+      short = music(fitEnd(short.piece, addChordStep(short, 'song').piece));
     expect(short.model.strips[0].blocks.map((b) => +(b.at / bar).toFixed(3))).toEqual([0, 1, 2]);
     expect(short.piece.end.at).toBeCloseTo(3 * bar, 3);
     // no tempo: 2 s apart
@@ -140,9 +143,10 @@ describe('voicing', () => {
     expect(mu.piece.moments.find((m) => m.id === id)).toMatchObject({ type: 'spread', factor: -1 });
     mu = step(mu, (x) => pickChord(x, id, 'Bm'));
     const m = mu.piece.moments.find((x) => x.id === id) as ChordMoment;
+    // a shape follows the chord before it: as a chord it is voiced nearest to it
     expect(m).toMatchObject({
       type: 'chord',
-      voicing: 'close',
+      voicing: 'nearest',
       notes: { kind: 'chord', symbol: 'Bm' },
     });
     expect(m.register).toEqual([50, 79]);

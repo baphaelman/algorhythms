@@ -355,6 +355,38 @@ export function noteOwner(mu: Music, voice: number, t: Seconds): string | undefi
   return best?.id ?? own;
 }
 
+// ------------------------------------------------------------------ relative blocks
+const landsCache = new WeakMap<CompiledScore, Map<string, number[]>>();
+/** Where moment `id` leaves each line it moves: the end of its last segment there (pitches). */
+function landings(score: CompiledScore, id: string): number[] {
+  let by = landsCache.get(score);
+  if (!by) {
+    by = new Map();
+    for (const v of score.voices) {
+      const last = new Map<string, number>();
+      for (const s of v.segments) if (s.momentId) last.set(s.momentId, s.curve?.p1 ?? s.p1);
+      for (const [mid, p] of last) {
+        let ps = by.get(mid);
+        if (!ps) by.set(mid, (ps = []));
+        ps.push(p);
+      }
+    }
+    landsCache.set(score, by);
+  }
+  return by.get(id) ?? [];
+}
+/**
+ * The chord a relative block (a shift or spread; a Song block: all its moments) lands on, named
+ * in the key at its time ("Am", "Am/C"); null when it moves no line.
+ */
+export function landsOn(score: CompiledScore, ids: readonly string[], at: Seconds): string | null {
+  const ps = ids.flatMap((id) => landings(score, id)).map((p) => Math.round(p));
+  if (!ps.length) return null;
+  const key = keyAt(score, at);
+  if (new Set(ps.map((p) => mod(p, 12))).size === 1) return pName(Math.min(...ps), key);
+  return pretty(nameChord(ps, Math.min(...ps), key));
+}
+
 // ------------------------------------------------------------------ labels
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 /** A strip moment's label: its chord's name in the key at its time, or what the shape does. */
@@ -379,13 +411,19 @@ export function blockLabel(score: CompiledScore, m: Moment): string {
       return typeof m.pitch === 'number' ? pName(m.pitch, key) + ' unison' : 'unison ' + m.pitch;
     case 'shift':
       if (m.seq?.length) return 'steps';
-      return `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`;
+      return (
+        landsOn(score, [m.id], m.at) ??
+        `${m.by > 0 ? '↑' : '↓'}${Math.abs(m.by)}${m.unit === 'semitones' ? ' st' : ''}`
+      );
     case 'spread':
-      return m.factor < 0
-        ? 'upside down'
-        : m.factor > 1
-          ? `wider ×${fmt(m.factor)}`
-          : `closer ×${fmt(m.factor)}`;
+      return (
+        landsOn(score, [m.id], m.at) ??
+        (m.factor < 0
+          ? 'upside down'
+          : m.factor > 1
+            ? `wider ×${fmt(m.factor)}`
+            : `closer ×${fmt(m.factor)}`)
+      );
     case 'split':
       return `split +${m.count}`;
     case 'merge':

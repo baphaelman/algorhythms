@@ -43,7 +43,7 @@ type Win = {
   __music: {
     newSong(tempo: boolean, kinds: string[]): void;
     hits(kind: string): Hit[];
-    blocks(strip: string): { id: string; at: number; label: string }[];
+    blocks(strip: string): { id: string; at: number; a: number; label: string }[];
     at(t: number, p: number): { x: number; y: number };
     xy(t: number, y: number): { x: number; y: number };
     rows(): { id: string; y: number; h: number }[];
@@ -288,11 +288,13 @@ test('tempo-free: + steps by 2 s, the ruler reads seconds, and a dragged chord s
   await page.mouse.click(vp.x, vp.y);
   await settle(page);
   const lv = (await piece(page)).moments.find((m) => m.type === 'level')!;
-  // drag the third chord's left edge to 3 px right of the volume point
-  const id3 = (await blocks(page))[2]!.id;
+  // drag the third chord's left edge so its time (new chords land: the edge leads it by the
+  // glide) comes 3 px right of the volume point
+  const b0 = (await blocks(page))[2]!;
+  const id3 = b0.id;
   const e3 = (await hits(page, 'blockEdge')).find((h) => (h.data as { id: string }).id === id3)!;
   const to = await page.evaluate(([t, y]) => (window as unknown as Win).__music.xy(t, y), [
-    lv.at,
+    lv.at - (b0.at - b0.a),
     0,
   ] as const);
   await page.mouse.move(e3.x, e3.y);

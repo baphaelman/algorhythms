@@ -29,14 +29,7 @@ vi.mock('../../../src/app/audio', () => {
 
 import { newPiece } from '../../../src/core/defaults';
 import type { Moment, Piece } from '../../../src/core/types';
-import {
-  MIN_END,
-  MIN_TAIL,
-  extendEnd,
-  followContent,
-  momentReach,
-  withEnd,
-} from '../../../src/app/editor/end';
+import { MIN_END, followContent, withEnd } from '../../../src/app/editor/end';
 import {
   beginGesture,
   edit,
@@ -80,24 +73,18 @@ function piece(end?: number): Piece {
 }
 
 describe('end extension (pure)', () => {
-  it('momentReach covers the glide, per-voice arrivals and a note return', () => {
-    const p = piece(20);
-    expect(momentReach(uni('a', 5, 2), p)).toBe(7);
-    const late = { ...uni('b', 5, 1), overrides: [{ voice: 0, end: 6 }] } as Moment;
-    expect(momentReach(late, p)).toBe(11);
-  });
-
-  it('extendEnd moves an explicit end out to keep MIN_TAIL, never in', () => {
+  it('followContent grows the end only for a moment placed at or past it (B4)', () => {
     const p = piece(10);
-    expect(extendEnd(p, [uni('a', 30)]).end.at).toBe(31 + MIN_TAIL);
-    expect(extendEnd(p, [uni('a', 3)])).toBe(p);
-    expect(extendEnd(piece(), [uni('a', 30)]).end.at).toBeUndefined();
-  });
-
-  it('followContent extends only for added or changed moments', () => {
-    const p = piece(10);
+    // no tempo: 2 s after the latest start at or past the end
     const moved = { ...p, moments: [p.moments[0]!, { ...p.moments[1]!, at: 40 }] };
-    expect(followContent(p, moved).end.at).toBe(45);
+    expect(followContent(p, moved).end.at).toBe(42);
+    expect(followContent(p, { ...p, moments: [...p.moments, uni('uni003', 10)] }).end.at).toBe(12);
+    // a moment that only runs past the end, or starts before it, leaves it alone
+    const long = { ...p, moments: [p.moments[0]!, uni('uni002', 9, 30)] };
+    expect(followContent(p, long)).toBe(long);
+    // every moment new (a deep copy, as the Music edits make), none moved: no change
+    const copy = JSON.parse(JSON.stringify(p)) as Piece;
+    expect(followContent(p, copy)).toBe(copy);
     // a piece with a moment already past the end is left alone by unrelated edits
     const cut = { ...p, moments: [...p.moments, uni('uni002', 50)] };
     const other = {
@@ -105,9 +92,20 @@ describe('end extension (pure)', () => {
       moments: [cut.moments[0]!, { ...cut.moments[1]!, at: 3 }, cut.moments[2]!],
     };
     expect(followContent(cut, other).end.at).toBe(10);
-    // an edit that sets the end itself wins
+    // an edit that sets the end itself wins; an automatic end stays automatic
     const both = { ...moved, end: { ...moved.end, at: 12 } };
     expect(followContent(p, both).end.at).toBe(12);
+    const auto = piece();
+    expect(followContent(auto, { ...auto, moments: [uni('uni009', 90)] }).end.at).toBeUndefined();
+  });
+
+  it('with a tempo it grows to the next whole bar', () => {
+    const p = { ...piece(8), view: { ...piece(8).view, gridBpm: 120, meter: 4 } };
+    const add = (at: number) => followContent(p, { ...p, moments: [...p.moments, uni('x', at)] });
+    expect(add(8).end.at).toBe(10);
+    expect(add(9.5).end.at).toBe(10);
+    expect(add(10).end.at).toBe(12);
+    expect(add(7.9).end.at).toBe(8);
   });
 
   it('withEnd sets (rounded, at least MIN_END) or clears end.at', () => {
@@ -125,8 +123,8 @@ describe('end extension through history', () => {
 
   it('an edit past an explicit end moves it out; undo restores it', () => {
     edit((p) => ({ ...p, moments: [...p.moments, uni('uni003', 30)] }), 'Add');
-    expect(usePlayer.getState().piece.end.at).toBe(35);
-    expect(usePlayer.getState().compiled.duration).toBeCloseTo(35, 6);
+    expect(usePlayer.getState().piece.end.at).toBe(32);
+    expect(usePlayer.getState().compiled.duration).toBeCloseTo(32, 6);
     undo();
     expect(usePlayer.getState().piece.end.at).toBe(10);
   });
@@ -146,12 +144,12 @@ describe('end extension through history', () => {
       moments: [p.moments[0]!, { ...p.moments[1]!, at: t }],
     });
     updateGesture(at(40));
-    expect(usePlayer.getState().piece.end.at).toBe(45);
+    expect(usePlayer.getState().piece.end.at).toBe(42);
     updateGesture(at(3));
     expect(usePlayer.getState().piece.end.at).toBe(10);
     updateGesture(at(20));
     endGesture();
-    expect(usePlayer.getState().piece.end.at).toBe(25);
+    expect(usePlayer.getState().piece.end.at).toBe(22);
     undo();
     expect(usePlayer.getState().piece.end.at).toBe(10);
   });

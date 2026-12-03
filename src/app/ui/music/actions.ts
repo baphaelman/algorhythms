@@ -15,6 +15,8 @@ import {
   deleteBlock,
   deleteRange,
   derive,
+  grewNotice,
+  grownEnd,
   hasDerived,
   pasteRange,
   prepare,
@@ -57,16 +59,31 @@ function derived(p: Piece): Piece {
  */
 export function musicEdit(label: string, f: (mu: Music) => Piece | Made): string | null {
   let made = '';
+  let before: Piece | null = null;
   const changed = edit((p) => {
     const { compiled } = usePlayer.getState();
     const r = f(musicModel(p, compiled).mu);
     let next = isMade(r) ? ((made = r.id), r.piece) : r;
     if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
+    before = p;
     next = derived(next);
     return next;
   }, label);
-  if (changed) announceEdit(label, made);
+  if (changed) {
+    announceEdit(label, made);
+    if (before) noticeGrowth(before);
+  }
   return changed ? made : null;
+}
+
+/**
+ * The hint line says so when history grew the song past `before`'s end (a moment now starts at
+ * or past it; `followContent`). An edit that set the length itself says nothing.
+ */
+function noticeGrowth(before: Piece, setsEnd = false): void {
+  const now = usePlayer.getState().piece;
+  if (setsEnd || grownEnd(before, { ...now, end: before.end }) === null) return;
+  if ((now.end.at ?? 0) > (before.end.at ?? Infinity)) musicNotice(grewNotice(now));
 }
 
 /**
@@ -79,17 +96,20 @@ export function musicDrag(label: string): {
   cancel: () => void;
 } {
   const mu0 = currentMusic();
+  let setsEnd = false;
   beginGesture(label);
   return {
     update: (f) => {
       const r = f(mu0);
       let next = isMade(r) ? r.piece : r;
+      setsEnd = next.end.at !== mu0.piece.end.at;
       next = derived(next);
       updateGesture(() => next);
     },
     end: () => {
       endGesture();
       announceEdit(label, '');
+      noticeGrowth(mu0.piece, setsEnd);
     },
     cancel: cancelGesture,
   };
