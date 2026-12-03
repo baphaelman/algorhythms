@@ -7,7 +7,9 @@
  *   classes in the register, then pick k by the voicing mode:
  *   - `even`: k indices evenly spaced over the candidates (the prototype's method);
  *   - `close`: k consecutive candidates centred on the register's middle;
- *   - `nearest`: each voice takes the candidate nearest its committed destination (may double).
+ *   - `nearest`: each voice moves as little as it can (least squared movement, `nearestCovering`)
+ *     while no chord tone is dropped for a doubled one; with fewer voices than tones the root and
+ *     the third (the first two pitch classes) come first.
  *   A slash bass (`C/E`) puts the bass's pitch class in the lowest voice.
  *
  * With `octaves` (split and chord `count` births, PLAN §11.3 rev 7 "Octaves before unisons"),
@@ -20,6 +22,7 @@
 import { parseChord } from './chords';
 import { mod } from './math';
 import { degreesToPcs, pitchesWithPcs } from './scales';
+import { hungarian } from './voice-leading';
 import type { Key, NoteSet, Pitch, Voicing } from './types';
 
 export type VoicingResult =
@@ -81,6 +84,69 @@ function nearestIndex(cands: readonly Pitch[], x: Pitch): number {
   return best;
 }
 
+/** The candidate of pitch class `pc` nearest x (ties: the lower one); NaN when none. */
+function nearestOfPc(cands: readonly Pitch[], pc: number, x: Pitch): Pitch {
+  let best = NaN;
+  let bestD = Infinity;
+  for (const c of cands) {
+    if (mod(c, 12) !== pc) continue;
+    const d = Math.abs(c - x);
+    if (d < bestD) {
+      best = c;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Subtracted from a must-have tone's cost, so the assignment always takes it. */
+const MUST = 1e7;
+
+/**
+ * Nearest voicing that keeps the chord's tones (phase 2 bug "Nearest drops chord tones"): each
+ * voice takes a pitch class and goes to its nearest candidate, minimising Σ(movement²) (squared,
+ * so motion spreads over the voices and they do not cross where a tie allows) on the condition
+ * that every tone sounds before any doubles; with fewer voices than tones, the first two pitch
+ * classes (root and third) must sound and the rest are free. Returns one target per voice.
+ */
+function nearestCovering(
+  cands: readonly Pitch[],
+  pcs: readonly number[],
+  voices: readonly Pitch[],
+): Pitch[] {
+  const tones = pcs.filter((pc) => cands.some((c) => mod(c, 12) === pc));
+  const a = voices.length;
+  const m = tones.length;
+  if (m === 0) return voices.map((p) => cands[nearestIndex(cands, p)]);
+  // Columns: one per tone (each taken at most once), plus a − m "double" columns when there are
+  // more voices than tones (a voice there takes its nearest tone).
+  const cols = Math.max(m, a);
+  const must = a >= m ? m : Math.min(2, a);
+  const to: Pitch[][] = [];
+  const cost = new Float64Array(a * cols);
+  for (let i = 0; i < a; i++) {
+    const row: Pitch[] = [];
+    let near = NaN;
+    let nearCost = Infinity;
+    for (let j = 0; j < m; j++) {
+      const q = nearestOfPc(cands, tones[j], voices[i]);
+      const d = (q - voices[i]) * (q - voices[i]);
+      row.push(q);
+      cost[i * cols + j] = j < must && a < m ? d - MUST : d;
+      if (d < nearCost || (d === nearCost && q < near)) {
+        near = q;
+        nearCost = d;
+      }
+    }
+    for (let j = m; j < cols; j++) {
+      row.push(near);
+      cost[i * cols + j] = nearCost;
+    }
+    to.push(row);
+  }
+  return hungarian(cost, a, cols).map((j, i) => to[i][j]);
+}
+
 /** Picks k from sorted candidates by mode; fewer than k candidates are all returned. */
 function pick(
   cands: readonly Pitch[],
@@ -88,11 +154,12 @@ function pick(
   mode: Voicing,
   mid: Pitch,
   voices: readonly Pitch[],
+  pcs: readonly number[] = [],
 ): { targets: Pitch[]; perVoice: boolean } {
   const c = cands.length;
   if (c === 0) return { targets: [], perVoice: false };
   if (mode === 'nearest' && voices.length > 0) {
-    const own = voices.map((p) => cands[nearestIndex(cands, p)]);
+    const own = nearestCovering(cands, pcs, voices);
     if (voices.length >= k) return { targets: own, perVoice: voices.length === k };
     // Newborns (a split) take evenly spaced candidates from those no voice is on.
     const taken = new Set(own);
@@ -263,14 +330,14 @@ function voiceNotesRaw(input: VoicingInput): VoicingResult & { bass?: Pitch } {
         return { ok: true, targets: [bassCands[nearestIndex(bassCands, mid)]], perVoice: false };
       }
     }
-    const r = pick(cands, k, mode, mid, input.voices);
+    const r = pick(cands, k, mode, mid, input.voices, pc.pcs);
     return { ok: true, targets: r.targets, perVoice: r.perVoice };
   }
 
   // Slash bass: the lowest voice takes the bass's pitch class, the rest are voiced above it.
   const bassCands = pitchesWithPcs([pc.bass], lo, hi);
   if (bassCands.length === 0) {
-    const r = pick(cands, k, mode, mid, input.voices);
+    const r = pick(cands, k, mode, mid, input.voices, pc.pcs);
     return { ok: true, targets: r.targets, perVoice: r.perVoice };
   }
   let bass: Pitch;
@@ -280,7 +347,16 @@ function voiceNotesRaw(input: VoicingInput): VoicingResult & { bass?: Pitch } {
     // With no chord tone above the bass in the register, the upper voices double within it
     // (as for 'close'); picking from an empty list would give NaN targets.
     const above = cands.filter((p) => p > bass);
-    upper = pick(above.length > 0 ? above : cands, k - 1, mode, mid, input.voices.slice(1)).targets;
+    // The upper voices keep the chord's other tones (the bass already sounds its own).
+    const rest = pc.pcs.filter((x) => x !== pc.bass);
+    upper = pick(
+      above.length > 0 ? above : cands,
+      k - 1,
+      mode,
+      mid,
+      input.voices.slice(1),
+      rest.length > 0 ? rest : pc.pcs,
+    ).targets;
   } else if (mode === 'close') {
     const above = cands.filter((p) => p > bassCands[0]);
     upper = pick(above.length > 0 ? above : cands, k - 1, 'close', mid, []).targets;
