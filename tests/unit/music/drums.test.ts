@@ -62,8 +62,8 @@ describe('drums', () => {
     m2 = step(own);
     expect(m2.piece.drums!.Drums.bars).toEqual(['A', 'A', own.id, own.id, 'A', 'A', 'A', 'A']);
     expect(beatUses(m2.piece.drums!.Drums)).toEqual({ A: 6, [own.id]: 2 });
-    // a click cycles loud → soft → off (H3)
-    m2 = step(toggleHit(m2, 'Drums', own.id, vk, 4));
+    // Shift-click sets soft; a click turns a hit off (I2)
+    m2 = step(toggleHit(m2, 'Drums', own.id, vk, 4, true));
     expect(m2.piece.drums!.Drums.patterns[own.id].rows[vk][4]).toBe(SOFT.drum);
     m2 = step(toggleHit(m2, 'Drums', own.id, vk, 4));
     expect(

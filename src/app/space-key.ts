@@ -6,6 +6,8 @@
  * on the workspace artboards Space-drag pans (rev 7), so play/pause waits for the release and is
  * skipped if the press panned. The Video workspace registers its own play/pause
  * (`setSurfaceSpace`: its title and end cards play silently), which then takes Space the same way.
+ * A checkbox, radio, button or menu item inside an open popover or picker (`[role=menu]`,
+ * `[data-popover]`) works on Space as usual (phase 2 I2): there Space belongs to the control.
  */
 
 import { takesText } from './dom';
@@ -47,6 +49,30 @@ export function typesSpace(target: unknown): boolean {
   return tag !== 'select' && !(tag === 'input' && el.type === 'number');
 }
 
+/** The containers whose controls keep Space: menus, pickers and popovers. */
+const POPOVER = '[role="menu"], [role="listbox"], [data-popover]';
+const CONTROL_ROLES = ['menuitem', 'menuitemcheckbox', 'menuitemradio', 'option'];
+
+/**
+ * True if `target` is a checkbox, radio, button or menu item inside an open popover or picker:
+ * Space works it instead of playing.
+ */
+export function popoverControl(target: unknown): boolean {
+  const el = target as {
+    tagName?: unknown;
+    type?: unknown;
+    getAttribute?: (n: string) => string | null;
+    closest?: (s: string) => unknown;
+  } | null;
+  if (!el || typeof el.closest !== 'function' || typeof el.tagName !== 'string') return false;
+  if (!el.closest(POPOVER)) return false;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'button') return true;
+  if (tag === 'input') return el.type === 'checkbox' || el.type === 'radio';
+  const role = el.getAttribute?.('role') ?? '';
+  return CONTROL_ROLES.includes(role);
+}
+
 /** True for a Space key event. */
 export function isSpace(e: { key: string; code?: string }): boolean {
   return e.code === 'Space' || e.key === ' ';
@@ -75,6 +101,7 @@ export function surfaceSpace(): (() => void) | null {
 
 /** Decides one Space keydown or keyup; updates `held`. */
 export function spaceKey(e: SpaceEvent, held: SpaceHeld, ctx: SpaceContext): SpaceOutcome {
+  if (popoverControl(e.target) && !held.down) return PASS;
   if (e.type === 'keyup') {
     if (held.down) {
       held.down = false;

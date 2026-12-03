@@ -187,6 +187,7 @@ export function Exact({
   min,
   max,
   step = 0.01,
+  typed,
   digits = 2,
   unit,
   label,
@@ -200,6 +201,8 @@ export function Exact({
   min: number;
   max: number;
   step?: number;
+  /** A typed value's precision (default `step`, the slider's): finer, so typing 0.05 keeps it. */
+  typed?: number;
   digits?: number;
   unit?: string;
   /** The accessible name of the field and slider. */
@@ -219,7 +222,7 @@ export function Exact({
   }, [value, digits]);
   const commit = () => {
     editing.current = false;
-    const v = parseExact(text, min, max, step);
+    const v = parseExact(text, min, max, typed ?? step);
     if (v === null || v === value) setText(formatExact(value, digits));
     else onChange(v);
   };

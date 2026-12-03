@@ -69,7 +69,6 @@ describe('a grid Pulse on a chord channel', () => {
     const ref = { part: 'Pad', pulse: id };
     mu = step(setRhythmUntil(mu, id, 8 * BAR));
     // pattern A: clear the default eighths, then cells 1, 7, 9 (1½ + ½ + 2 beats)
-    for (const c of [0, 4, 8, 12]) mu = step(cycleHit(mu, ref, 'A', '', c)); // loud → soft
     for (const c of [0, 2, 4, 6, 8, 10, 12, 14]) mu = step(cycleHit(mu, ref, 'A', '', c)); // → off
     expect(pulseOf(mu, id).beat!.patterns.A.rows[PULSE_ROW].every((x) => x === 0)).toBe(true);
     for (const c of [0, 6, 8]) mu = step(cycleHit(mu, ref, 'A', '', c));
@@ -103,7 +102,7 @@ describe('a grid Pulse on a chord channel', () => {
     expect(mu.piece.end.at).toBeCloseTo(8 * BAR, 2);
   });
 
-  it('a cell cycles loud, soft, off; a bar can go silent', () => {
+  it('a click turns a cell on (loud) or off, Shift-click soft; a bar can go silent', () => {
     let mu = padSong();
     const r = addRhythm(mu, 'Pad', 0, 2 * BAR);
     mu = step(r);
@@ -112,7 +111,12 @@ describe('a grid Pulse on a chord channel', () => {
     mu = step(cycleHit(mu, ref, 'A', '', 1));
     expect(row()[1]).toBe(1);
     mu = step(cycleHit(mu, ref, 'A', '', 1));
+    expect(row()[1]).toBe(0);
+    mu = step(cycleHit(mu, ref, 'A', '', 1, true));
     expect(row()[1]).toBe(0.6);
+    mu = step(cycleHit(mu, ref, 'A', '', 1, true));
+    expect(row()[1]).toBe(0);
+    mu = step(cycleHit(mu, ref, 'A', '', 1, true));
     mu = step(cycleHit(mu, ref, 'A', '', 1));
     expect(row()[1]).toBe(0);
     mu = step(useBeat(mu, ref, 1, 1, null));

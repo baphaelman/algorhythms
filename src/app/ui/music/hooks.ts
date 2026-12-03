@@ -3,7 +3,7 @@
  * The hooks only say where things are; specs click and type like a person.
  */
 
-import { addChannel, addDrums, barSec, emptySong, music, prepare } from '../../music';
+import { addChannel, addDrums, barSec, drumRows, emptySong, music, prepare } from '../../music';
 import { pitchAt } from '../../../core/query';
 import { useMusic } from '../../music-selection';
 import { loadPiece, usePlayer } from '../../store';
@@ -250,12 +250,15 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
           ? vs[line - 1]
           : vs.find((x) => (x.name ?? '').toLowerCase() === line.toLowerCase());
       if (!v) throw new Error(`No line ${line} on ${part}`);
+      // a layer's cells are its lead line's row
+      const ids = vs.map((x) => x.id);
+      const lead = drumRows(piece.drums?.[part], ids).find((r) => r.includes(v.id))?.[0] ?? v.id;
       const h = B.hits.find(
         (x) =>
           x.kind === 'drumCell' &&
           dataOf(x).part === part &&
           dataOf(x).bar === bar - 1 &&
-          dataOf(x).voice === v.id,
+          dataOf(x).voice === lead,
       );
       if (!h) throw new Error(`No cells in bar ${bar} on ${part} (a silent bar?)`);
       return client(h.x + ((step - 0.5) / 16) * h.w, h.y + h.h / 2);

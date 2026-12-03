@@ -13,6 +13,7 @@ import {
   addSound,
   barPattern,
   BEATS,
+  barSec,
   beatUses,
   gridOf,
   PULSES,
@@ -201,6 +202,10 @@ function AtField({
 }
 
 /** A number with its slider, its label beside it. */
+/** A Level slider's top: 3, or the loudest stored gain rounded up to the step. */
+export const levelMax = (gains: readonly number[]): number =>
+  Math.max(3, ...gains.map((g) => Math.ceil(g * 20 - 1e-9) / 20));
+
 function LExact(props: ComponentProps<typeof Exact>) {
   return (
     <Row label={props.label}>
@@ -314,7 +319,15 @@ export function ChannelPanel({ part, m }: { part: string; m: MusicModel }) {
         </div>
       </Section>
       <Section title="Mix" testId="channel-mix">
-        <LExact label="Level" value={v0.gain} min={0} max={3} step={0.05} {...gain} />
+        <LExact
+          label="Level"
+          value={v0.gain}
+          min={0}
+          // covers every line's stored gain (a kit keeps louder lines), so showing never clamps
+          max={levelMax(ch.voices.map((i) => piece.voices[i]?.gain ?? 0))}
+          step={0.05}
+          {...gain}
+        />
         <LExact
           label="Pan"
           value={typeof v0.pan === 'number' ? v0.pan : 0}
@@ -679,8 +692,8 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
             />
             {mo.beat && (
               <p className="m-note">
-                16 cells a bar on the Rhythm row: click one for loud, soft, off; Alt-click for a
-                roll. Click a bar’s name to share or own its pattern.
+                16 cells a bar on the Rhythm row: click one on or off, Shift-click for soft, drag to
+                paint; Alt-click for a roll. Click a bar’s name to share or own its pattern.
               </p>
             )}
           </Section>
@@ -839,8 +852,12 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
             min={0}
             max={32}
             step={0.25}
+            typed={0.001}
             testId="level-ramp"
-            {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v * beat }))}
+            {...sliderEdit(k + 'over', 'Volume', (x, v) =>
+              // times are stored to the ms: 0.05 beats at 64 bpm is 0.047 s
+              setLevel(x, mo.id, { over: Math.round(v * beat * 1000) / 1000 }),
+            )}
           />
         ) : (
           <LExact
@@ -850,6 +867,7 @@ export function LevelPanel({ mo, m }: { mo: Extract<Moment, { type: 'level' }>; 
             min={0}
             max={12}
             step={0.05}
+            typed={0.001}
             testId="level-ramp"
             {...sliderEdit(k + 'over', 'Volume', (x, v) => setLevel(x, mo.id, { over: v }))}
           />
@@ -917,6 +935,7 @@ export function SoundPanel({ mo, m }: { mo: Extract<Moment, { type: 'timbre' }>;
           min={0}
           max={8}
           step={0.05}
+          typed={0.001}
           {...sliderEdit('snd:' + mo.id, 'Fade', (x, v) => setSound(x, mo.id, { fade: v }))}
         />
       </Section>
@@ -1111,9 +1130,12 @@ export function BeatPanel({
   const pat = pid !== null ? d.patterns[pid] : undefined;
   const uses = beatUses(d, n);
   const all = Array.from({ length: n ?? d.bars.length }, (_, i) => i);
+  // ruler bar numbers: a pulse's grid bar i starts at its start plus i bars
+  const bs = barSec(piece);
+  const off = mo && bs > 0 ? Math.floor(mo.at / bs + 1e-6) : 0;
   const same =
-    pid !== null ? all.filter((i) => barPattern(d, i, cyc) === pid).map((i) => i + 1) : [];
-  const bars = b > a ? `${a + 1}–${b + 1}` : String(a + 1);
+    pid !== null ? all.filter((i) => barPattern(d, i, cyc) === pid).map((i) => i + 1 + off) : [];
+  const bars = b > a ? `${a + 1 + off}–${b + 1 + off}` : String(a + 1 + off);
   const presets = pulse !== undefined ? Object.keys(PULSES) : Object.keys(BEATS);
   return (
     <>
@@ -1155,7 +1177,7 @@ export function BeatPanel({
             testId="beat-own"
             onClick={() => musicEdit('Own beat', (x) => ownBeat(x, ref, a, b))}
           >
-            Make {b > a ? 'these bars' : 'this bar'} its own
+            {b > a ? 'Make these bars their own' : 'Make this bar its own'}
           </Btn>
         </div>
       </Section>
@@ -1182,8 +1204,8 @@ export function BeatPanel({
             ))}
           </div>
           <p className="m-note">
-            Click a cell under the score: loud, soft, off. Alt-click splits it into a roll (2, then
-            3 hits).
+            Click a cell under the score: on (loud) or off; Shift-click: soft. Drag across cells to
+            paint the first one's new state. Alt-click splits a cell into a roll (2, then 3 hits).
           </p>
         </Section>
       )}

@@ -33,7 +33,8 @@ import {
   STEPS,
   barPattern,
   pulseBars,
-  cycleHit,
+  clickedLevel,
+  paintHits,
   rollHit,
   tuneNotes,
 } from '../../music';
@@ -538,12 +539,22 @@ export function attachBoardInput(
         const voice = data?.voice as string;
         const { piece, compiled } = usePlayer.getState();
         selectMusic({ kind: 'beat', part, a: bar, b: bar });
-        const pid = piece.drums?.[part]?.bars[bar];
-        if (pid === null || pid === undefined) return;
+        const dp = piece.drums?.[part];
+        const pid = dp?.bars[bar];
+        if (!dp || pid === null || pid === undefined) return;
         const bs = barSec(piece);
         const step = clamp(Math.floor(((T(p.x) - bar * bs) / bs) * STEPS), 0, STEPS - 1);
         if (alt) musicEdit('Roll', (x) => rollHit(x, part, pid, voice, step));
-        else musicEdit('Hit', (x) => cycleHit(x, part, pid, voice, step));
+        else {
+          // a click sets the cell; a drag paints that new state on every cell it crosses
+          const level = clickedLevel(piece, part, pid, voice, step, e.shiftKey);
+          paintDrag(e, part, voice, level, (x) => {
+            const b = Math.floor(T(x) / bs + 1e-9);
+            const q = dp.bars[b];
+            if (b < 0 || q === null || q === undefined) return null;
+            return { pid: q, i: clamp(Math.floor(((T(x) - b * bs) / bs) * STEPS), 0, STEPS - 1) };
+          });
+        }
         const vi = piece.voices.findIndex((v) => v.id === voice);
         const cv = compiled.voices[vi];
         const pitch = cv ? (pitchAt(cv, bar * bs + 1e-3) ?? cv.segments[0]?.p0) : undefined;
@@ -590,19 +601,36 @@ export function attachBoardInput(
         return;
       }
       case 'pulseCell': {
-        // a grid pulse's cell: click cycles loud, soft, off; Alt-click splits it into a roll
+        // a grid pulse's cell: a click turns it on (loud) or off, Shift soft, a drag paints;
+        // Alt-click splits it into a roll
         const d = data as { part: string; id: MomentId; bar: number; t: number };
         const { piece } = usePlayer.getState();
         const mo = momentOf(d.id);
         if (mo?.type !== 'pulse' || !mo.beat) return;
+        const beat = mo.beat;
         selectMusic({ kind: 'beat', part: d.part, pulse: d.id, a: d.bar, b: d.bar });
-        const pid = barPattern(mo.beat, d.bar, true);
+        const pid = barPattern(beat, d.bar, true);
         if (pid === null) return;
         const bs = barSec(piece);
         const step = clamp(Math.floor(((T(p.x) - d.t) / bs) * STEPS), 0, STEPS - 1);
         const ref = { part: d.part, pulse: d.id };
-        if (alt) musicEdit('Roll', (x) => rollHit(x, ref, pid, '', step));
-        else musicEdit('Hit', (x) => cycleHit(x, ref, pid, '', step));
+        if (alt) {
+          musicEdit('Roll', (x) => rollHit(x, ref, pid, '', step));
+          return;
+        }
+        const level = clickedLevel(piece, ref, pid, '', step, e.shiftKey);
+        const nb = pulseBars(piece, mo);
+        paintDrag(e, ref, '', level, (x) => {
+          const t = T(x);
+          if (t < mo.at || t >= mo.until - 1e-6) return null;
+          const b = Math.floor((t - mo.at) / bs + 1e-9);
+          const q = b < nb ? barPattern(beat, b, true) : null;
+          if (q === null) return null;
+          return {
+            pid: q,
+            i: clamp(Math.floor(((t - mo.at - b * bs) / bs) * STEPS), 0, STEPS - 1),
+          };
+        });
         return;
       }
       case 'tuneNote':
@@ -640,6 +668,46 @@ export function attachBoardInput(
         seekTo(clamp(T(q.x), 0, usePlayer.getState().compiled.duration));
         selectMusic(null);
       },
+    );
+  };
+
+  /**
+   * A grid cell's click or paint drag (I2): the pressed cell gets `level`, and so does every cell
+   * the pointer crosses along the row (`cellAt` maps an x to a pattern's cell). One undo step.
+   */
+  const paintDrag = (
+    e: PointerEvent,
+    g: string | { part: string; pulse: string },
+    voice: string,
+    level: number,
+    cellAt: (x: number) => { pid: string; i: number } | null,
+  ): void => {
+    const p0 = pt(e);
+    const cells = new Map<string, { pid: string; i: number }>();
+    const drag = musicDrag(level > 0 ? 'Paint hits' : 'Clear hits');
+    let lastX = p0.x;
+    const add = (x: number): void => {
+      const c = cellAt(x);
+      if (c) cells.set(`${c.pid}:${c.i}`, c);
+    };
+    const paint = (): void => {
+      const list = [...cells.values()];
+      drag.update((mu) => paintHits(mu, g, voice, list, level));
+    };
+    add(p0.x);
+    paint();
+    capture(
+      e,
+      (q) => {
+        // every cell between the last sample and this one, so a fast drag skips none
+        const n = Math.max(1, Math.ceil(Math.abs(q.x - lastX) / 2));
+        const size = cells.size;
+        for (let k = 1; k <= n; k++) add(lastX + ((q.x - lastX) * k) / n);
+        lastX = q.x;
+        if (cells.size !== size) paint();
+      },
+      () => drag.end(),
+      () => drag.cancel(),
     );
   };
 

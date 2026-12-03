@@ -100,15 +100,16 @@
   color: var(--accent);
 }
 .m-addmenu {
-  position: absolute;
-  left: 0;
-  top: 100%;
+  /* placed by usePopoverPlace: below + Channel, else above it, else scrolling inside */
+  position: fixed;
   width: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   background: var(--paper);
   border: 1px solid var(--rule);
   padding: 4px 6px;
-  z-index: 5;
+  z-index: 20;
 }
 .m-addmenu button {
   display: grid;

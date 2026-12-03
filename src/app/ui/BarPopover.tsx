@@ -60,6 +60,7 @@ export function BarPopover(props: {
       </button>
       <div
         className="vb-pop-panel"
+        data-popover=""
         id={panelId}
         role="group"
         aria-label={props.panelLabel}

@@ -4583,6 +4583,16 @@ This is the *input* form: fields with defaults are optional here.
                       "type": "number",
                       "minimum": 0
                     }
+                  },
+                  "layers": {
+                    "description": "Editor: layered lines (voice id → the line it layers on); shown and edited as one row while they hit together. Playback ignores it.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": [
@@ -7891,6 +7901,16 @@ This is the *input* form: fields with defaults are optional here.
             "additionalProperties": {
               "type": "number",
               "minimum": 0
+            }
+          },
+          "layers": {
+            "description": "Editor: layered lines (voice id → the line it layers on); shown and edited as one row while they hit together. Playback ignores it.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
             }
           }
         },

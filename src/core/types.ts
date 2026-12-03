@@ -1394,6 +1394,12 @@ export interface DrumPart {
   bars: (string | null)[];
   /** Hit fall time per line (voice id → seconds), kept by Make drums. Absent: the kit piece's. */
   decay?: Record<VoiceId, Seconds>;
+  /**
+   * Editor: layered lines (voice id → the line it layers on), set by Make drums for a channel's
+   * lines that hit together. While they play the same cells the grid shows them as one row and
+   * edits both. Playback ignores it.
+   */
+  layers?: Record<VoiceId, VoiceId>;
 }
 
 /** One bar of drums: for each drum line, 16 sixteenth-note steps of hit levels (0 = rest). */

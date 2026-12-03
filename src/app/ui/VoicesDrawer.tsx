@@ -303,7 +303,7 @@ function VoiceRow({
           <GestureSlider
             value={voice.gain}
             min={0}
-            max={2}
+            max={Math.max(2, voice.gain)}
             step={0.01}
             label={`Gain of ${id}`}
             gestureLabel="Line gain"
@@ -583,7 +583,7 @@ function GroupHeader({ part, cols, grouped }: { part: string; cols: number; grou
                 <GestureSlider
                   value={gain ?? voices[0]?.gain ?? 1}
                   min={0}
-                  max={2}
+                  max={Math.max(2, ...voices.map((v) => v.gain))}
                   step={0.01}
                   label={`Gain of ${label}`}
                   gestureLabel="Channel gain"
