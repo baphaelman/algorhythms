@@ -2,7 +2,7 @@
 
 **PLAN.md is the spec.** Read the sections your task names before writing code. If you must deviate from it, record the deviation and the reason in `docs/build-log.md` and mention it in your final report. Never change PLAN.md yourself; the integrator owns it.
 
-**If you are the integrator,** read `docs/integrator-handoff.md` before doing anything else.
+**If you are the integrator,** read `docs/integrator-handoff.md` before doing anything else (the `/integrator` command does this).
 
 **Be concise:** in reports, build-log entries, commit messages and code comments. Say what matters, and skip the narration.
 
