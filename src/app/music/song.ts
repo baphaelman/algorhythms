@@ -1,4 +1,5 @@
 // Song settings (prototype v9 panel): title, mood (mode), key note, tempo and no tempo, length.
+import { newPiece } from '../../core/defaults';
 import type { Key, Piece, Seconds } from '../../core/types';
 import { apply, barSec, clamp, hasTempo, songEnd, type Music } from './context';
 import { scaleOfMood, tonicName, tonicPc, type MoodId } from './theory';
@@ -53,4 +54,26 @@ export const setEnd = (mu: Music, at: Seconds): Piece =>
 export function lengthOf(mu: Music): number {
   const e = songEnd(mu.piece, mu.score);
   return hasTempo(mu.piece) ? Math.round(e / barSec(mu.piece)) : e;
+}
+
+/**
+ * A new empty song (prototype v9): no lines, no moments, D major, 4/4 at 84 bpm and 8 bars, or
+ * no tempo and 24 s.
+ */
+export function emptySong(tempo: boolean, seed = 20261202, now?: string): Piece {
+  const p = newPiece({
+    seed,
+    title: 'Untitled',
+    poolSize: 1,
+    key: { tonic: 'D', scale: 'major' },
+    now,
+  });
+  p.voices = [];
+  p.moments = [];
+  p.timbres = {};
+  p.view = { ...p.view, meter: 4, colors: 'custom', window: 20 };
+  if (tempo) p.view.gridBpm = 84;
+  else delete p.view.gridBpm;
+  p.end = { ...p.end, at: tempo ? (60 / 84) * 4 * 8 : 24 };
+  return p;
 }

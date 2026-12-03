@@ -125,7 +125,7 @@ export function setTuneTimeline(m: TuneMoment, list: TimedNote[]): void {
   let t = list[0].t0;
   m.at = t;
   for (const n of list) {
-    if (n.t0 > t + 1e-6) notes.push({ rest: true, len: n.t0 - t });
+    if (n.t0 > t + 1e-3) notes.push({ rest: true, len: n.t0 - t });
     const len = Math.max(0.05, n.len - Math.max(0, t - n.t0));
     notes.push(n.pitch === undefined ? { rest: true, len } : { pitch: n.pitch, len });
     t = Math.max(t, n.t0) + len;
@@ -151,10 +151,12 @@ function layStrokeD(d: Draft, part: string, notes: TimedNote[]): string {
   const own = p.moments.filter(
     (m): m is TuneMoment => m.type === 'tune' && !m.copy && singlePart(p, m.target) === part,
   );
-  const hit = own.find((m) => m.at < z - 1e-6 && tuneEnd(m) > a + 1e-6);
+  const E = 1e-3; // times are stored to the millisecond
+  const hit = own.find((m) => m.at < z - E && tuneEnd(m) > a + E);
   if (hit) {
+    // notes before the stroke stay (cut where it starts), notes under it go, later ones stay
     const keep = timelineOf(d.score, hit)
-      .filter((n) => n.t0 + n.len <= a + 1e-6 || n.t0 >= z - 1e-6)
+      .filter((n) => n.t0 < a - E || n.t0 >= z - E)
       .map((n) => (n.t0 < a && n.t0 + n.len > a ? { ...n, len: a - n.t0 } : n));
     setTuneTimeline(hit, [...keep, ...notes]);
     return hit.id;

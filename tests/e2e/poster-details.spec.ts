@@ -200,7 +200,7 @@ test('Reset stays visible, resets to the default poster and undoes in one step',
     el.scrollTop = el.scrollHeight;
   });
   await expect(page.getByTestId('poster-savebar')).toBeInViewport();
-  await expect(page.getByTestId('ws-bar').getByTestId('poster-revert')).toHaveCount(0);
+  await expect(page.locator('.transport').getByTestId('poster-revert')).toHaveCount(0);
   const full = page.getByTestId('poster-full-revert');
   await expect(full).toBeInViewport();
   await full.click();

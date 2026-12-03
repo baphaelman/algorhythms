@@ -21,14 +21,12 @@ import {
   patch,
   previewStats,
   startExport,
-  switchMode,
   useExportUi,
   useRuntime,
   videoContext,
   type Runtime,
 } from './export-state';
 import {
-  ExportModeSwitch,
   HudOverlay,
   LookPanel,
   PosterSizeFields,
@@ -41,7 +39,7 @@ import { RowsGroup } from './RowsOrganize';
 import { usePictures } from '../poster-picture';
 import { useQrCodes } from '../poster-qr';
 import { useFocusRescue } from './focus-rescue';
-import { useExportSurface, workspaceEscape } from '../export-surface';
+import { workspaceEscape } from '../export-surface';
 import { setLayersOpen, useWorkspace } from '../poster-workspace';
 import { pageRect, visibleRegion } from '../artboard-view';
 import { useArtboardZoom, ZoomReadout } from './ArtboardZoom';
@@ -57,7 +55,6 @@ import {
 import { lastEntry, undo, useEditor } from '../editor/history';
 import type { ExportForm } from '../export-options';
 import { usePlayer } from '../store';
-import { Scrubber } from './Transport';
 import {
   ArtboardOverlay,
   disarmTextTool,
@@ -72,6 +69,7 @@ import {
 import { GradientHandles } from './GradientHandles';
 import { DetailsButton, DetailsPanel } from './PosterDetails';
 import type { DetailsId } from '../poster-details';
+import { PosterStrip } from './WorkspaceStrips';
 import './workspace.css';
 
 /** Back to the editor; focus returns to the menu button (where Export was chosen). */
@@ -79,35 +77,6 @@ export function backToMusic(): void {
   closeSurface();
   requestAnimationFrame(() =>
     document.querySelector<HTMLElement>('[data-testid="menu-button"]')?.focus(),
-  );
-}
-
-/**
- * The workspace's top bar items (in the transport, after Play): Back to music, Poster | Video
- * (the workspace switches in place) and, in Poster, the position slider.
- */
-export function WorkspaceBar() {
-  const surface = useExportSurface((s) => s.surface);
-  const bar = useRef<HTMLDivElement>(null);
-  // Opening the workspace puts focus on its mode (the first control after Back).
-  useEffect(() => {
-    bar.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
-  }, []);
-  return (
-    <div
-      className="ws-bar"
-      data-testid="ws-bar"
-      role="group"
-      aria-label="Export workspace"
-      ref={bar}
-    >
-      <button type="button" className="ws-back" data-testid="back-to-music" onClick={backToMusic}>
-        ← Back to music
-      </button>
-      <ExportModeSwitch value={surface === 'video' ? 'video' : 'poster'} onChange={switchMode} />
-      {/* Poster's playtime bar (the Video workspace has its timeline). */}
-      {surface === 'poster' && <Scrubber testId="poster-scrubber" className="scrub ws-scrub" />}
-    </div>
   );
 }
 
@@ -561,6 +530,9 @@ export function PosterWorkspace() {
       data-testid="poster-workspace"
     >
       <Artboard form={form} runtime={runtime} />
+      <div className="ws-strip">
+        <PosterStrip />
+      </div>
       <aside className="ws-side export-panel" aria-label="Poster options">
         <SelectionPanel>
           <PosterOptions form={form} disabled={running} />

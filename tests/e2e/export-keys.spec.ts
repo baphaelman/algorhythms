@@ -75,13 +75,14 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     await page.keyboard.press(TAB);
   }
   await page.keyboard.press('Enter');
-  // The poster workspace opens on Poster | Video; the arrow picks Video (the dialog, until M15).
+  // The poster workspace opens on MUSIC / POSTER / VIDEO; the arrow and Enter pick Video.
   await expect(workspace(page)).toBeVisible();
-  await expect.poll(async () => (await focused(page)).id).toBe('export-mode');
+  await expect.poll(async () => (await focused(page)).id).toBe('screen-poster');
   await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeVisible();
-  await expect.poll(async () => (await focused(page)).id).toBe('export-mode');
-  await expect(page.getByTestId('export-mode').getByLabel('Video')).toBeChecked();
+  await expect.poll(async () => (await focused(page)).id).toBe('screen-video');
+  await expect(page.getByTestId('screen-video')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('export-codec')).not.toHaveText(/Checking/, { timeout: 20_000 });
   // Open the collapsible groups by keys, so every control is a stop.
   for (const id of ['look-hud-button']) {
@@ -89,8 +90,8 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     await page.keyboard.press('Enter');
     await expect(page.getByTestId(id)).toHaveAttribute('aria-expanded', 'true');
   }
-  // From Poster | Video (in the top bar), Tab enters the workspace.
-  await page.getByTestId('export-mode').getByLabel('Video').focus();
+  // From MUSIC / POSTER / VIDEO (in the top bar), Tab enters the workspace.
+  await page.getByTestId('screen-video').focus();
   const inside = () =>
     page.evaluate(() => {
       const d = document.querySelector('[data-testid=video-workspace]')!;
@@ -582,11 +583,11 @@ test('the poster workspace by keyboard alone: order, visible focus, Escape back 
   }
   await page.keyboard.press('Enter');
   await expect(workspace(page)).toBeVisible();
-  await expect.poll(async () => (await focused(page)).id).toBe('export-mode');
+  await expect.poll(async () => (await focused(page)).id).toBe('screen-poster');
   await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-draws', /\d+/);
-  // Shift+Tab reaches Back to music, before the mode.
+  // Shift+Tab reaches MUSIC, before POSTER.
   await page.keyboard.press(`Shift+${TAB}`);
-  await expect.poll(async () => (await focused(page)).id).toBe('back-to-music');
+  await expect.poll(async () => (await focused(page)).id).toBe('screen-music');
   await page.keyboard.press(TAB);
   await page.getByTestId('look-hud-button').focus();
   await page.keyboard.press('Enter');

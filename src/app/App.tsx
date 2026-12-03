@@ -11,7 +11,7 @@ import { startPlayer } from './store';
 import { ComposePanel } from './ui/ComposePanel';
 import { ComposeSetup } from './ui/ComposeSetup';
 import { AudioDialog } from './ui/AudioDialog';
-import { PosterWorkspace, WorkspaceBar } from './ui/PosterWorkspace';
+import { PosterWorkspace } from './ui/PosterWorkspace';
 import { VideoWorkspace } from './ui/VideoWorkspace';
 import { startPosterSync } from './poster-sync';
 import { startVideoSync } from './video-sync';
@@ -134,7 +134,7 @@ export function App() {
       data-mode={poster ? surface : undefined}
       data-watch={watch || undefined}
     >
-      <Transport history={poster ? <WorkspaceBar /> : wide && <UndoRedo />}>
+      <Transport history={wide && <UndoRedo />}>
         <Menu />
       </Transport>
       <ComposeSetup />
