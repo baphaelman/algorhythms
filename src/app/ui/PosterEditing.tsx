@@ -970,7 +970,7 @@ function BoxFields({ frame, onBox }: { frame: Rect; onBox: (r: Rect) => void }) 
   // The frame comes from the layout, which catches up a frame after an edit: a second field
   // committed before then builds on the first one's box, not on the frame it last showed.
   const pending = useRef<{ from: Rect; box: Rect } | null>(null);
-  const set = (k: keyof Rect) => (v: number) => {
+  const set = (k: keyof Rect, v: number): void => {
     if ((k === 'w' || k === 'h') && !(v >= 1)) return;
     const p = pending.current;
     const stale =
@@ -985,10 +985,10 @@ function BoxFields({ frame, onBox }: { frame: Rect; onBox: (r: Rect) => void }) 
   };
   return (
     <div className="ws-box-fields" role="group" aria-label="Position and size (px)">
-      <NumField label="X" value={frame.x} testId="sel-x" onCommit={set('x')} />
-      <NumField label="Y" value={frame.y} testId="sel-y" onCommit={set('y')} />
-      <NumField label="W" value={frame.w} testId="sel-w" onCommit={set('w')} />
-      <NumField label="H" value={frame.h} testId="sel-h" onCommit={set('h')} />
+      <NumField label="X" value={frame.x} testId="sel-x" onCommit={(v) => set('x', v)} />
+      <NumField label="Y" value={frame.y} testId="sel-y" onCommit={(v) => set('y', v)} />
+      <NumField label="W" value={frame.w} testId="sel-w" onCommit={(v) => set('w', v)} />
+      <NumField label="H" value={frame.h} testId="sel-h" onCommit={(v) => set('h', v)} />
     </div>
   );
 }
