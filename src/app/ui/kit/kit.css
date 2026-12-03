@@ -160,10 +160,11 @@
   color: var(--ink-2);
 }
 
-/* Number with slider: a hairline track, a square accent thumb, the exact value to its right. */
+/* Number with slider: a hairline track, a square accent thumb, the exact value to its right
+   (the value column widens for a unit, so "0.13 beats" never clips). */
 .kit-exact-ctl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, max-content);
   gap: 6px;
   align-items: center;
 }
@@ -217,7 +218,9 @@
 }
 
 .kit-exact input {
-  width: 100%;
+  /* six characters of value; grows to fill a wider column */
+  flex: 1 0 auto;
+  width: calc(6ch + 14px);
   min-width: 0;
   box-sizing: border-box;
   padding: 5px 6px;

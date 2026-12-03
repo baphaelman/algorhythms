@@ -219,7 +219,7 @@ test('Draw: clicks place one note each, never joined, even on a handle; ⌘+ zoo
   expect(first.len).toBeLessThan(0.5 * BEAT - 1e-3);
 });
 
-test('Draw shows the channel’s whole range and holds it; the score scrolls up and down', async ({
+test('Draw shows the channel’s whole range and holds it; the score never scrolls up or down', async ({
   page,
 }) => {
   await newSong(page, ['pad', 'lead']);
@@ -238,34 +238,27 @@ test('Draw shows the channel’s whole range and holds it; the score scrolls up 
   await clickAt(page, 0.2, 90);
   expect(notesOn(await piece(page), 'Lead')).toEqual([[0, 90]]);
   expect((await M(page, (m) => m.layout())).pitch).toEqual(drawn);
-  // a vertical scroll over the score moves the pitches; Shift scrolls in time
+  // the board never moves vertically: a vertical scroll over the score pans time, the pitches hold
   const sc = (await M(page, (m) => m.layout())).score;
   const rb = await M(page, (m) => m.rect());
-  await page.mouse.move(rb.x + sc.x + sc.w / 2, rb.y + sc.y + sc.h / 2);
-  await page.mouse.wheel(0, 120);
-  await settle(page);
-  const down = (await M(page, (m) => m.layout())).pitch!;
-  expect(down[0]).toBeLessThan(drawn[0] - 1);
-  expect(down[1] - down[0]).toBeCloseTo(drawn[1] - drawn[0], 3);
   await page.keyboard.press(`${MOD}+=`);
   await settle(page);
   const s0 = (await M(page, (m) => m.cam())).start;
-  await page.keyboard.down('Shift');
+  await page.mouse.move(rb.x + sc.x + sc.w / 2, rb.y + sc.y + sc.h / 2);
   await page.mouse.wheel(0, 200);
-  await page.keyboard.up('Shift');
   await settle(page);
   expect((await M(page, (m) => m.cam())).start).not.toBeCloseTo(s0, 3);
-  expect((await M(page, (m) => m.layout())).pitch![0]).toBeCloseTo(down[0], 3);
-  // in Select, drag the octave guides down: higher notes come into view
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(drawn);
+  // in Select, a drag at the score's left edge moves nothing vertically either
   await page.keyboard.press('v');
   await settle(page);
-  const r = await M(page, (m) => m.rect());
-  await page.mouse.move(r.x + sc.x + 6, r.y + sc.y + 100);
+  const fitted = (await M(page, (m) => m.layout())).pitch!;
+  await page.mouse.move(rb.x + sc.x + 6, rb.y + sc.y + 100);
   await page.mouse.down();
-  await page.mouse.move(r.x + sc.x + 6, r.y + sc.y + 220, { steps: 6 });
+  await page.mouse.move(rb.x + sc.x + 6, rb.y + sc.y + 220, { steps: 6 });
   await page.mouse.up();
   await settle(page);
-  expect((await M(page, (m) => m.layout())).pitch![1]).toBeGreaterThan(down[1] + 3);
+  expect((await M(page, (m) => m.layout())).pitch).toEqual(fitted);
   expect(notesOn(await piece(page), 'Lead')).toHaveLength(1);
   // ⌘0 goes back to the lines that sound (the F♯6 now among them); Draw again shows the range
   await page.keyboard.press(`${MOD}+0`);

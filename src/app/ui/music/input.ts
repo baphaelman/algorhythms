@@ -47,7 +47,6 @@ import {
   selectMusic,
   setCam,
   setDraw,
-  setPitchView,
   setTool,
   togglePanel,
   type MusicSel,
@@ -136,10 +135,9 @@ export function zoomStep(dir: 1 | -1): void {
   const x = zoomAnchor();
   viewAt(camT(x) - (x - B.G) * spp(w), w);
 }
-/** FIT (⌘0): the whole song; pressed again, back to the last window. Either way the pitches reset. */
+/** FIT (⌘0): the whole song; pressed again, back to the last window. */
 export function zoomFit(): void {
   const cam = useMusic.getState().cam;
-  setPitchView(null);
   if (!cam.fit) {
     setCam({ ...cam, fit: true, last: camView().window, start: camView().start });
     return;
@@ -149,22 +147,6 @@ export function zoomFit(): void {
   if (w === null) return;
   setCam({ fit: false, window: w, start: clamp(cam.start, 0, D - w), last: w });
 }
-/** Scrolls the score's pitches by d semitones (up: higher notes come into view). */
-export function panPitch(d: number): void {
-  const v = B.view;
-  if (!v) return;
-  const [lo0, hi0] = useMusic.getState().pitchView ?? [v.pLo, v.pHi];
-  const span = hi0 - lo0;
-  const lo = clamp(lo0 + d, 0, 127 - span);
-  setPitchView([lo, lo + span]);
-}
-/** Semitones per board pixel on the score. */
-function semisPerPx(): number {
-  const v = B.view;
-  if (!v) return 0;
-  return (v.pHi - v.pLo) / Math.max(1, v.height - v.padT - v.padB);
-}
-
 const playing = (): boolean => usePlayer.getState().transport.status === 'playing';
 
 /** Plays a selection's sound while stopped: a moment's resulting notes, or a note's pitch. */
@@ -615,19 +597,6 @@ export function attachBoardInput(
             const last =
               mo?.type === 'pulse' ? pulseBars(usePlayer.getState().piece, mo) - 1 : d.bar;
             pick(clamp(Math.floor((T(q.x) - t0) / bs), 0, last));
-          },
-          () => undefined,
-        );
-        return;
-      }
-      case 'guides': {
-        // drag the octave guides: the notes follow the pointer up or down
-        let y0 = p.y;
-        capture(
-          e,
-          (q) => {
-            panPitch((q.y - y0) * semisPerPx());
-            y0 = q.y;
           },
           () => undefined,
         );
@@ -1110,15 +1079,8 @@ export function attachBoardInput(
       zoom(Math.exp(-e.deltaY * 0.004), p.x);
       return;
     }
-    // over the score a vertical scroll moves the pitches (Shift, or a sideways scroll: time)
-    const sc = B.score;
-    const onScore = p.x >= sc.x && p.x <= sc.x + sc.w && p.y >= sc.y && p.y <= sc.y + sc.h;
+    // the board never moves vertically (owner, 2026-12-03): any scroll pans time
     const vertical = Math.abs(e.deltaY) >= Math.abs(e.deltaX);
-    if (onScore && vertical && !e.shiftKey) {
-      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? sc.h : 1;
-      panPitch(-e.deltaY * k * semisPerPx());
-      return;
-    }
     const cam = useMusic.getState().cam;
     if (cam.fit) return;
     const d = vertical ? e.deltaY : e.deltaX;

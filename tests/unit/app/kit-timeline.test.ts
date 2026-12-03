@@ -33,6 +33,12 @@ describe('kit: exact field', () => {
     expect(formatExact(2)).toBe('2');
     expect(formatExact(-1.25)).toBe('−1.25');
     expect(formatExact(-0.0001)).toBe('0');
+    // whole numbers keep their zeros (S1: a range of 40 showed "4")
+    expect(formatExact(40, 0)).toBe('40');
+    expect(formatExact(100, 0)).toBe('100');
+    expect(formatExact(0, 0)).toBe('0');
+    expect(formatExact(10, 2)).toBe('10');
+    expect(formatExact(10.5, 2)).toBe('10.5');
   });
   it('parses, clamps and snaps to the step', () => {
     expect(parseExact('0,3', 0, 1, 0.1)).toBe(0.3);

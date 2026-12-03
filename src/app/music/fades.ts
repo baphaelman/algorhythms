@@ -1,6 +1,6 @@
 // Phase 2 L1: a melody's fades (in, out, ring) and a channel's entry and exit (Volume points).
 import { pieceFades } from '../../core/compiler/fades';
-import { isStruck, timbreNamed } from '../../core/timbres';
+import { ringsOut, timbreNamed } from '../../core/timbres';
 import type { LevelMoment, Piece, Seconds, TuneMoment } from '../../core/types';
 import {
   apply,
@@ -66,10 +66,10 @@ export const setTuneFades = (mu: Music, id: string, f: Partial<Record<FadeKey, S
     }
   });
 
-/** Whether a channel's first line sounds struck (bells, plucks): its melodies ring. */
+/** Whether a channel's first line sounds struck and dies away (bells, plucks): its melodies ring. */
 export function struckChannel(p: Piece, part: string): boolean {
   const v = partVoices(p, part)[0];
-  return !!v && isStruck(timbreNamed(v.timbre, p.timbres));
+  return !!v && ringsOut(timbreNamed(v.timbre, p.timbres));
 }
 
 // ------------------------------------------------------------------ entry and exit

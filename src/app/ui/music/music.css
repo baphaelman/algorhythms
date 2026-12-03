@@ -721,6 +721,10 @@
 }
 
 /* D: panels for channels, melodies, rows, spans and beats */
+.m-stepper .kit-exact-ctl,
+.m-stepper .kit-exact {
+  flex: 1;
+}
 .m-stepper .kit-exact-ctl {
   border-block: 1px solid var(--rule);
   height: 26px;
@@ -737,6 +741,14 @@
   padding: 0;
   width: 100%;
   min-width: 0;
+}
+/* a name wraps and grows to its text (NameField) */
+.m-name-in {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: inherit;
 }
 .m-title-in:hover,
 .m-title-in:focus {
