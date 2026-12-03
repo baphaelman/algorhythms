@@ -222,7 +222,15 @@ test('PNG and SVG downloads: defaults are EXPORT_LOOK, no HUD; size and transpar
     title: true,
     transparent: false,
   });
-  expect(req.options.look).toEqual({ ...EXPORT_LOOK, theme: 'light', hud: [], hudLayout: {} });
+  // The Look form's playhead defaults to off (the video look, V-B); a poster never draws one
+  // (posterStyle sets playhead false), so the picture is EXPORT_LOOK's.
+  expect(req.options.look).toEqual({
+    ...EXPORT_LOOK,
+    playhead: false,
+    theme: 'light',
+    hud: [],
+    hudLayout: {},
+  });
   const img = await decodePng(page, png.bytes);
   expect(img).toMatchObject({ width: 3840, height: 2160, cornerAlpha: 255 });
 

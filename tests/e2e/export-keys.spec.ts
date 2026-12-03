@@ -7,6 +7,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { withoutLook } from './app-hook';
+import { setSwitch } from './export-diag';
 import {
   backToMusic,
   escapeOut,
@@ -84,6 +85,10 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
   await expect.poll(async () => (await focused(page)).id).toBe('screen-video');
   await expect(page.getByTestId('screen-video')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('export-codec')).not.toHaveText(/Checking/, { timeout: 20_000 });
+  // The Readout off by keys (V-B: on, it replaces the HUD readouts and their boxes).
+  await page.getByTestId('video-readout').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('video-readout')).not.toBeChecked();
   // Open the collapsible groups by keys, so every control is a stop.
   for (const id of ['look-hud-button']) {
     await page.getByTestId(id).focus();
@@ -156,6 +161,7 @@ test('the whole video dialog by keyboard alone: order, visible focus, Escape', a
     'export-section',
     'video-frame',
     'export-camera',
+    'video-readout',
     'look-future',
     'look-hud-button',
     'hud-formula',
@@ -394,6 +400,15 @@ test('every control by keyboard redraws the preview and keeps focus in the works
   });
   expect((await focused(page)).id).toMatch(/^look-pitch-/);
   await mode('Video');
+  // The HUD readouts draw (and their boxes show) with the Readout off (V-B).
+  await step(
+    'Readout off (Enter)',
+    async () => {
+      await at('video-readout');
+      await key('Enter');
+    },
+    'video-readout',
+  );
   await step(
     'HUD open',
     async () => {
@@ -739,6 +754,9 @@ test('poster controls by keyboard redraw the preview', async ({ page }) => {
 test('HUD boxes follow the frame when the size changes', async ({ page }) => {
   await load(page);
   await openDialog(page, 'Video (MP4)');
+  // The HUD readouts draw with the Readout off (V-B).
+  await setSwitch(page, 'video-readout', false);
+  await expect(page.getByTestId('hud-overlay').locator('.hud-box').first()).toBeVisible();
   const boxes = () =>
     page.evaluate(() => {
       const o = document.querySelector<HTMLElement>('[data-testid=hud-overlay]')!;

@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { openPoster, openVideoExport, showGroup, surface, switchMode } from './export-open';
-import { clickExportForDownload, guarded } from './export-diag';
+import { clickExportForDownload, guarded, setSwitch } from './export-diag';
 import { withoutLook } from './app-hook';
 import type * as ExportRun from '../../src/app/export-run';
 import type * as Poster from '../../src/app/poster-export';
@@ -218,6 +218,9 @@ test('a HUD layout made at 16:9 keeps each readout on its corner at 9:16 and 1:1
   await page.setViewportSize({ width: 1440, height: 900 });
   await load(page, 'tidewater-hymn');
   await openExport(page, 'Video (MP4)');
+  // The HUD readouts draw with the Readout off (V-B).
+  await setSwitch(page, 'video-readout', false);
+  await expect(page.getByTestId('hud-box-chord')).toBeVisible();
   const box = (item: string) =>
     page.evaluate((it) => {
       const o = document.querySelector<HTMLElement>('[data-testid=hud-overlay]')!;
