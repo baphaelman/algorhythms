@@ -39,10 +39,8 @@ import {
   deleteMoments,
   duplicateMoments,
   moveMoments,
-  setPieceKey,
-} from '../../../src/app/editor/actions';
-import { select, undo, useEditor } from '../../../src/app/editor/history';
-import { keepKeyCarry, moveKeyCarry, useKeyCarry } from '../../../src/app/editor/key-carry';
+} from '../../support/edit-actions';
+import { select, useEditor } from '../../../src/app/editor/history';
 import { copyMoments, moveMomentsBy, removeMoments } from '../../../src/app/editor/ops';
 import {
   PIECE_KEY_ID,
@@ -90,15 +88,9 @@ function base(): Piece {
 
 const piece = () => usePlayer.getState().piece;
 const byId = (id: string) => piece().moments.find((m) => m.id === id)!;
-const pitchesOf = (id: string) => {
-  const m = byId(id);
-  return m.type === 'chord' && m.notes.kind === 'pitches' ? m.notes.pitches : null;
-};
-const degLabel = (s: CompiledScore) => s.harmony?.find((h) => h.momentId === 'deg001')?.label;
 
 beforeEach(() => {
   loadPiece(base());
-  keepKeyCarry();
 });
 
 describe('piece key guards', () => {
@@ -142,38 +134,6 @@ describe('piece key guards', () => {
 });
 
 describe('editing the piece key', () => {
-  it('writes piece.key as one undo entry; degree chords follow', () => {
-    const p0 = piece();
-    expect(degLabel(usePlayer.getState().compiled)).toMatch(/^C/);
-    expect(setPieceKey({ tonic: 'D', scale: 'major' }, 'Change tonic')).toBe(true);
-    expect(piece().key).toEqual({ tonic: 'D', scale: 'major' });
-    expect(degLabel(compile(piece()))).toMatch(/^D/);
-    expect(useEditor.getState().undoLabel).toBe('Change tonic');
-    expect(setPieceKey({ tonic: 'D', scale: 'major' })).toBe(false);
-    undo();
-    expect(piece()).toBe(p0);
-  });
-
-  it('offers to carry fixed notes up to the first key change; Move joins the undo entry', () => {
-    const p0 = piece();
-    setPieceKey({ tonic: 'D', scale: 'major' }, 'Change tonic');
-    const prompt = useKeyCarry.getState().prompt;
-    expect(prompt?.keyId).toBe(PIECE_KEY_ID);
-    expect(prompt?.from).toEqual({ tonic: 'C', scale: 'major' });
-    expect(prompt?.until).toBe(10);
-    // pit001 holds fixed notes in the span; pit002 is after the key change.
-    expect(prompt?.ids).toContain('pit001');
-    expect(prompt?.ids).not.toContain('pit002');
-    expect(moveKeyCarry()).toBe(true);
-    expect(pitchesOf('pit001')).toEqual([50, 57, 62, 66]);
-    expect(pitchesOf('pit002')).toEqual([45, 52, 57, 60]);
-    expect(piece().moments.some((m) => m.id === PIECE_KEY_ID)).toBe(false);
-    expect(piece().key).toEqual({ tonic: 'D', scale: 'major' });
-    expect(useEditor.getState().undoLabel).toBe('Change tonic');
-    undo();
-    expect(piece()).toBe(p0);
-  });
-
   it('the span helpers see the piece key as a key moment first in compile order', () => {
     const p = piece();
     const aug = withPieceKeyMoment(p);

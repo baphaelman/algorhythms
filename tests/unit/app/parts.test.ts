@@ -28,7 +28,7 @@ vi.mock('../../../src/app/audio', () => {
 
 import { newPiece } from '../../../src/core/defaults';
 import type { Moment, Piece } from '../../../src/core/types';
-import { updateMoment } from '../../../src/app/editor/actions';
+import { updateMoment } from '../../support/edit-actions';
 import { edit, undo, useEditor } from '../../../src/app/editor/history';
 import {
   assignPart,

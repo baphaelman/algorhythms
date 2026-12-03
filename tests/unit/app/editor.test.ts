@@ -40,9 +40,8 @@ import {
   deleteMoments,
   duplicateMoments,
   moveMoments,
-  reroll,
   updateMoment,
-} from '../../../src/app/editor/actions';
+} from '../../support/edit-actions';
 import {
   HISTORY_CAP,
   beginGesture,
@@ -55,7 +54,7 @@ import {
   updateGesture,
   useEditor,
 } from '../../../src/app/editor/history';
-import { defaultMoment, withChordFill } from '../../../src/app/editor/new-moment';
+import { defaultMoment, withChordFill } from '../../support/new-moment';
 import { melodyLength } from '../../../src/app/editor/melody-fit';
 import { copyMoments, moveMomentsBy, newMomentIds } from '../../../src/app/editor/ops';
 import { loadPiece, usePlayer } from '../../../src/app/store';
@@ -172,16 +171,6 @@ describe('actions undo and redo', () => {
     });
     expect(byId.get(copies[1])).toMatchObject({ type: 'chord', at: 23, seed: 1234 });
     expect(byId.get(a)!.seed).toBeUndefined();
-  });
-
-  it('reroll sets a new explicit seed', () => {
-    const a = addMoment('walk', 1);
-    let seed: number | null = null;
-    roundTrip(() => {
-      seed = reroll(a);
-    });
-    expect(piece().moments[0].seed).toBe(seed);
-    expect(reroll('nope00')).toBeNull();
   });
 
   it('redo is cleared by a new edit; labels follow', () => {

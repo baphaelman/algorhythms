@@ -4,7 +4,7 @@
  * the inspector list's append, change, retime, remove and reorder helpers.
  */
 import { describe, expect, it } from 'vitest';
-import { defaultMoment, withChordFill } from '../../../src/app/editor/new-moment';
+import { defaultMoment, withChordFill } from '../../support/new-moment';
 import {
   appendProgressionChord,
   freezeProgression,

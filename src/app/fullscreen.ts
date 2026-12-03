@@ -5,7 +5,7 @@
  * F key. Each takes the document (or prototype) it reads, for tests; the defaults are the page's.
  */
 
-import { takesText } from './editor/shortcuts';
+import { takesText } from './dom';
 
 /** The parts of `document` fullscreen reads (standard and WebKit-prefixed). */
 export interface FsDoc {

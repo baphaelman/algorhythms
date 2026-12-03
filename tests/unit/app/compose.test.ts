@@ -80,7 +80,7 @@ import { composeDirected } from '../../../src/core/compose-directed';
 import { DEFAULT_ANSWERS, buildBrief, type ComposeAnswers } from '../../../src/app/compose-setup';
 import { MAX_PEN_SECONDS, composeTimeline, penAt, stepsAt } from '../../../src/app/compose-pace';
 import { composeView } from '../../../src/app/compose-view';
-import { updateMoment } from '../../../src/app/editor/actions';
+import { updateMoment } from '../../support/edit-actions';
 import { redo, undo, useEditor } from '../../../src/app/editor/history';
 import { camera, usePlayer } from '../../../src/app/store';
 

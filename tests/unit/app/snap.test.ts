@@ -1,7 +1,6 @@
 /** Snapping to note changes (PLAN.md §11.3 revision 7 "Snapping and bars"). */
 import { describe, expect, it } from 'vitest';
 import { momentArrivals } from '../../../src/app/editor/arrival-points';
-import { edgePitch, inRange } from '../../../src/app/editor/drag-edge';
 import {
   SNAP_PX,
   beatStep,
@@ -17,7 +16,6 @@ import {
 } from '../../../src/app/editor/snap';
 import { compile } from '../../../src/core/compiler/compile';
 import type { Moment, Piece } from '../../../src/core/types';
-import { yToPitch, type View } from '../../../src/render';
 import { piece } from '../core/compiler-fixtures';
 
 const make = (): Piece =>
@@ -111,23 +109,6 @@ describe('snap to note changes', () => {
     const ex = dotSnaps(s, p, sh).exclude!;
     expect(ex({ t: 3, momentId: 'sh', voice: sh.voice })).toBe(true);
     expect(ex({ t: 3, momentId: 'sh', voice: (sh.voice ?? 0) + 1 })).toBe(false);
-  });
-});
-
-describe('drag past the view edge', () => {
-  const view = { padT: 20, padB: 40, height: 300, pLo: 48, pHi: 72 } as View;
-
-  it('clamps the pointer to the plot area, so the pitch stops at the edge', () => {
-    expect(edgePitch(view, 1000)).toBe(48);
-    expect(edgePitch(view, -500)).toBe(72);
-    expect(edgePitch(view, 150)).toBeCloseTo(yToPitch(view, 150), 9);
-  });
-
-  it('clamps to the voice range without folding', () => {
-    expect(inRange(20, [36, 96])).toBe(36);
-    expect(inRange(100, [36, 96])).toBe(96);
-    expect(inRange(50.5, [36, 96])).toBe(50.5);
-    expect(inRange(200)).toBe(127);
   });
 });
 

@@ -3,7 +3,7 @@
  * from silence, and transitional moments that have no effect there.
  */
 import { describe, expect, it } from 'vitest';
-import { defaultMoment } from '../../../src/app/editor/new-moment';
+import { defaultMoment } from '../../support/new-moment';
 import { compile } from '../../../src/core/compiler/compile';
 import { createIncrementalCompiler } from '../../../src/core/compiler/incremental';
 import { newPiece } from '../../../src/core/defaults';

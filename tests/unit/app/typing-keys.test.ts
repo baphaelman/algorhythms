@@ -1,7 +1,6 @@
 /** Musical typing's key mapping and gating (PLAN.md §9 "Inputs", M7-b). */
 
 import { describe, expect, it } from 'vitest';
-import { editorKey } from '../../../src/app/editor/shortcuts';
 import {
   DEFAULT_OCTAVE,
   letterCode,
@@ -76,11 +75,9 @@ describe('musical typing: shortcut gating', () => {
         expect(typingAction(e, true), l).not.toBeNull();
       }
     }
-    // The palette letters are editor shortcuts with the mode off.
-    for (const l of ['C', 'T', 'M', 'L', 'S', 'K']) {
-      expect(editorKey(key(l)), l).not.toBeNull();
+    // With the mode off, letters are left to the editor.
+    for (const l of ['C', 'T', 'M', 'L', 'S', 'K'])
       expect(typingAction(key(l), false), l).toBeNull();
-    }
   });
 
   it('key repeat is taken but plays nothing', () => {

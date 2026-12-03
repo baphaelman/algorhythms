@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { PALETTE } from '../editor/shortcuts';
 import { newPieceNow, newVideoPieceNow, openLibrary, saveAsFile } from '../persist';
 import { OPEN_ACCEPT, openAnyFile } from '../file-drop';
 import { openCompose } from '../compose';
@@ -7,7 +6,6 @@ import { openAudioExport, openExport } from './export-state';
 import { openShare } from './ShareDialog';
 import { MOD_KEY } from '../platform';
 import { setColors, setHud, setTheme, usePlayer, type ThemePref } from '../store';
-import { setHoverSound, useHoverSound } from '../hover-sound';
 import './panel-look.css';
 
 const MOD = MOD_KEY;
@@ -16,7 +14,7 @@ const MOD = MOD_KEY;
  * The menu (phase 1 scope 6): actions only, one short list that fits a 1280×720 window (New,
  * Library, files, Share, Export, Export audio), then Help folded. The pieces are in the Library.
  * In the wide layout (phase 2) it also holds the old view bar's View options (theme, line colour,
- * HUD, hover sound), which the Music screen has no room for; the player layout keeps its bar.
+ * HUD), which the Music screen has no room for; the player layout keeps its bar.
  */
 export function Menu({ view = false }: { view?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -204,62 +202,7 @@ export function Menu({ view = false }: { view?: boolean }) {
           {view && <MenuView />}
           <details className="menu-help" data-testid="menu-help">
             <summary>Help</summary>
-            <h2>Playing</h2>
-            <dl className="shortcuts">
-              <dt>
-                <kbd>Space</kbd>
-              </dt>
-              <dd>Play or pause</dd>
-              <dt>
-                <kbd>←</kbd> <kbd>→</kbd>
-              </dt>
-              <dd>Move 5 s (Shift: 15 s)</dd>
-              <dt>
-                <kbd>−</kbd> <kbd>=</kbd>
-              </dt>
-              <dd>Widen or narrow the window</dd>
-              <dt>Drag</dt>
-              <dd>Pan while paused</dd>
-            </dl>
-            <h2>Editing</h2>
-            <dl className="shortcuts" data-testid="editor-shortcuts">
-              {PALETTE.filter((e) => e.key).map((e) => (
-                <Fragment key={e.type}>
-                  <dt>
-                    <kbd>{e.key}</kbd>
-                  </dt>
-                  <dd>Add a {e.name.toLowerCase()} at the pointer or the playhead</dd>
-                </Fragment>
-              ))}
-              <dt>
-                <kbd>N</kbd> + click, or double-click a line
-              </dt>
-              <dd>Add a note point there; drag up or down to change the note</dd>
-              <dt>
-                <kbd>▲</kbd> <kbd>▼</kbd>
-              </dt>
-              <dd>
-                Move the selected note point a scale step (Shift: an octave, also selected dots)
-              </dd>
-              <dt>Drag a dot</dt>
-              <dd>Move it in the key (Shift: by octaves; Alt: chromatic, off the grid)</dd>
-              <dt>
-                <kbd>Delete</kbd> <kbd>⌫</kbd>
-              </dt>
-              <dd>Delete the selected moments</dd>
-              <dt>
-                <kbd>Esc</kbd>
-              </dt>
-              <dd>Clear the selection</dd>
-              <dt>
-                <kbd>{MOD}</kbd> <kbd>Z</kbd>
-              </dt>
-              <dd>Undo</dd>
-              <dt>
-                <kbd>⇧</kbd> <kbd>{MOD}</kbd> <kbd>Z</kbd>
-              </dt>
-              <dd>Redo (also Ctrl+Y)</dd>
-            </dl>
+            {view ? <MusicHelp /> : <PlayerHelp />}
           </details>
         </div>
       )}
@@ -279,12 +222,11 @@ const THEMES: readonly (readonly [ThemePref, string])[] = [
   ['dark', 'Dark'],
 ];
 
-/** View options (were the view bar's "View ▾"): theme, line colour, HUD, hover sound. */
+/** View options (were the view bar's "View ▾"): theme, line colour, HUD. */
 function MenuView() {
   const colors = usePlayer((s) => s.view.colors);
   const hud = usePlayer((s) => s.view.hud);
   const theme = usePlayer((s) => s.view.theme);
-  const hoverSound = useHoverSound((s) => s.on);
   return (
     <div className="menu-view" role="group" aria-label="View" data-testid="view-options">
       <h2>View</h2>
@@ -331,17 +273,88 @@ function MenuView() {
           <span className="kit-led" aria-hidden="true" />
           HUD
         </button>
-        <button
-          type="button"
-          aria-pressed={hoverSound}
-          data-testid="hover-sound-toggle"
-          title="Hovering a choice plays what it would do (while stopped)"
-          onClick={() => setHoverSound(!hoverSound)}
-        >
-          <span className="kit-led" aria-hidden="true" />
-          Hover sound
-        </button>
       </div>
     </div>
+  );
+}
+
+/** One shortcut line: its keys (or words) and what it does. */
+type Shortcut = readonly [keys: readonly string[] | string, does: string];
+
+function Shortcuts({ list, testId }: { list: readonly Shortcut[]; testId?: string }) {
+  return (
+    <dl className="shortcuts" data-testid={testId}>
+      {list.map(([keys, does]) => (
+        <Fragment key={does}>
+          <dt>
+            {typeof keys === 'string'
+              ? keys
+              : keys.map((k, i) => (
+                  <Fragment key={k}>
+                    {i > 0 && ' '}
+                    <kbd>{k}</kbd>
+                  </Fragment>
+                ))}
+          </dt>
+          <dd>{does}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+const UNDO: readonly Shortcut[] = [
+  [[MOD, 'Z'], 'Undo'],
+  [['⇧', MOD, 'Z'], 'Redo (also Ctrl+Y)'],
+];
+
+/** The player's keys (narrow screens). */
+function PlayerHelp() {
+  return (
+    <>
+      <h2>Playing</h2>
+      <Shortcuts
+        list={[
+          [['Space'], 'Play or pause'],
+          [['←', '→'], 'Move 5 s (Shift: 15 s)'],
+          [['−', '='], 'Widen or narrow the window'],
+          ['Drag', 'Pan while paused'],
+        ]}
+      />
+    </>
+  );
+}
+
+/** The Music screen's keys and gestures (ui/music/input.ts). */
+function MusicHelp() {
+  return (
+    <>
+      <h2>Playing</h2>
+      <Shortcuts list={[[['Space'], 'Play or pause']]} />
+      <h2>The board</h2>
+      <Shortcuts
+        testId="editor-shortcuts"
+        list={[
+          ['Click a line', 'Pick that note (stopped: hear it)'],
+          ['Click a chord block', 'Pick the chord; drag it to move it (Alt: no snapping)'],
+          ['+ on a strip', 'Add the next chord'],
+          ['Click or drag the ruler', 'Move the playhead, or select a span (Shift: extend it)'],
+          ['Double-click the sections band', 'Name a section'],
+          [['Tab'], 'Into the board (and on to the panel)'],
+          [['←', '→'], 'The previous or next chord on a strip, or note on a line'],
+          [['↑', '↓'], 'The strip or line above or below'],
+          [['Enter'], 'Select it'],
+          [['Delete', '⌫'], 'Delete the selection (a chord’s note: one line fewer)'],
+          [['Esc'], 'Up a level: note → chord or melody → channel → song'],
+          [['↑', '↓'], 'On a melody’s note: a step in the key (Shift: an octave)'],
+          [['D'], 'Draw melodies (Shift: any semitone; Alt: erase); V or Esc: Select'],
+          [['1', '–', '5'], 'Draw’s note length'],
+          [[MOD, 'D'], 'Repeat the selected span (C copy, V paste)'],
+          [[MOD, '+'], 'Zoom in (− out, 0 the whole song); scroll pans'],
+          [['\\'], 'Show or hide the panel'],
+          ...UNDO,
+        ]}
+      />
+    </>
   );
 }

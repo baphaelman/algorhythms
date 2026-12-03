@@ -7,8 +7,11 @@
  * `end.at` (`withEnd`); an edit that changes `end.at` itself is left alone.
  */
 
-import type { Moment, Piece, Seconds } from '../../core/types';
-import { estimateSpan } from './lane';
+import { glides, landing, momentGlide } from '../../core/compiler/glide';
+import { progressionEnd } from '../../core/moments/progression';
+import { hasShiftSeq, shiftSeqEnd } from '../../core/moments/shift';
+import type { Glide, Moment, Piece, Seconds } from '../../core/types';
+import { tuneEnd } from './tune';
 
 /** Silence kept after a moment that extends the end (as the compiler's END_TAIL). */
 export const MIN_TAIL: Seconds = 4;
@@ -16,6 +19,39 @@ export const MIN_TAIL: Seconds = 4;
 export const MIN_END: Seconds = 0.25;
 
 const round3 = (t: Seconds): Seconds => Math.round(t * 1000) / 1000;
+
+/**
+ * A span estimate from the piece alone (for moments the compiled score has no span for). A moment
+ * that lands at its marker (revision 9) ends at `at` and starts at the compiler's lead-in
+ * (`landing`: `at` − length − stagger, clamped at 0).
+ */
+export function estimateSpan(m: Moment, defaults: Glide): [Seconds, Seconds] {
+  if (m.type === 'walk' || m.type === 'pulse') return [m.at, Math.max(m.at, m.until)];
+  if (m.type === 'tune') {
+    // Its notes' span; with land the first note's glide leads in before `at`.
+    const g = momentGlide(defaults, m);
+    const start = g.land === true ? landing(m.at, g).start : m.at;
+    return [start, Math.max(m.at, tuneEnd(m))];
+  }
+  if (m.type === 'progression' || (m.type === 'shift' && hasShiftSeq(m))) {
+    // Its chords' (steps') span; with land the first one's glide leads in before `at`.
+    const g = momentGlide(defaults, m);
+    const start = g.land === true ? landing(m.at, g).start : m.at;
+    const end = m.type === 'progression' ? progressionEnd(m) : shiftSeqEnd(m);
+    return [start, Math.max(m.at, end)];
+  }
+  if (m.type === 'level') return [m.at, m.at + Math.max(0, m.over)];
+  if (m.type === 'timbre') return [m.at, m.at + Math.max(0, m.fade)];
+  if (m.type === 'key') return [m.at, m.at];
+  const g: Glide = { ...defaults, ...m.glide };
+  if (g.land === true && glides(m)) {
+    return [
+      landing(m.at, { ...g, length: Math.max(0, g.length), stagger: Math.max(0, g.stagger) }).start,
+      m.at,
+    ];
+  }
+  return [m.at, m.at + Math.max(0, g.stagger) + Math.max(0, g.length)];
+}
 
 /** The latest time `m` is estimated to act at: its span, per-voice arrivals, a note's return. */
 export function momentReach(m: Moment, piece: Piece): Seconds {

@@ -1,5 +1,6 @@
 /**
- * The score animation loop (PLAN.md §11.3a): one `requestAnimationFrame` loop that reads the store
+ * The player's score animation loop (PLAN.md §11.3a; layouts under 900 px, the Music screen has
+ * its own): one `requestAnimationFrame` loop that reads the store
  * and `currentTime()` directly, applies the follow mode to the camera (§10), draws the canvas with
  * `drawScore`, runs the ghost tween, and writes the time readout, scrubber and key/voice status by direct DOM writes. React
  * is never on this path.
@@ -12,8 +13,6 @@ import { activeAt, keyAt } from '../core/query';
 import type { CompiledScore, MomentId, Piece, Seconds } from '../core/types';
 import {
   DEFAULT_FUTURE_OPACITY,
-  cameraAt,
-  cameraScore,
   clampStart,
   drawLiveLines,
   clampWindow,
@@ -34,12 +33,10 @@ import {
 import { composeView } from './compose-view';
 import { live, writeText } from './dom';
 import { useEditor } from './editor/history';
-import { PIANO_WIDTH } from './editor/piano';
 import { hoverPointer } from './hover';
 import { lineHighlight } from './line-highlight';
 import { live as liveEngine } from './live';
 import { LiveTrailBuffer } from './live-trail';
-import { previewState, type PreviewGhost } from './preview';
 import { camera, cameraOf, currentTime, usePlayer } from './store';
 
 /** Duration of the future-ghost fade, ms (the prototype's 900). */
@@ -64,8 +61,6 @@ export const frameStats = {
   aspect: 16 / 9,
   /** Opacity of the future lines as of the last frame. */
   ghost: 1,
-  /** The last drawn frame showed a moment preview's ghost lines (from this time; NaN: none). */
-  preview: NaN,
   /** The whole line highlighted in the last drawn frame (`lineHighlight`; -1: none). */
   highlightVoice: -1,
   /** Live samples drawn in the last drawn frame (0: no live lines). */
@@ -78,16 +73,6 @@ export const frameStats = {
     this.drawn = 0;
   },
 };
-
-/** Called every frame with the score view's camera (for DOM overlays such as the moment lane). */
-export type FrameListener = (view: View, compiled: CompiledScore) => void;
-const frameListeners = new Set<FrameListener>();
-
-/** Subscribes to every frame's camera; returns the unsubscribe function. */
-export function onScoreFrame(fn: FrameListener): () => void {
-  frameListeners.add(fn);
-  return () => frameListeners.delete(fn);
-}
 
 interface Tween {
   value: number;
@@ -111,7 +96,7 @@ function labelsOf(piece: Piece): MomentLabels {
   return out;
 }
 
-/** Marker times: `moment.at`, so canvas markers sit where the lane puts them. */
+/** Marker times: `moment.at`. */
 function timesOf(piece: Piece): MomentTimes {
   const out: Record<MomentId, Seconds> = {};
   for (const m of piece.moments) out[m.id] = m.at;
@@ -157,11 +142,7 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
   let lineSet: ReadonlySet<number> | undefined;
   let hoverVersion = -1;
   let lastTip = '';
-  let domHead = false;
   let lastPitch: [number, number] | null = null;
-  let lastPreview: PreviewGhost | null = null;
-  /** The editor's hovered line, for its dotted trace when silent (revision 9). */
-  let traceVoice = -1;
   /** Live mode's lines (§9): sampled every frame while live, drawn over the veiled score. */
   const trail = new LiveTrailBuffer();
   let wasLive = false;
@@ -276,19 +257,6 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
       dirty = true;
     }
 
-    // A moment preview's ghost lines (./preview.ts).
-    const preview = previewState.ghost;
-    if (preview !== lastPreview) {
-      lastPreview = preview;
-      dirty = true;
-    }
-
-    // The editor layout's DOM playhead replaces the canvas one (§10 Drawing rules 5).
-    if ((live.playhead !== null) !== domHead) {
-      domHead = live.playhead !== null;
-      dirty = true;
-    }
-
     // Live: a new trail per session; while live every frame samples and redraws.
     const liveOn = liveEngine.active;
     if (liveOn !== wasLive) {
@@ -327,13 +295,7 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
           // A line pointed at from the inspector replaces the selection's highlight.
           highlight: lineSet ? undefined : highlight,
           highlightVoices: lineSet,
-          playhead: !domHead,
-          traces: domHead,
-          traceVoice: domHead && traceVoice >= 0 ? traceVoice : undefined,
-          // The bar grid in the editor layout (the one with the DOM playhead).
-          bars: domHead ? { bpm: piece.view.gridBpm, meter: piece.view.meter } : undefined,
-          axisInset: domHead ? PIANO_WIDTH : 0,
-          preview: preview ?? undefined,
+          playhead: true,
           reveal,
         };
         lastView = drawScore(g, compiled, cam, style, t, { width, height }, dpr);
@@ -342,7 +304,6 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
         frameStats.view = lastView;
         frameStats.drawn++;
         frameStats.highlightVoice = lastLine;
-        frameStats.preview = preview ? preview.from : NaN;
         drew = true;
       }
     }
@@ -359,15 +320,9 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
               hoverPointer.y,
               undefined,
               ghost.value > 0.05,
-              !domHead,
+              true,
             )
           : null;
-      // The hovered line's dotted trace (editor): redraw when it changes.
-      const hv = domHead && hit ? hit.voice : -1;
-      if (hv !== traceVoice) {
-        traceVoice = hv;
-        dirty = true;
-      }
       const text = hit ? hoverLabel(compiled, hit, piece.voices[hit.voice]?.name) : '';
       if (text !== lastTip) {
         lastTip = text;
@@ -405,12 +360,6 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
         `${keyName(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} lines`,
       );
     }
-    // The DOM layers that follow the camera (ruler, lanes, playhead, …).
-    if (frameListeners.size > 0 && width > 0 && height > 0) {
-      const v = cameraAt(cameraScore(compiled), cam, t, { width, height }, view.hud);
-      for (const fn of frameListeners) fn(v, compiled);
-    }
-
     if (frameStats.enabled) {
       frameStats.work.push(performance.now() - w0);
       if (lastFrame > 0) frameStats.interval.push(now - lastFrame);

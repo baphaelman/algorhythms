@@ -6,7 +6,6 @@ import { newPiece } from '../../../src/core/defaults';
 import { activeAt, pitchAt } from '../../../src/core/query';
 import { parsePiece, serializePiece } from '../../../src/core/schema';
 import type { ChordMoment, Moment, Piece, PulseMoment } from '../../../src/core/types';
-import { newBlock, rowForKey, ROW_PALETTE } from '../../../src/app/editor/row-palette';
 import {
   FLOAT_GLIDE,
   PIECE_KEY,
@@ -375,33 +374,6 @@ describe('textures', () => {
     expect(setTexture(wander, 'hold', p)).toBeNull();
     for (const t of [arp, pulse, wander])
       expect(errors({ ...p, moments: [...p.moments, t] })).toEqual([]);
-  });
-});
-
-describe('palette', () => {
-  it('six rows, letters, and a default block per row that compiles', () => {
-    expect(ROW_PALETTE.map((e) => e.name)).toEqual([
-      'Chord',
-      'Texture',
-      'Melody',
-      'Level',
-      'Sound',
-      'Key',
-    ]);
-    const none = { metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
-    expect(rowForKey({ ...none, key: 't' })).toBe('texture');
-    expect(rowForKey({ ...none, key: 'u' })).toBeNull();
-    const p = base([chord('aaaaaa', 0, 'C', { count: 3 })]);
-    const s = compile(p);
-    for (const [i, e] of ROW_PALETTE.entries()) {
-      const m = newBlock(e.row, 4, `new00${i}`, p, s);
-      expect(rowOf(m.type)).toBe(e.row);
-      expect(errors({ ...p, moments: [...p.moments, m] })).toEqual([]);
-    }
-    const c = newBlock('chords', 4, 'zzzzzz', p, s, () => ({ kind: 'chord', symbol: 'Am' }));
-    expect(c).toMatchObject({ notes: { kind: 'chord', symbol: 'Am' }, glide: { land: true } });
-    const t = newBlock('texture', 1, 'yyyyyy', p, s) as PulseMoment;
-    expect(t.until).toBe(s.duration);
   });
 });
 

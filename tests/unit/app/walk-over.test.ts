@@ -26,7 +26,7 @@ vi.mock('../../../src/app/audio', () => {
   };
 });
 
-import { updateMoment } from '../../../src/app/editor/actions';
+import { updateMoment } from '../../support/edit-actions';
 import { undo } from '../../../src/app/editor/history';
 import { decodeShareLink, encodeShareLink, packPiece } from '../../../src/app/share';
 import { loadPiece, usePlayer } from '../../../src/app/store';

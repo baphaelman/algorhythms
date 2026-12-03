@@ -46,7 +46,7 @@ vi.mock('../../../src/app/audio', () => {
 
 import { newPiece } from '../../../src/core/defaults';
 import type { Piece } from '../../../src/core/types';
-import { updateMoment } from '../../../src/app/editor/actions';
+import { updateMoment } from '../../support/edit-actions';
 import { beginGesture, endGesture, undo, updateGesture } from '../../../src/app/editor/history';
 import { patchMoment } from '../../../src/app/editor/ops';
 import { loadPiece, usePlayer } from '../../../src/app/store';

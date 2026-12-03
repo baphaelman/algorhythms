@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { patchMoment } from '../../../src/app/editor/ops';
-import { defaultMoment } from '../../../src/app/editor/new-moment';
+import { defaultMoment } from '../../support/new-moment';
 import {
   melodyMove,
   melodyOptions,

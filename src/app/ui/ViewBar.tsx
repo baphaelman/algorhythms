@@ -2,25 +2,16 @@ import { useEffect, useRef } from 'react';
 import type { FollowMode } from '../../core/types';
 import { MIN_WINDOW } from '../../render';
 import { formatWindow } from '../platform';
-import { Palette } from './Palette';
-import { Suggestions } from './Suggestions';
 import { BarPopover } from './BarPopover';
 import {
   fitWindow,
   setColors,
   setFollow,
   setHud,
-  setSnapBeats,
   setTheme,
   usePlayer,
   type ThemePref,
 } from '../store';
-import { setHoverSound, useHoverSound } from '../hover-sound';
-import { refreshSuggestions } from '../editor/suggestions';
-import { beatStep } from '../editor/snap';
-import { LiveToggle } from './LiveDrawer';
-import { SoundToggle } from './SoundDrawer';
-import { VoicesToggle } from './VoicesDrawer';
 
 const COLORS = [
   ['ink', 'Ink'],
@@ -41,9 +32,8 @@ const THEMES: readonly (readonly [ThemePref, string])[] = [
 ];
 
 /**
- * The bar under the lanes (PLAN.md §10, §11.2), compact (build-log "Compact view bar"): Add and
- * Next on one row when they fit; then the window and Fit (pinch, scroll and − = zoom), Follow,
- * Snap, the drawer toggles, and the "View ▾" popover (line colours, theme, HUD, hover sound).
+ * The player's bar under the score (layouts under 900 px; PLAN.md §10): the window and Fit
+ * (pinch, scroll and − = zoom), Follow, and the "View ▾" popover (line colours, theme, HUD).
  */
 export function ViewBar() {
   const win = usePlayer((s) => s.view.window);
@@ -52,11 +42,6 @@ export function ViewBar() {
   const hud = usePlayer((s) => s.view.hud);
   const theme = usePlayer((s) => s.view.theme);
   const follow = usePlayer((s) => s.view.follow);
-  const hoverSound = useHoverSound((s) => s.on);
-  const view = usePlayer((s) => s.piece.view);
-  // "Snap to beats" shows when the piece has a tempo, on unless the piece turned it off.
-  const hasTempo = beatStep({ gridBpm: view.gridBpm }) !== null;
-  const snapBeats = hasTempo && view.snapBeats !== false;
   // The window can open past the piece (open-ended canvas); Fit is the whole piece exactly.
   const fit = Math.abs(win - Math.max(MIN_WINDOW, duration)) < 1e-6;
 
@@ -78,10 +63,6 @@ export function ViewBar() {
 
   return (
     <div ref={bar} className="viewbar" data-region="view">
-      <div className="vb-make">
-        <Palette />
-        <Suggestions />
-      </div>
       <div className="vb-row">
         <div className="ctl zoom" role="group" aria-label="Zoom">
           <output
@@ -119,29 +100,10 @@ export function ViewBar() {
           </div>
         </div>
 
-        {hasTempo && (
-          <button
-            type="button"
-            className="toggle snap-beats-toggle"
-            aria-pressed={snapBeats}
-            data-testid="snap-beats-toggle"
-            title="Adding and dragging moments, dots and notes snap to beats (Alt: free)"
-            onClick={() => {
-              setSnapBeats(!snapBeats);
-              refreshSuggestions(true);
-            }}
-          >
-            Snap<span className="vb-long"> to beats</span>
-          </button>
-        )}
-
         <div className="vb-end">
-          <VoicesToggle />
-          <SoundToggle />
-          <LiveToggle />
           <BarPopover
             label="View ▾"
-            title="Line colours, theme, HUD, hover sound"
+            title="Line colours, theme, HUD"
             panelLabel="View options"
             testId="view-options"
           >
@@ -189,17 +151,6 @@ export function ViewBar() {
                 onClick={() => setHud(!hud)}
               >
                 HUD
-              </button>
-
-              <button
-                type="button"
-                className="toggle hover-sound-toggle"
-                aria-pressed={hoverSound}
-                data-testid="hover-sound-toggle"
-                title="Hovering an Add or Next card plays what it would do (while stopped)"
-                onClick={() => setHoverSound(!hoverSound)}
-              >
-                Hover sound
               </button>
             </div>
           </BarPopover>

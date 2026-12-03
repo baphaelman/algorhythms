@@ -379,172 +379,6 @@ input[type='range'] {
     'view view';
 }
 
-.ruler {
-  position: relative;
-  flex: none;
-  height: 30px;
-  border: 1px solid var(--rule);
-  border-bottom: 0;
-  background: var(--panel);
-  overflow: clip;
-  cursor: ew-resize;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
-}
-
-.ruler:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.ruler-ticks,
-.ruler-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.ruler-grid {
-  top: auto;
-  height: 5px;
-  background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px);
-}
-
-.ruler-bars {
-  height: 11px;
-  background-image: linear-gradient(to right, var(--ink2) 1px, transparent 1px);
-  opacity: 0.55;
-}
-
-.ruler-grid[hidden] {
-  display: none;
-}
-
-.ruler-tick {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  padding: 13px 0 0 4px;
-  border-left: 1px solid var(--rule);
-  font: 10.5px/1 var(--f-mono);
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-.ruler-tick[hidden] {
-  display: none;
-}
-
-/* The loop band: the ruler's top strip (LOOP_BAND_PX in ruler.ts), §11.3 revision 6. */
-.ruler-band {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 9px;
-  border-bottom: 1px dotted var(--rule);
-  pointer-events: none;
-}
-
-.ruler[data-hover='band'] {
-  cursor: crosshair;
-}
-
-.ruler[data-hover='edge'] {
-  cursor: col-resize;
-}
-
-/* The piece's end (open-ended canvas, §11.3 revision 7): a handle line at the end, the ruler past
-   it tinted. Placed by Ruler.tsx; dashed while the end is automatic. */
-.ruler-end {
-  position: absolute;
-  left: 0;
-  top: 9px;
-  bottom: 0;
-  width: 100%;
-  border-left: 2px solid var(--ink-2);
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent 0 4px,
-    color-mix(in srgb, var(--rule) 55%, transparent) 4px 5px
-  );
-  pointer-events: none;
-}
-
-.ruler-end[data-auto='true'] {
-  border-left-style: dashed;
-}
-
-.ruler[data-hover='end'] {
-  cursor: col-resize;
-}
-
-/* The loop region: shaded over the ruler, score and rows; placed by LoopRegion.tsx. */
-.loop-region {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-inline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.loop-region::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 1px;
-  height: 9px;
-  background: var(--accent);
-  opacity: 0.75;
-}
-
-.loop-region[data-on='false'] {
-  background: color-mix(in srgb, var(--ink-2) 5%, transparent);
-  border-inline: 1px dashed color-mix(in srgb, var(--ink-2) 50%, transparent);
-}
-
-.loop-region[data-on='false']::before {
-  background: var(--ink-2);
-  opacity: 0.35;
-}
-
-.loop-region[hidden] {
-  display: none;
-}
-
-/* The editor's playhead: one line over the ruler, score and rows, placed by Playhead.tsx. */
-.playhead {
-  position: absolute;
-  left: -0.5px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--ink);
-  opacity: 0.55;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.playhead::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -4px;
-  border: 4.5px solid transparent;
-  border-top: 6px solid var(--ink);
-}
-
-.playhead[hidden] {
-  display: none;
-}
-
 .stage {
   flex: 1 1 0;
   position: relative;
@@ -581,21 +415,8 @@ input[type='range'] {
   display: none;
 }
 
-/* The lane area: capped by Lane.tsx (max-height) at the divider's split (default: the score keeps
-   ≥ 55 % of the timeline); taller rows scroll inside `.lane-scroll`. Its divider is the gap. */
-.timeline .slot.lane {
-  flex: 0 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 .app[data-layout='full'] .stage {
   min-height: var(--score-min);
-}
-
-.slot.inspector {
-  grid-area: inspector;
 }
 
 .scrub {
@@ -609,8 +430,7 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
-/* Compact (build-log "Compact view bar"): Add + Next, then one row of view controls; it spans
-   under the inspector in the editor layout. */
+/* The player's view bar: one row of view controls. */
 .viewbar {
   grid-area: view;
   display: flex;
@@ -1635,6 +1455,19 @@ dialog.dialog.export.has-preview {
   .stage {
     min-height: 200px;
   }
+}
+
+/* No double-tap zoom delay on controls; no iOS callout on what a long press touches (§11.3b). */
+button,
+input,
+select,
+label {
+  touch-action: manipulation;
+}
+
+.stage canvas,
+.m-board canvas {
+  -webkit-touch-callout: none;
 }
 
 /* ---- motion ------------------------------------------------------------------------------ */

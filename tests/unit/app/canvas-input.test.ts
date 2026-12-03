@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// canvas-input's document-level keys, with the store, editor actions and DOM stubbed out.
+// canvas-input's document-level keys (the player's and undo/redo), with the store and DOM stubbed out.
 const h = vi.hoisted(() => {
   class FakeElement {
     tagName = 'DIV';
@@ -14,9 +14,6 @@ const h = vi.hoisted(() => {
     spaceHandler: null as ((e: KeyboardEvent) => void) | null,
     dialogOpen: false,
     wide: true,
-    selection: [] as string[],
-    /** Moment types with no effect at the playhead. */
-    noEffect: new Set<string>(),
   };
   const g = globalThis as Record<string, unknown>;
   g.HTMLElement = FakeElement;
@@ -44,11 +41,6 @@ const h = vi.hoisted(() => {
 const fns = vi.hoisted(() => ({
   undo: vi.fn(),
   redo: vi.fn(),
-  select: vi.fn(),
-  addMoment: vi.fn(),
-  deleteMoments: vi.fn(() => true),
-  stepNote: vi.fn((id: string) => id === 'note1'),
-  octaveDots: vi.fn(() => null),
   togglePlay: vi.fn(),
   seekBy: vi.fn(),
   zoomBy: vi.fn(),
@@ -71,31 +63,9 @@ vi.mock('../../../src/app/store', () => ({
 vi.mock('../../../src/app/editor/history', () => ({
   undo: fns.undo,
   redo: fns.redo,
-  select: fns.select,
-  useEditor: { getState: () => ({ selection: h.state.selection }) },
 }));
-vi.mock('../../../src/app/editor/actions', () => ({
-  addMoment: fns.addMoment,
-  deleteMoments: fns.deleteMoments,
-  stepNote: fns.stepNote,
-  octaveDots: fns.octaveDots,
-  // ./clipboard (M5): nothing selected to copy.
-  clipOfSelection: () => null,
-  cutMoments: vi.fn(),
-  pasteClipAt: vi.fn(),
-}));
-vi.mock('../../../src/app/editor/palette-effects', () => ({
-  playheadEffect: (type: string) => ({ effect: !h.state.noEffect.has(type) }),
-}));
-// No pointer over the timeline: shortcuts add at the playhead (./palette-drop `shortcutTime`).
-vi.mock('../../../src/app/palette-drop', () => ({ shortcutTime: () => 12.3 }));
 vi.mock('../../../src/app/hover', () => ({ clearHover: vi.fn(), setHover: vi.fn() }));
 vi.mock('../../../src/app/loop', () => ({ currentPps: () => 100 }));
-vi.mock('../../../src/app/audition', () => ({
-  auditionMoment: vi.fn(),
-  holdNote: vi.fn(),
-  stopAudition: vi.fn(),
-}));
 
 import { attachKeys } from '../../../src/app/canvas-input';
 
@@ -165,97 +135,8 @@ beforeEach(() => {
   for (const f of Object.values(fns)) f.mockClear();
   h.state.dialogOpen = false;
   h.state.wide = true;
-  h.state.selection = [];
-  h.state.noEffect.clear();
 });
 attachKeys();
-
-describe('editor letters', () => {
-  it('add a moment at the playhead in the wide layout', () => {
-    const e = press('c');
-    expect(fns.addMoment).toHaveBeenCalledWith('chord', 12.3);
-    expect(e.defaultPrevented).toBe(true);
-    press('L');
-    expect(fns.addMoment).toHaveBeenLastCalledWith('level', 12.3);
-  });
-
-  it('do not add a type with no effect at the playhead', () => {
-    h.state.noEffect.add('tune');
-    const e = press('m');
-    expect(fns.addMoment).not.toHaveBeenCalled();
-    expect(e.defaultPrevented).toBe(true);
-    press('c');
-    expect(fns.addMoment).toHaveBeenCalledWith('chord', 12.3);
-  });
-
-  it('are ignored with a dialog open', () => {
-    h.state.dialogOpen = true;
-    press('c');
-    expect(fns.addMoment).not.toHaveBeenCalled();
-  });
-
-  it('are ignored outside the wide layout', () => {
-    h.state.wide = false;
-    const e = press('c');
-    expect(fns.addMoment).not.toHaveBeenCalled();
-    expect(e.defaultPrevented).toBe(false);
-  });
-
-  it('are ignored in text fields, not on buttons or sliders', () => {
-    for (const t of [el('input', 'text'), el('input', 'number'), el('textarea'), el('select')]) {
-      press('c', { target: t });
-    }
-    press('c', { target: el('div', '', true) });
-    expect(fns.addMoment).not.toHaveBeenCalled();
-    press('c', { target: el('button') });
-    press('c', { target: el('input', 'range') });
-    press('c', { target: el('input', 'checkbox') });
-    expect(fns.addMoment).toHaveBeenCalledTimes(3);
-  });
-
-  it('are ignored with any modifier or on auto-repeat', () => {
-    press('c', { metaKey: true });
-    press('c', { ctrlKey: true });
-    press('c', { altKey: true });
-    press('C', { shiftKey: true });
-    press('c', { repeat: true });
-    expect(fns.addMoment).not.toHaveBeenCalled();
-  });
-});
-
-describe('Delete and Escape', () => {
-  it('Delete deletes the selection and only then prevents the default', () => {
-    expect(press('Delete').defaultPrevented).toBe(false);
-    expect(fns.deleteMoments).not.toHaveBeenCalled();
-    h.state.selection = ['m1'];
-    expect(press('Backspace').defaultPrevented).toBe(true);
-    expect(fns.deleteMoments).toHaveBeenCalledWith(['m1']);
-  });
-
-  it('Delete is ignored with ⌘/Ctrl/Alt, in text fields and with a dialog open', () => {
-    h.state.selection = ['m1'];
-    press('Delete', { metaKey: true });
-    press('Backspace', { altKey: true });
-    press('Backspace', { target: el('input', 'text') });
-    h.state.dialogOpen = true;
-    press('Delete');
-    expect(fns.deleteMoments).not.toHaveBeenCalled();
-  });
-
-  it('Escape clears a selection', () => {
-    expect(press('Escape').defaultPrevented).toBe(false);
-    expect(fns.select).not.toHaveBeenCalled();
-    h.state.selection = ['m1'];
-    expect(press('Escape').defaultPrevented).toBe(true);
-    expect(fns.select).toHaveBeenCalledWith([]);
-  });
-
-  it('Escape already used by another handler (a menu closing) keeps the selection', () => {
-    h.state.selection = ['m1'];
-    press('Escape', { defaultPrevented: true });
-    expect(fns.select).not.toHaveBeenCalled();
-  });
-});
 
 describe('undo and redo', () => {
   it('⌘/Ctrl+Z undoes; with Shift, or Ctrl+Y, redoes', () => {
@@ -342,32 +223,5 @@ describe('player keys', () => {
     h.state.dialogOpen = true;
     press(' ');
     expect(fns.togglePlay).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('▲/▼ on a selected note point', () => {
-  it('steps its `to` and only then prevents the default', () => {
-    expect(press('ArrowUp').defaultPrevented).toBe(false);
-    expect(fns.stepNote).not.toHaveBeenCalled();
-    h.state.selection = ['note1'];
-    expect(press('ArrowUp').defaultPrevented).toBe(true);
-    expect(fns.stepNote).toHaveBeenLastCalledWith('note1', 1, undefined, false);
-    expect(press('ArrowDown').defaultPrevented).toBe(true);
-    expect(fns.stepNote).toHaveBeenLastCalledWith('note1', -1, undefined, false);
-    // Shift: an octave (no dots selected, so the note point).
-    expect(press('ArrowUp', { shiftKey: true }).defaultPrevented).toBe(true);
-    expect(fns.stepNote).toHaveBeenLastCalledWith('note1', 1, undefined, true);
-    h.state.selection = ['chord1'];
-    expect(press('ArrowUp').defaultPrevented).toBe(false);
-  });
-
-  it('is ignored when handled, in fields and outside the wide layout', () => {
-    h.state.selection = ['note1'];
-    press('ArrowUp', { defaultPrevented: true });
-    press('ArrowUp', { shiftKey: true, defaultPrevented: true });
-    press('ArrowDown', { target: el('input', 'range') });
-    h.state.wide = false;
-    press('ArrowDown');
-    expect(fns.stepNote).not.toHaveBeenCalled();
   });
 });

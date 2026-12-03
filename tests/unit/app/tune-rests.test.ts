@@ -4,9 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { moveDots, type MoveEnv } from '../../../src/app/editor/group-move';
-import { laneArt } from '../../../src/app/editor/lane';
-import { defaultMoment } from '../../../src/app/editor/new-moment';
+import { defaultMoment } from '../../support/new-moment';
 import {
   addTuneNote,
   followKeyPatch,
@@ -49,8 +47,6 @@ function withTune(m: TuneMoment = tune(), key: Key = C): Piece {
   return { ...p, key, end: { at: 20, fade: 1 }, moments: [...p.moments, m] };
 }
 
-const pitches = (n: readonly TuneNote[]) => n.map((x) => x.pitch ?? null);
-
 describe('typed rests', () => {
   it('parses r and rest (any case), lengths as for notes', () => {
     const r = parseTuneText('C4 1, r 0.5, REST 2, Rest, E4', null);
@@ -89,16 +85,6 @@ describe('rests on the score and the lane', () => {
       [5.5, 64, 2],
     ]);
   });
-
-  it("the lane's tune bar has a gap for the rest", () => {
-    const art = laneArt(tune(), 4, 6.5);
-    expect(art?.kind).toBe('tune');
-    if (art?.kind !== 'tune') return;
-    expect(art.notes.map((n) => [n.left, n.width])).toEqual([
-      [0, 40],
-      [60, 40],
-    ]);
-  });
 });
 
 describe('Follow key (writtenIn)', () => {
@@ -123,18 +109,6 @@ describe('Follow key (writtenIn)', () => {
       notes: plain.notes,
     });
     expect(followKeyPatch(s, m, true)).toBeNull();
-  });
-
-  it('dots show sounding pitches; drags write the written ones back', () => {
-    const m = tune({ writtenIn: 'C' });
-    const p = withTune(m, D);
-    const score = compile(p);
-    const ds = tuneDots(score, m);
-    expect(ds.map((d) => d.pitch)).toEqual([62, 66]);
-    const env: MoveEnv = { score, chordNotes: () => null, keep: false, order: undefined, ids: [] };
-    const r = moveDots(p, [{ dot: ds[1], pitch: 67, t: ds[1].t }], env);
-    const moved = r.piece.moments.find((x) => x.id === 'tun') as TuneMoment;
-    expect(pitches(moved.notes)).toEqual([60, null, 65]);
   });
 
   it('Melody on and Random melody work in sounding pitches', () => {

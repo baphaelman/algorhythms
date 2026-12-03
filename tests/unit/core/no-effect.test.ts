@@ -2,7 +2,7 @@
  * `no-effect` (PLAN.md §7.9, revision 6) and the palette helper `momentEffectsAt` (§11.3).
  */
 import { describe, expect, it } from 'vitest';
-import { defaultMoment } from '../../../src/app/editor/new-moment';
+import { defaultMoment } from '../../support/new-moment';
 import { compile } from '../../../src/core/compiler/compile';
 import { DIAGNOSTIC_CODES } from '../../../src/core/compiler/diagnostics';
 import { createIncrementalCompiler } from '../../../src/core/compiler/incremental';

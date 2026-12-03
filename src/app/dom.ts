@@ -10,8 +10,6 @@ export interface LiveElements {
   scrub: HTMLInputElement | null;
   status: HTMLElement | null;
   meter: HTMLElement | null;
-  /** The editor's DOM playhead (`ui/Playhead.tsx`); while set, the canvas draws none. */
-  playhead: HTMLElement | null;
 }
 
 /** The registry. Components assign into it from ref callbacks. */
@@ -21,7 +19,6 @@ export const live: LiveElements = {
   scrub: null,
   status: null,
   meter: null,
-  playhead: null,
 };
 
 /** Writes text only when it changed (avoids layout work on identical frames). */
@@ -39,4 +36,25 @@ export function meterLevel(peak: number): number {
 export function writeMeter(peak: number): void {
   const el = live.meter;
   if (el) el.style.transform = `scaleX(${meterLevel(peak).toFixed(3)})`;
+}
+
+/** Input types that take no typed text, so letters and Delete stay global there. */
+const NON_TEXT_INPUTS = new Set([
+  'range',
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'color',
+]);
+
+/** True if `target` takes typed text (letters, Delete, Escape) itself. Duck-typed for tests. */
+export function takesText(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null) return false;
+  const el = target as { tagName?: unknown; isContentEditable?: unknown; type?: unknown };
+  if (el.isContentEditable === true) return true;
+  const tag = typeof el.tagName === 'string' ? el.tagName.toLowerCase() : '';
+  if (tag === 'textarea' || tag === 'select') return true;
+  return tag === 'input' && !NON_TEXT_INPUTS.has(String(el.type));
 }

@@ -1,27 +1,28 @@
 /**
- * Default moments for the palette and the add shortcuts (§11.3). Each default reads the piece's
+ * Test fixtures: the old editor's default moments (its Add palette, deleted at the phase 2
+ * cut-over), kept to build moments for tests. Each default reads the piece's
  * state at `at` from the compiled score, so a fresh moment does something audible there when it
  * can. The choices are listed in docs/build-log.md (M4b).
  */
 
-import { MOMENT_DEFAULTS } from '../../core/defaults';
-import { mod } from '../../core/math';
-import { defaultNoteFields } from '../../core/moments/note';
-import { activeAt, keyAt, pitchAt } from '../../core/query';
+import { MOMENT_DEFAULTS } from '../../src/core/defaults';
+import { mod } from '../../src/core/math';
+import { defaultNoteFields } from '../../src/core/moments/note';
+import { activeAt, keyAt, pitchAt } from '../../src/core/query';
 import {
   FLAT_NAMES,
   SHARP_NAMES,
   degreesToPcs,
   pitchClassOf,
   stepByScale,
-} from '../../core/scales';
-import { chordDefaultAt } from '../../core/suggest';
-import { pitchClasses } from '../../core/voicing';
-import { momentSeed } from '../../core/rng';
-import { writtenInAt } from './tune';
-import { fittedNotes, harmonyScore, melodyLength } from './melody-fit';
-import { newProgressionChords, progressionSpacing } from './progression';
-import { timbreOptions } from './voices';
+} from '../../src/core/scales';
+import { chordDefaultAt } from '../../src/core/suggest';
+import { pitchClasses } from '../../src/core/voicing';
+import { momentSeed } from '../../src/core/rng';
+import { writtenInAt } from '../../src/app/editor/tune';
+import { fittedNotes, harmonyScore, melodyLength } from '../../src/app/editor/melody-fit';
+import { newProgressionChords, progressionSpacing } from '../../src/app/editor/progression';
+import { timbreOptions } from '../../src/app/editor/voices';
 import type {
   ChordMoment,
   CompiledScore,
@@ -33,7 +34,7 @@ import type {
   Piece,
   Seconds,
   TuneMoment,
-} from '../../core/types';
+} from '../../src/core/types';
 
 /**
  * Where adding at `t` puts a moment: 0:00 while the piece has no moments (the piece key is not one,

@@ -27,7 +27,6 @@ vi.mock('../../../src/app/audio', () => {
   };
 });
 
-import { compile } from '../../../src/core/compiler/compile';
 import { newPiece } from '../../../src/core/defaults';
 import type { Moment, Piece } from '../../../src/core/types';
 import {
@@ -45,8 +44,6 @@ import {
   undo,
   updateGesture,
 } from '../../../src/app/editor/history';
-import { effectTime, paletteEffects } from '../../../src/app/editor/palette-effects';
-import { appendMoment } from '../../../src/app/editor/suggestions';
 import {
   cameraOf,
   currentTime,
@@ -120,10 +117,6 @@ describe('end extension (pure)', () => {
     expect(withEnd(p, 10)).toBe(p);
     expect('at' in withEnd(p, undefined).end).toBe(false);
     expect(withEnd(piece(), undefined).end.at).toBeUndefined();
-  });
-
-  it('appendMoment still extends the end (shared logic)', () => {
-    expect(appendMoment(piece(10), uni('uni009', 20)).end.at).toBe(25);
   });
 });
 
@@ -200,17 +193,5 @@ describe('open canvas in the store', () => {
     expect(currentTime()).toBeCloseTo(D + 20, 6);
     seekTo(1e9);
     expect(currentTime()).toBeCloseTo(canvasEnd(D), 6);
-  });
-});
-
-describe('adding past the end', () => {
-  it('the palette reads the state just before the end, so moments there still act', () => {
-    const p = piece(10);
-    const score = compile(p);
-    expect(effectTime(score, 5)).toBe(5);
-    expect(effectTime(score, 40)).toBeCloseTo(9.99, 6);
-    const fx = paletteEffects(p, score, 40);
-    expect(fx.chord.effect).toBe(true);
-    expect(fx.split.effect).toBe(true);
   });
 });

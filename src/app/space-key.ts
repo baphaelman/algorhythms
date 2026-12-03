@@ -8,7 +8,7 @@
  * (`setSurfaceSpace`: its title and end cards play silently), which then takes Space the same way.
  */
 
-import { takesText } from './editor/shortcuts';
+import { takesText } from './dom';
 
 /** Space held (editor layout): a drag pans, and the release plays/pauses only if none did. */
 export interface SpaceHeld {

@@ -6,7 +6,7 @@
  */
 
 import type { Pitch } from '../core/types';
-import { takesText } from './editor/shortcuts';
+import { takesText } from './dom';
 
 /** Semitones above the octave's C for each note key. */
 export const TYPING_NOTES: Readonly<Record<string, number>> = {

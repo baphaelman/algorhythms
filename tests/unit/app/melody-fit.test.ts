@@ -41,7 +41,7 @@ import type {
 } from '../../../src/core/types';
 import { edit, undo, useEditor } from '../../../src/app/editor/history';
 import { fitTune, refitTunes } from '../../../src/app/editor/melody-fit';
-import { defaultMoment } from '../../../src/app/editor/new-moment';
+import { defaultMoment } from '../../support/new-moment';
 import { patchMoment } from '../../../src/app/editor/ops';
 import { tuneNoteStarts } from '../../../src/app/editor/tune';
 import { likeTheVideo } from '../../../src/app/editor/video-template';

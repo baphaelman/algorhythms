@@ -22,7 +22,6 @@ import { NamePrompt } from './ui/NamePrompt';
 import { ShareDialog } from './ui/ShareDialog';
 import { Notices, SilentHint } from './ui/Notices';
 import { ScoreView } from './ui/ScoreView';
-import { TouchMenu } from './ui/TouchMenu';
 import { Scrubber, Transport } from './ui/Transport';
 import { UndoRedo } from './ui/UndoRedo';
 import { ViewBar } from './ui/ViewBar';
@@ -152,14 +151,12 @@ export function App() {
         className={`workspace${wide ? ' music-host' : ''}${poster ? ' frozen' : ''}`}
         aria-hidden={poster || undefined}
       >
-        {/* Phase 2: the Music screen replaces the old editor (Ruler, ScoreView, Lane, ViewBar,
-            Inspector stay in the tree until the cut-over deletes them). */}
         {wide ? (
           <MusicScreen />
         ) : (
           <>
             <div ref={timeline} className="timeline" data-testid="timeline">
-              <ScoreView editor={false} />
+              <ScoreView />
             </div>
             <Scrubber />
             <ViewBar />
@@ -170,7 +167,6 @@ export function App() {
       {wide && !poster && <VoicesDrawer />}
       {wide && !poster && <SoundDrawer />}
       {wide && !poster && <LiveDrawer />}
-      {wide && !poster && <TouchMenu />}
     </div>
   );
 }

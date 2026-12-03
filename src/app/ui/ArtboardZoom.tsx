@@ -18,7 +18,7 @@ import {
   type Poster,
   type Size,
 } from '../artboard-view';
-import { takesText } from '../editor/shortcuts';
+import { takesText } from '../dom';
 import { spaceHold } from '../space-key';
 import { useWorkspace } from '../poster-workspace';
 import { wheelIntent } from '../wheel';
