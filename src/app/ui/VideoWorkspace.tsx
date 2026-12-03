@@ -460,13 +460,13 @@ function VideoOptions({
         <VideoLookRows
           form={form}
           ids={['future', 'playhead', 'heads']}
-          hud={poster || !form.videoReadout}
+          hud
           poster={poster}
           disabled={disabled}
         />
         {!poster && form.videoReadout && (
           <small className="export-hint" data-testid="video-readout-hint">
-            The readout replaces the HUD; turn it off to place readouts.
+            The readout replaces the HUD readouts; they show with the readout off.
           </small>
         )}
         {poster && <TravelsFields disabled={disabled} />}

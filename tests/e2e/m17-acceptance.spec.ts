@@ -254,7 +254,9 @@ test('a video edited in one browser plays the same from its watch link, PNG, SVG
   await expect(title).toBeChecked();
   await selectCard(m, 'ending');
   await setSwitch(m, 'vb-end-card', true);
-  // One readout (the time), moved (six fit a QR code too since positions are canonical).
+  // One readout (the time), moved (six fit a QR code too since positions are canonical). The
+  // HUD readouts draw with the Readout off (V-B), which the record keeps too.
+  await setSwitch(m, 'video-readout', false);
   await setHudOpen(m, true);
   for (const it of ['formula', 'notes', 'chord', 'key', 'hz'])
     await setSwitch(m, `hud-${it}`, false);

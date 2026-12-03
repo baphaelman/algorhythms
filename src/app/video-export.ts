@@ -35,7 +35,7 @@ import { drawScore, hudPlacement, type Ctx2D } from '../render/draw';
 import type { HudPlacement } from '../render/hud';
 import type { CameraState } from '../render/types';
 import { resetContext } from '../render/poster';
-import { chromeStyle } from '../render/video-chrome';
+import { chromeStyle, drawReadout, roomy } from '../render/video-chrome';
 import {
   posterLook,
   posterVoiceColors,
@@ -826,11 +826,15 @@ export function referenceFrameAt(
   const lay = videoLayout(opts.aspect, opts.size);
   const span = videoSpan(compiled.duration, fo.section);
   const tc = Math.min(Math.max(span.start, t), span.end);
-  const cam = videoCamera(fo.camera, compiled, tc, fo);
+  const raw = videoCamera(fo.camera, compiled, tc, fo);
+  // The video look (V-B): the camera's room, then the readout over the frame.
+  const cam = fo.chrome ? roomy(raw) : raw;
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.textAlign = 'left';
   drawScore(g, compiled, cam, fo.style, tc, lay, lay.dpr * scale);
+  if (fo.chrome?.readout)
+    drawReadout(g, compiled, fo.style, lay, lay.dpr * scale, fo.chrome, span, tc, 1);
   return g.getImageData(0, 0, width, height);
 }
 

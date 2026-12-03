@@ -27,7 +27,7 @@ export interface VideoChrome {
 /**
  * A little brighter than the plain look (owner: "A is too bright, but you can make the existing
  * videos a little brighter"): a dimmed future lifted `ahead` of the way to full, lines `line`×
- * wider, glow lifted `glow` of the way to full, sounding lines at least `floor` bright, and a
+ * wider, glow (where there is some) lifted `glow` of the way to full, sounding lines at least `floor` bright, and a
  * faint halo on each sounding head. Applied over whatever the piece's Look says.
  */
 export const VIDEO_LIFT = { ahead: 0.2, line: 1.25, glow: 0.25, floor: 0.35, halo: 1 } as const;
@@ -154,8 +154,10 @@ export function chromeStyle(style: ScoreStyle, W: number, H: number, readout: bo
   const fo = style.futureOpacity;
   if (fo > 0 && fo < 1) s.futureOpacity = fo + (1 - fo) * VIDEO_LIFT.ahead;
   s.lineScale = (style.lineScale ?? 1) * VIDEO_LIFT.line;
+  // A touch more glow where there is some (none stays none: a glow pass on every video would
+  // be a new look, and blurred pixels differ by a level or two between browser contexts).
   const g = style.glow ?? 0;
-  s.glow = g + (1 - g) * VIDEO_LIFT.glow;
+  if (g > 0) s.glow = g + (1 - g) * VIDEO_LIFT.glow;
   s.minLineOpacity = Math.max(style.minLineOpacity ?? 0, VIDEO_LIFT.floor);
   s.halo = VIDEO_LIFT.halo;
   // The playhead is the heads' line; the video look draws none (the switch still can).

@@ -82,19 +82,19 @@ const FRAMES = [0, 900, 2400, 5000];
  * → "lines") and for the video look (V-B, 2026-12-03: brighter, room, readout, title blocks).
  */
 const GOLDEN: Record<string, string[]> = {
-  follow: ['64d58438d09d70e5', '38070c6781bd28d7', 'ea541addaaeeb11c', '34d4fee7c6684a6d'],
-  whole: ['77b11a234cdcfc54', '08f4cb2d539683ad', '8442dab419202d4f', '9e7e2ae3fca5bc6b'],
-  auto: ['3e77c6fdb5a48a08', '81e30f0961c4d597', '0e763ef5db0b69e6', '9e7e2ae3fca5bc6b'],
-  portrait: ['e98c12224a5d86a0', '6ae4401c87e8d70f', 'ff5c9c996dc52daa', 'a7bac1b542ed8536'],
-  square: ['198bdccd8502a886', '366f6c1574942712', 'fd653ba83bd02089', 'ca687285aa33dec9'],
-  keys: ['8220a0246cf838dd', '7d47c7bb508c2c51', '80d5e838488c7f26', '6e007565dc7af718'],
-  section: ['c54f9bb21aa3a573', 'cdc1fdd3b0a0c30d', 'b3ffd356f4ae71a9', 'b3ffd356f4ae71a9'],
+  follow: ['400272c6294289cb', '4e7f2d1d82de8ece', 'dfb63fdf07931687', 'bc7be7700dc173f5'],
+  whole: ['9311236fff61232c', 'ab0d068cb70cb9e9', '1125f92c971f70e2', '32df64a95ea1296b'],
+  auto: ['6805d5e2c98afec3', 'a289431b766d9b5e', '5ec863665ad81bfc', '32df64a95ea1296b'],
+  portrait: ['d1b9fd9eeb5848a7', 'a1f5e126dfc91578', 'dde0dea5138fb95c', 'd73141fb4acf7e0a'],
+  square: ['e2b2199b415340c8', '36e266dfef3608f8', 'b74aed00559e83eb', '82b9ac333be92eed'],
+  keys: ['17a19a53f67ae403', '45d40ed68c82bf6c', '38c0bb38a7c1bad7', '5d253f78c3366ac7'],
+  section: ['74846dba35167a24', '0ede92fdc011099c', 'a710bb7590a7ac55', 'a710bb7590a7ac55'],
   look: ['ff5b33a13c8582de', '0c7793600b8fffec', '294fac5821dfdfcd', '944552a948957d73'],
-  bookends: ['e5ef04d0dabe591f', 'e63a3414a7830977', '0d9c8278c7174f8f', '9b24010604d0853e'],
+  bookends: ['902eb781c323cd96', 'df2b021a6ae466b4', 'ad405df72d34f4c4', 'c084d393381f35ad'],
 };
 /** The thumbnail: the video look's title block (V-B), outlined in the background's colour. */
-const THUMB = '45ec5ac6792d3751';
-const END = '9b24010604d0853e';
+const THUMB = '3ec9c4aa91031f89';
+const END = 'c084d393381f35ad';
 
 describe('One row draws today’s frames', () => {
   it('with no poster, every case is the same SVG as before M15', () => {

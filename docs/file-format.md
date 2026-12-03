@@ -7836,6 +7836,10 @@ This is the *input* form: fields with defaults are optional here.
           "type": "string",
           "maxLength": 500
         },
+        "readout": {
+          "description": "One row: the readout. Absent = on.",
+          "type": "boolean"
+        },
         "look": {
           "description": "Export Look overrides.",
           "type": "object",
