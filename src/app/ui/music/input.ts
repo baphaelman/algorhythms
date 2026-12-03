@@ -684,7 +684,7 @@ export function attachBoardInput(
   ): void => {
     const p0 = pt(e);
     const cells = new Map<string, { pid: string; i: number }>();
-    const drag = musicDrag(level > 0 ? 'Paint hits' : 'Clear hits');
+    const drag = musicDrag('Hit');
     let lastX = p0.x;
     const add = (x: number): void => {
       const c = cellAt(x);

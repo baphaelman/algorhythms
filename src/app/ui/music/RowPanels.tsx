@@ -1132,7 +1132,8 @@ export function BeatPanel({
   const all = Array.from({ length: n ?? d.bars.length }, (_, i) => i);
   // ruler bar numbers: a pulse's grid bar i starts at its start plus i bars
   const bs = barSec(piece);
-  const off = mo && bs > 0 ? Math.floor(mo.at / bs + 1e-6) : 0;
+  // (times are stored to the ms: a bar line at 5.7143 s is stored as 5.714)
+  const off = mo && bs > 0 ? Math.floor((mo.at + 0.002) / bs) : 0;
   const same =
     pid !== null ? all.filter((i) => barPattern(d, i, cyc) === pid).map((i) => i + 1 + off) : [];
   const bars = b > a ? `${a + 1 + off}–${b + 1 + off}` : String(a + 1 + off);

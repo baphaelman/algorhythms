@@ -801,7 +801,8 @@ function drawPulseGrid(
       kind: 'pulseBar',
       data: { part: ch.part, id: mo.id, bar: i, t: t0 },
       cursor: 'pointer',
-      tip: pat ? `Rhythm bar ${i + 1} · ${pid} · ${pat.name}` : `Rhythm bar ${i + 1} · silent`,
+      // the ruler's bar number
+      tip: `Bar ${Math.floor((t0 + 0.002) / bs) + 1} · ${pat ? `${pid} · ${pat.name}` : 'silent'}`,
     });
     if (!pat) continue;
     const steps = pat.rows[PULSE_ROW] ?? [];
