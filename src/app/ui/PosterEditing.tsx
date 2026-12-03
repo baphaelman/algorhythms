@@ -127,7 +127,6 @@ import { noteQrSeed, qrLinkLength } from '../poster-qr';
 import { currentTime, usePlayer } from '../store';
 import { Swatch } from './ColoursGroup';
 import { Radios, Switch } from './export-controls';
-import { UndoRedo } from './UndoRedo';
 
 const docNow = (): PosterDoc | undefined => usePlayer.getState().piece.poster;
 
@@ -1816,7 +1815,6 @@ export function ToolRow({ drawer }: { drawer?: string }) {
         hint="Alt while dragging: no snapping"
         onChange={(on) => useWorkspace.setState({ snap: on })}
       />
-      <UndoRedo />
       {drawer && (
         <button
           type="button"

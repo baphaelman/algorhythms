@@ -88,23 +88,26 @@ test('play started in Video keeps playing in Music; paused stays paused', async 
   expect(await shownTime(page)).toBeCloseTo(at, 0);
 });
 
-test('Poster has the transport: Play, the time and a playtime bar that seeks', async ({ page }) => {
+test('Poster has the transport: Play, the time and a timeline that seeks', async ({ page }) => {
   await openPoster(page);
   await expect(workspace(page)).toBeVisible();
-  const bar = page.getByTestId('poster-scrubber');
-  await expect(bar).toBeVisible();
   await page.getByTestId('play').click();
   await playing(page);
   await expect(page.getByTestId('play')).toHaveText('Pause');
   await page.getByTestId('play').click();
   await notPlaying(page);
-  // The bar seeks the player (and the artboard's playhead follows it).
-  await bar.fill('40');
+  // A click on the timeline's ruler seeks the player (and the artboard's playhead follows it).
+  const strip = page.getByTestId('poster-strip');
+  await expect(strip).toBeVisible();
+  const ruler = await page.evaluate(() => {
+    const s = (
+      window as unknown as { __strips: Record<string, { ax: { X: (t: number) => number } }> }
+    ).__strips.poster;
+    return { x40: s.ax.X(40) };
+  });
+  await strip.locator('canvas').click({ position: { x: ruler.x40, y: 6 } });
   await expect.poll(() => shownTime(page)).toBeCloseTo(40, 0);
   await expect(page.getByTestId('time')).toHaveText(/^00:40/);
-  // Seeking elsewhere moves the bar.
-  await seek(page, 70);
-  await expect.poll(async () => Number(await bar.inputValue())).toBeCloseTo(70, 0);
 });
 
 test('Space toggles in a dialog and a number field, not in a text field', async ({ page }) => {

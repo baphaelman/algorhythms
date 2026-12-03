@@ -83,6 +83,9 @@ export interface StripState {
   rows: { id: string; y: number; h: number }[];
 }
 export const STRIPS: Record<string, StripState> = {};
+// Tests and agents read where things are drawn (`window.__strips.poster.ax.X(t)`).
+if (typeof window !== 'undefined')
+  (window as unknown as { __strips: typeof STRIPS }).__strips = STRIPS;
 
 function keyMarks(): KeyMark[] {
   const { piece, compiled } = usePlayer.getState();

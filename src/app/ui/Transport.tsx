@@ -4,6 +4,7 @@ import { clampLoop } from '../ruler';
 import { RecordToggle } from './LiveDrawer';
 import { pressPlay } from '../live-ui';
 import { currentTime, scrubEnd, scrubTo, toggleLoop, usePlayer } from '../store';
+import { BarBeat, ScreenSwitch } from './TopBar';
 
 /** Play/pause, the time readout, the meter and the key and line status. */
 export function Transport({
@@ -59,11 +60,13 @@ export function Transport({
         <span ref={time} data-testid="time" />
         <span className="sep"> / </span>
         <span ref={duration} data-testid="duration" />
+        <BarBeat />
+        <span className="keyvoices" ref={keyStatus} data-testid="keyvoices" />
+        <span className="meter" aria-hidden="true">
+          <span className="meter-bar" ref={meter} />
+        </span>
       </div>
-      <div className="meter" aria-hidden="true">
-        <div className="meter-bar" ref={meter} />
-      </div>
-      <div className="keyvoices" ref={keyStatus} data-testid="keyvoices" />
+      <ScreenSwitch />
       <h1 className="visually-hidden">AlgoRhythms</h1>
       <p className="title" data-testid="title" title={title}>
         {title}

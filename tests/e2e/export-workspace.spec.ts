@@ -47,8 +47,8 @@ test('Menu → Export opens the poster workspace; Back to music keeps the playhe
   await openPoster(page);
   await expect(page.getByTestId('timeline')).toBeHidden();
   await expect(workspace(page).getByTestId('poster-artboard')).toBeVisible();
-  await expect(page.getByTestId('export-mode').getByLabel('Poster', { exact: true })).toBeChecked();
-  await expect(page.getByTestId('export-mode').getByLabel('Poster')).toBeFocused();
+  await expect(page.getByTestId('screen-poster')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('screen-poster')).toBeFocused();
   // Every poster option, tools and layers, and the Export button.
   for (const id of [
     'export-psize',
@@ -130,7 +130,7 @@ test('Poster | Video is remembered; Video switches the workspace in place, video
   await expect(v.getByTestId('preview-canvas')).toBeVisible();
   await expect(v.getByTestId('export-run')).toHaveText('Export MP4');
   // The top bar stays; Revert is the poster's.
-  await expect(page.getByTestId('back-to-music')).toBeVisible();
+  await expect(page.getByTestId('screen-music')).toBeVisible();
   await expect(page.getByTestId('poster-revert')).toHaveCount(0);
   // Escape (nothing focused) goes back to the music.
   await v.focus();
@@ -163,7 +163,7 @@ test('Menu → Export audio…: WAV, stems and MIDI only, and a WAV downloads', 
   for (const label of ['WAV', 'Stems', 'MIDI']) {
     await expect(format.getByLabel(label, { exact: true })).toBeAttached();
   }
-  await expect(d.getByTestId('export-mode')).toHaveCount(0);
+  await expect(d.getByTestId('screen-switch')).toHaveCount(0);
   await expect(d.getByTestId('preview-canvas')).toHaveCount(0);
   await format.getByLabel('MIDI', { exact: true }).check();
   await page.getByTestId('export-close').click();

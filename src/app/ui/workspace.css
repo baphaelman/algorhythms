@@ -52,9 +52,10 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     'stage side'
+    'strip side'
     'bottom side';
   border: 1px solid var(--rule);
   border-radius: 3px;
@@ -68,6 +69,17 @@
 .poster-ws:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The timeline strip (phase 2) under the artboard. */
+.ws-strip {
+  grid-area: strip;
+  min-width: 0;
+}
+
+.ws-strip > .tl-strip {
+  border-left: 0;
+  border-right: 0;
 }
 
 /* ---- artboard ---------------------------------------------------------------------------- */
@@ -880,9 +892,10 @@
 @media (max-width: 1099px) {
   .poster-ws {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(160px, 34vh, 420px) max-content max-content;
+    grid-template-rows: clamp(160px, 34vh, 420px) max-content max-content max-content;
     grid-template-areas:
       'stage'
+      'strip'
       'side'
       'bottom';
     overflow-y: auto;

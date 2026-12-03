@@ -40,6 +40,7 @@ export {
   groupForms,
   layoutBlocks,
   linearAxis,
+  pad2,
   rulerTicks,
   snapTime,
   timeLabel,

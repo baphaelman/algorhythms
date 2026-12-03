@@ -17,10 +17,9 @@ export const surface = (page: Page) =>
     'dialog[data-testid="export-dialog"][open], [data-testid="poster-workspace"], [data-testid="video-workspace"]',
   );
 
-/** Picks Poster or Video in the mode switch of whatever surface shows. */
+/** Picks Poster or Video in the top bar's MUSIC / POSTER / VIDEO. */
 export async function switchMode(page: Page, mode: 'Poster' | 'Video'): Promise<void> {
-  const input = page.getByTestId('export-mode').getByLabel(mode, { exact: true });
-  await input.click();
+  await page.getByTestId(`screen-${mode.toLowerCase()}`).click();
   await expect(mode === 'Poster' ? workspace(page) : videoWorkspace(page)).toBeVisible();
   await expect(mode === 'Poster' ? videoWorkspace(page) : workspace(page)).toBeHidden();
 }
@@ -78,7 +77,7 @@ export async function openAudioExport(page: Page): Promise<void> {
 
 /** Back to music from the workspace (either mode). */
 export async function backToMusic(page: Page): Promise<void> {
-  await page.getByTestId('back-to-music').click();
+  await page.getByTestId('screen-music').click();
   await expect(workspace(page)).toBeHidden();
   await expect(videoWorkspace(page)).toBeHidden();
 }
