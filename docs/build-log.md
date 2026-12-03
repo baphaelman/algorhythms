@@ -670,3 +670,15 @@ Continues E. Spec decisions are in E's table above (rows marked E2).
     - edit-latency, prod medians: setPiece chord 11.7 ms, walk 9.4 ms; click chord 22.4 ms, Re-roll 2.4 ms.
     - Render: ink-24 flush 2.2 ms median.
     - Stems memory: passed (26 files, 2.28 GB, 122 s).
+
+## Phase 2 CI fixes (Firefox/WebKit) (2026-12-03, branch `p2-ci-fix`)
+CI run 47069824814 (main a9d27eb) failed only on Firefox and WebKit.
+- **`one-transport` 110 and `poster-text` 206 (spec):** Firefox and WebKit deliver pointer positions as whole pixels (Playwright's 311.42 arrives as clientX 311; Chromium keeps the fraction). Layout is on whole pixels, and the strip's x→time mapping and the text box's placement are exact. The strip has ~5.5 px/s, so one pixel is 0.18 s, and the click read 39.9. The artboard is at 0.275 px per board px, so the 0.8 px lost to truncation was 3 board px. The specs now click on whole pixels and expect that pixel's time and position.
+- **`export-workspace` 87 (app):** WebKit doesn't focus a clicked button, so leaving Poster with MUSIC let the workspace's unmount drop focus to the page. `goScreen` now focuses the pressed screen button on every engine (Escape still returns focus to Menu).
+- **`poster-rows-background` 58 (app, a real lost write):**
+  - **Cause:** a reload opens the `#p=` hash. The hash follows an edit only after 400 ms, an idle callback and an async encode, and nothing flushed it on `pagehide`, so an edit made just before a reload was lost: the spec's redo, the row's `join: true`.
+  - **Address bar fix:** on `pagehide` and on hidden, the address bar puts the edited piece in its per-tab sessionStorage record (`pending`, written synchronously). A reload of that URL opens it (`openPending` in `startPlayer`) and the URL catches up.
+  - **My pieces fix:** the IndexedDB save that `pagehide` starts doesn't finish before a reload, so the reopened piece loads with `unsaved` and autosave stores it to the same entry.
+  - **Poster picture:** `pending` keeps the picture. When the picture is too big for sessionStorage, `pending` leaves it out (`pictureFromEntry`), and the reload takes the entry's picture.
+  - **Tests:** unit tests in `address.test.ts`; e2e `address.spec` "a reload right after an edit … keeps the edit".
+- **`video-dialog` 353 (left as is):** WebKit Cancel took 3609 ms against its 3000 ms bound, and passed on retry. This is its first miss in ~60 main runs since the bound was set (2026-11-23). No code on the Cancel path changed in phase 2. A loaded CI runner.

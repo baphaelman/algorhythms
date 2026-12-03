@@ -65,10 +65,13 @@ async function toBoard(page: Page, r: { x: number; y: number; width: number; hei
   return { x: (r.x - s.x) / s.k, y: (r.y - s.y) / s.k, w: r.width / s.k, h: r.height / s.k };
 }
 
-/** An empty spot on the artboard (page px): left of centre, below the music's top. */
+/**
+ * An empty spot on the artboard (page px): left of centre, below the music's top. On whole page
+ * pixels: Firefox and WebKit deliver pointer positions as whole pixels (one is ~4 artboard px).
+ */
 async function emptySpot(page: Page, fx = 0.3, fy = 0.62) {
   const s = await scale(page);
-  return { x: s.x + s.w * fx, y: s.y + s.h * fy };
+  return { x: Math.round(s.x + s.w * fx), y: Math.round(s.y + s.h * fy) };
 }
 
 /** The id of the text box that is not one of `before`. */

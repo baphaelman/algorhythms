@@ -145,13 +145,14 @@ export function startPersistence(lib?: Library): Autosaver {
     onError,
   });
   saver = s;
-  setLinkedEntry((id, linked) => withEntryPicture(library, id, linked));
+  setLinkedEntry((id, linked, anyway) => withEntryPicture(library, id, linked, anyway));
   let seen = loadInfo().count;
   usePlayer.subscribe((state, prev) => {
     const info = loadInfo();
     if (info.count !== seen) {
       seen = info.count;
       s.loaded(state.piece, info.source, opening ?? info.entryId);
+      if (info.unsaved) s.edited(state.piece);
       opening = null;
     } else if (state.piece !== prev.piece) {
       s.edited(state.piece);
@@ -176,16 +177,22 @@ export function startPersistence(lib?: Library): Autosaver {
 
 /**
  * `linked` (a reload of this tab's link, which never carries a poster picture) with the picture
- * of its My pieces entry, when the entry is the same piece apart from that (and its metadata).
+ * of its My pieces entry, when the entry is the same piece apart from that (and its metadata), or
+ * `anyway`.
  */
-async function withEntryPicture(lib: Library, id: string, linked: Piece): Promise<Piece> {
+async function withEntryPicture(
+  lib: Library,
+  id: string,
+  linked: Piece,
+  anyway = false,
+): Promise<Piece> {
   try {
     const e = await lib.get(id);
     if (!e) return linked;
     const r = parsePiece(JSON.parse(e.json));
     const picture = r.ok ? r.piece.poster?.picture : undefined;
     if (!r.ok || !picture) return linked;
-    const same = jsonEqual({ ...shareablePiece(r.piece), meta: linked.meta }, linked);
+    const same = anyway || jsonEqual({ ...shareablePiece(r.piece), meta: linked.meta }, linked);
     return same ? { ...linked, poster: { ...linked.poster, picture } } : linked;
   } catch {
     return linked;

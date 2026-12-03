@@ -97,17 +97,25 @@ test('Poster has the transport: Play, the time and a timeline that seeks', async
   await page.getByTestId('play').click();
   await notPlaying(page);
   // A click on the timeline's ruler seeks the player (and the artboard's playhead follows it).
+  // Firefox and WebKit deliver whole-pixel pointer positions (a pixel is ~0.2 s here), so the
+  // click lands on the whole pixel nearest 40 s and the readout shows that pixel's time.
   const strip = page.getByTestId('poster-strip');
   await expect(strip).toBeVisible();
   const ruler = await page.evaluate(() => {
     const s = (
-      window as unknown as { __strips: Record<string, { ax: { X: (t: number) => number } }> }
+      window as unknown as {
+        __strips: Record<string, { ax: { X: (t: number) => number; T: (x: number) => number } }>;
+      }
     ).__strips.poster;
-    return { x40: s.ax.X(40) };
+    const left = document
+      .querySelector('[data-testid="poster-strip"] canvas')!
+      .getBoundingClientRect().left;
+    const x = Math.round(left + s.ax.X(40));
+    return { x, t: s.ax.T(x - left) };
   });
-  await strip.locator('canvas').click({ position: { x: ruler.x40, y: 6 } });
+  await page.mouse.click(ruler.x, (await strip.locator('canvas').boundingBox())!.y + 6);
   await expect.poll(() => shownTime(page)).toBeCloseTo(40, 0);
-  await expect(page.getByTestId('time')).toHaveText(/^00:40/);
+  expect(await shownTime(page)).toBe(Math.round(ruler.t * 10) / 10);
 });
 
 test('Space toggles in a dialog and a number field, not in a text field', async ({ page }) => {

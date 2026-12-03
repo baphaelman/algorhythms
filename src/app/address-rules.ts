@@ -7,7 +7,10 @@
  * - edits re-encode after a debounce (400 ms) and an idle callback, never per frame;
  * - the URL is written with `replaceState` (by the caller's `write`), so Back is unchanged;
  * - a per-tab record `{ hash, entry }` lets a reload of our own URL reopen the same My pieces
- *   entry instead of opening it as a shared piece (no duplicate).
+ *   entry instead of opening it as a shared piece (no duplicate);
+ * - when the page hides with an edit not yet in the URL (the debounce or the encode still
+ *   running), `flush` puts the edited piece in the record (`pending`, synchronously), and a reload
+ *   of that URL opens it: an edit right before a reload is never lost.
  */
 
 import type { CameraFrame, Piece } from '../core/types';
@@ -47,6 +50,10 @@ export const shareHash = (payload: string): string => `#${SHARE_KEY}=${payload}`
 export interface AddressRecord {
   hash: string;
   entry: string | null;
+  /** The piece (JSON) as edited after `hash` was written, when the page hid before its encode. */
+  pending?: unknown;
+  /** `pending` left its poster picture out (too big for the tab's storage): take the entry's. */
+  pictureFromEntry?: boolean;
 }
 
 export const ADDRESS_KEY = 'algorhythms.address';
@@ -56,22 +63,27 @@ export function readRecord(storage: Pick<Storage, 'getItem'> | undefined): Addre
   try {
     const v = JSON.parse(storage?.getItem(ADDRESS_KEY) ?? 'null') as unknown;
     if (!v || typeof v !== 'object') return null;
-    const { hash, entry } = v as Record<string, unknown>;
+    const { hash, entry, pending, pictureFromEntry } = v as Record<string, unknown>;
     if (typeof hash !== 'string') return null;
-    return { hash, entry: typeof entry === 'string' ? entry : null };
+    const rec: AddressRecord = { hash, entry: typeof entry === 'string' ? entry : null };
+    if (pending !== undefined && pending !== null) rec.pending = pending;
+    if (pictureFromEntry === true) rec.pictureFromEntry = true;
+    return rec;
   } catch {
     return null;
   }
 }
 
+/** Stores the record; false when storage refused it (unavailable, or full). */
 export function writeRecord(
   storage: Pick<Storage, 'setItem'> | undefined,
   rec: AddressRecord,
-): void {
+): boolean {
   try {
     storage?.setItem(ADDRESS_KEY, JSON.stringify(rec));
+    return storage !== undefined;
   } catch {
-    /* storage unavailable */
+    return false;
   }
 }
 
@@ -101,6 +113,8 @@ export class AddressBar {
   private entry: string | null = null;
   private gen = 0;
   private timer: unknown = null;
+  /** The piece scheduled for encoding and not yet in the URL. */
+  private pending: Piece | null = null;
   private readonly delay: number;
 
   constructor(private readonly d: AddressDeps) {
@@ -142,12 +156,22 @@ export class AddressBar {
     if (this.last !== '') this.d.remember({ hash: this.last, entry });
   }
 
+  /**
+   * The page is hiding (pagehide, or hidden): an edit not yet in the URL goes into the record now,
+   * so a reload of this URL opens it.
+   */
+  flush(): void {
+    if (this.pending === null || this.last === '') return;
+    this.d.remember({ hash: this.last, entry: this.entry, pending: this.pending });
+  }
+
   /** True when `hash` is the fragment this bar wrote (a `hashchange` to ignore). */
   isOwn(hash: string): boolean {
     return hash === this.last;
   }
 
   private put(hash: string): void {
+    this.pending = null;
     this.last = hash;
     if (this.d.current() !== hash) this.d.write(hash);
     this.d.remember({ hash, entry: this.entry });
@@ -155,6 +179,7 @@ export class AddressBar {
 
   private schedule(piece: Piece, ms: number): void {
     this.cancel();
+    this.pending = piece;
     const gen = this.gen;
     this.timer = this.d.setTimer(() => {
       this.timer = null;
@@ -171,6 +196,7 @@ export class AddressBar {
   }
 
   private cancel(): void {
+    this.pending = null;
     this.gen++;
     if (this.timer !== null) this.d.clearTimer(this.timer);
     this.timer = null;
