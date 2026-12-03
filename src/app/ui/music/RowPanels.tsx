@@ -79,6 +79,8 @@ import { musicModel, type MusicModel } from './model';
 import { ChannelEdges, MelodyFades } from './Fades';
 import { CopyRange, SplitButton } from './MelodyTools';
 import { ImportMidiSection } from './MidiImport';
+import { flashRow } from './board';
+import { HitsGrid } from './HitsGrid';
 import { atWords, Crumbs, Head } from './Panel';
 
 const num = (v: number, d = 2): string => String(Math.round(v * 10 ** d) / 10 ** d);
@@ -704,6 +706,34 @@ function rowCrumbs(piece: Piece, mo: Moment, m: MusicModel) {
   );
 }
 
+/**
+ * (S3) A picked grid pulse's Hits: the bar under the playhead when it is inside the pulse, else
+ * its first bar, named with its ruler bar and pattern (another bar: pick it on the board).
+ */
+function PulseHits({ mo }: { mo: PulseMoment }) {
+  const piece = usePlayer((s) => s.piece);
+  const d = mo.beat;
+  const bs = barSec(piece);
+  if (!d || !(bs > 0)) return null;
+  const n = pulseBars(piece, mo);
+  const t = currentTime();
+  const i = t >= mo.at && t < mo.until ? Math.min(n - 1, Math.floor((t - mo.at) / bs + 1e-9)) : 0;
+  const pid = barPattern(d, i, true);
+  const pat = pid !== null ? d.patterns[pid] : undefined;
+  if (!pat || pid === null) return null;
+  const uses = beatUses(d, n)[pid] ?? 0;
+  const bar = Math.floor((mo.at + 0.002) / bs) + 1 + i;
+  return (
+    <Section
+      title="Hits"
+      extra={`bar ${bar} · ${pid} · ${pat.name}${uses > 1 ? ` · shared by ${uses} bars` : ''}`}
+      testId="pulse-hits"
+    >
+      <HitsGrid gref={{ part: singlePart(piece, mo.target) ?? '', pulse: mo.id }} pid={pid} />
+    </Section>
+  );
+}
+
 export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicModel }) {
   const piece = usePlayer((s) => s.piece);
   const kind = rhythmKind(mo) ?? 'pulse';
@@ -743,7 +773,11 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
           <Section
             title="Rate"
             extra={
-              mo.beat ? 'cells under the score' : piece.view.gridBpm ? 'beats per hit' : 'seconds'
+              mo.beat
+                ? 'cells: Rhythm row, bottom of the board'
+                : piece.view.gridBpm
+                  ? 'beats per hit'
+                  : 'seconds'
             }
             testId="rhythm-rate"
           >
@@ -761,19 +795,22 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
                   ? [{ id: 'grid', label: 'Grid', testId: 'rhythm-grid' }]
                   : []),
               ]}
-              onChange={(v) =>
-                v === 'grid'
-                  ? musicEdit('Grid', (x) => setPulseGrid(x, mo.id, true))
-                  : musicEdit('Rate', (x) => setPulse(x, mo.id, { step: Number(v) }))
-              }
+              onChange={(v) => {
+                if (v !== 'grid') musicEdit('Rate', (x) => setPulse(x, mo.id, { step: Number(v) }));
+                // (S3) the cells show on the Rhythm row: flash it so they're found
+                else if (musicEdit('Grid', (x) => setPulseGrid(x, mo.id, true)) !== null)
+                  flashRow('rhythm');
+              }}
             />
             {mo.beat && (
               <p className="m-note">
-                16 cells a bar on the Rhythm row: click one on or off, Shift-click for soft, drag to
-                paint; Alt-click for a roll. Click a bar’s name to share or own its pattern.
+                The cells are under Hits and on the Rhythm row at the bottom of the board, 16 a bar:
+                click one on or off, Shift-click for soft, drag to paint; Alt-click for a roll.
+                Click a bar’s name on the board to share or own its pattern.
               </p>
             )}
           </Section>
+          {mo.beat && <PulseHits mo={mo} />}
           {kind === 'arp' && (
             <Section title="Order" extra="which line plays each step">
               <Seg<string>
@@ -812,7 +849,10 @@ export function RhythmPanel({ mo, m }: { mo: PulseMoment | WalkMoment; m: MusicM
               )}
             </Section>
           )}
-          <Section title={mo.beat ? 'Hits' : 'Accents'} extra="loud and soft steps">
+          <Section
+            title={mo.beat ? 'Hit shape' : 'Accents'}
+            extra={mo.beat ? 'how each hit fades' : 'loud and soft steps'}
+          >
             {!mo.beat && (
               <Seg<string>
                 label="Accents"
@@ -1336,6 +1376,19 @@ export function BeatPanel({
       </Section>
       {pat && pid !== null && (
         <Section
+          title="Hits"
+          extra={
+            (uses[pid] ?? 0) > 1
+              ? `${pid} · ${pat.name} · ${uses[pid]} bars change together`
+              : `${pid} · ${pat.name} · this bar only`
+          }
+          testId="beat-hits-sec"
+        >
+          <HitsGrid gref={ref} pid={pid} />
+        </Section>
+      )}
+      {pat && pid !== null && (
+        <Section
           title="This pattern"
           extra={(uses[pid] ?? 0) > 1 ? `shared by ${uses[pid]} bars` : 'this bar only'}
           testId="beat-this"
@@ -1357,8 +1410,9 @@ export function BeatPanel({
             ))}
           </div>
           <p className="m-note">
-            Click a cell under the score: on (loud) or off; Shift-click: soft. Drag across cells to
-            paint the first one's new state. Alt-click splits a cell into a roll (2, then 3 hits).
+            Click a cell here or on the {pulse !== undefined ? 'Rhythm' : 'Beat'} row at the bottom
+            of the board: on (loud) or off; Shift-click: soft. Drag across cells to paint the first
+            one's new state. Alt-click splits a cell into a roll (2, then 3 hits).
           </p>
         </Section>
       )}

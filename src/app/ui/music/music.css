@@ -61,6 +61,7 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   border: 1px solid var(--rule);
 }
 .m-canvas {
@@ -283,6 +284,8 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
   border-left: 1px solid var(--rule);
   padding: 0 12px 24px;
   overflow-wrap: break-word;
@@ -867,4 +870,91 @@
   color: var(--ink);
   border: 1px solid var(--rule);
   white-space: nowrap;
+}
+
+/* (S3) The Hits grid: a picked grid bar's 16 cells a line; beats marked, loud / soft / roll. */
+.m-hits {
+  display: grid;
+  gap: 3px;
+  user-select: none;
+  touch-action: none;
+}
+.m-hits-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.m-hits-name {
+  font: 10px var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-hits-cells {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+}
+.m-hits-head .m-hits-cells span {
+  grid-column: span 4;
+  font: 9.5px var(--f-mono);
+  color: var(--ink-2);
+  padding-left: 3px;
+  border-left: 1px solid var(--ink-2);
+}
+.m-hits-cells button {
+  position: relative;
+  height: 26px;
+  min-width: 0;
+  padding: 0;
+  margin-right: -1px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+.m-hits-cells button.beat {
+  border-left-color: var(--ink-2);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.m-hits-cells button:hover {
+  border-color: var(--hit, var(--accent));
+  z-index: 1;
+}
+.m-hits-cells button:focus-visible {
+  outline: 2px solid var(--hit, var(--accent));
+  outline-offset: -1px;
+  z-index: 2;
+}
+.m-hits-cells button[data-level='loud'] {
+  background: var(--hit, var(--accent));
+}
+/* soft: the lower part filled, the cell outlined */
+.m-hits-cells button[data-level='soft'] {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--hit, var(--accent)) 65%, transparent) 45%,
+    transparent 45%
+  );
+  border-color: color-mix(in srgb, var(--hit, var(--accent)) 60%, var(--rule));
+}
+/* a roll: its fill split in 2 or 3 */
+.m-hits-cells button[data-roll] {
+  background: none;
+  padding: 2px 1px;
+}
+.m-hits-cells button[data-roll] i {
+  flex: 1;
+  background: var(--hit, var(--accent));
+}
+.m-hits-cells button[data-roll][data-level='soft'] i {
+  align-self: flex-end;
+  height: 45%;
+  opacity: 0.65;
 }

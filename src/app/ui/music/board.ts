@@ -614,7 +614,37 @@ function drawRows(
     g.restore();
     clipHits(n0);
     if (ch && r.id === 'beat') drawBeatNames(g, k, r, ch);
+    if (FLASH.row === r.id) drawFlash(g, k, r);
   }
+}
+
+/**
+ * (S3) A row flashed to show where its cells are (Rate → Grid, a new grid pulse): the row's
+ * gutter name and an accent box around it, pulsing twice and fading out.
+ */
+export const FLASH = { row: '', from: 0, ms: 1600 };
+export function flashRow(id: RowBox['id']): void {
+  FLASH.row = id;
+  FLASH.from = performance.now();
+  redraw();
+}
+function drawFlash(g: CanvasRenderingContext2D, k: StripColors, r: RowBox): void {
+  const p = (performance.now() - FLASH.from) / FLASH.ms;
+  if (!(p >= 0 && p < 1)) {
+    FLASH.row = '';
+    return;
+  }
+  dirty = true;
+  const a = (1 - p) * (0.55 + 0.45 * Math.cos(p * 4 * Math.PI));
+  g.save();
+  g.globalAlpha = 0.14 * a;
+  g.fillStyle = k.accent;
+  g.fillRect(2, r.y, B.W - 4, r.h);
+  g.globalAlpha = a;
+  g.strokeStyle = k.accent;
+  g.lineWidth = 2;
+  g.strokeRect(3, r.y + 1, B.W - 6, r.h - 2);
+  g.restore();
 }
 
 /** Hits from index n0 on, cut at the gutter's edge (those wholly under it dropped). */
@@ -632,10 +662,16 @@ function clipHits(n0: number): void {
   B.hits.length = j;
 }
 
-/** A grid pulse's bars and cells under the Rhythm row's blocks. */
-export const GRID_H = 24;
+/**
+ * A grid pulse's bars and cells under the Rhythm row's blocks (S3: the bar names, then cells
+ * `PULSE_CELL_H` tall, so they can be found and hit).
+ */
+export const PULSE_CELL_H = 16;
+export const GRID_H = 14 + 2 + PULSE_CELL_H + 3;
 /** (K1, N14) A BEAT row line's height: a 14 px target, room for its gutter name. */
 export const BEAT_LINE_H = 14;
+/** (S3) A hit at or above this level draws loud (full cell); below it soft (a low bar). */
+export const LOUD_AT = 0.7;
 const isGridPulse = (x: Moment): x is Extract<Moment, { type: 'pulse' }> =>
   x.type === 'pulse' && !!x.beat;
 
@@ -821,21 +857,55 @@ function drawLevelRow(
   });
 }
 
-/** One grid cell's hits: a bar, or 2–3 thin ones for a roll; soft hits fainter. */
-function drawCell(
+/**
+ * (S3) One bar's 16 cells on a grid (a grid pulse's, a BEAT line's): every cell drawn as a faint
+ * well, the beats' cells (1, 5, 9, 13) brighter with a mark at their left edge; a loud hit fills
+ * its cell, a soft one fills its lower part in a fainter box; a roll splits its fill in 2–3.
+ */
+function drawLane(
   g: CanvasRenderingContext2D,
-  x: number,
+  k: StripColors,
+  col: string,
+  bar: { t0: number; bs: number; until: number },
   y: number,
-  w: number,
   h: number,
-  acc: number,
-  roll: number,
+  steps: readonly number[],
+  rolls: readonly number[],
 ): void {
-  g.globalAlpha = 0.35 + 0.65 * Math.min(1, acc);
-  if (roll > 1 && w >= roll * 2) {
-    const sw = w / roll;
-    for (let j = 0; j < roll; j++) g.fillRect(x + j * sw, y, Math.max(1, sw - 1), h);
-  } else g.fillRect(x, y, w, h);
+  const cw = (bar.bs / STEPS) * B.pps;
+  const gap = cw >= 8 ? 2 : 1;
+  const w = Math.max(1, cw - gap);
+  for (let st = 0; st < STEPS; st++) {
+    const t = bar.t0 + (st * bar.bs) / STEPS;
+    if (t >= bar.until - 1e-6) break;
+    const x = X(t) + gap / 2;
+    if (x + cw < B.G || x > B.W) continue;
+    const beat = st % 4 === 0;
+    g.fillStyle = k.ink;
+    g.globalAlpha = beat ? 0.18 : 0.08;
+    g.fillRect(x, y, w, h);
+    if (beat) {
+      g.globalAlpha = st === 0 ? 0.75 : 0.45;
+      g.fillRect(x - gap / 2, y, 1, h);
+    }
+    const acc = steps[st] ?? 0;
+    if (!(acc > 0)) continue;
+    const loud = acc >= LOUD_AT;
+    const fh = loud ? h : Math.max(3, Math.round(h * 0.45));
+    g.fillStyle = col;
+    if (!loud && w >= 4) {
+      g.globalAlpha = 0.6;
+      g.strokeStyle = col;
+      g.lineWidth = 1;
+      g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
+    g.globalAlpha = loud ? 1 : 0.6;
+    const roll = rolls[st] ?? 1;
+    if (roll > 1 && w >= roll * 2) {
+      const sw = w / roll;
+      for (let j = 0; j < roll; j++) g.fillRect(x + j * sw, y + h - fh, Math.max(1, sw - 1), fh);
+    } else g.fillRect(x, y + h - fh, w, fh);
+  }
   g.globalAlpha = 1;
 }
 
@@ -856,7 +926,7 @@ function drawPulseGrid(
   const selBars = sel?.kind === 'beat' && sel.pulse === mo.id ? sel : null;
   const col = ch.color || k.accent;
   const y0 = r.y + 14;
-  const cy = y0 + 14;
+  const cy = y0 + 16;
   for (let i = 0; i < nb; i++) {
     const t0 = mo.at + i * bs;
     const a = X(t0);
@@ -893,25 +963,12 @@ function drawPulseGrid(
     if (!pat) continue;
     const steps = pat.rows[PULSE_ROW] ?? [];
     const rolls = pat.rolls?.[PULSE_ROW] ?? [];
-    const cw = (bs / STEPS) * B.pps;
-    g.fillStyle = col;
-    steps.forEach((acc, st) => {
-      const t = t0 + (st * bs) / STEPS;
-      if (!acc || t >= mo.until - 1e-6) return;
-      drawCell(g, X(t), cy, Math.max(2, cw - 1), 8, acc, rolls[st] ?? 1);
-    });
-    // the empty cells' grid, faint
-    g.fillStyle = k.rule;
-    for (let st = 0; st < STEPS && cw >= 4; st++) {
-      const t = t0 + (st * bs) / STEPS;
-      if (t >= mo.until - 1e-6) break;
-      if (!steps[st]) g.fillRect(X(t), cy + 7, Math.max(1, cw - 1), 1);
-    }
+    drawLane(g, k, col, { t0, bs, until: mo.until }, cy, PULSE_CELL_H, steps, rolls);
     B.hits.push({
       x: a,
       y: cy - 1,
       w: z - a,
-      h: 10,
+      h: PULSE_CELL_H + 2,
       kind: 'pulseCell',
       data: { part: ch.part, id: mo.id, bar: i, t: t0 },
       cursor: 'pointer',
@@ -990,13 +1047,8 @@ function drawBeatRow(
       const steps = pat.rows[vid] ?? [];
       const rolls = pat.rolls?.[vid] ?? [];
       const y = r.y + 16 + j * BEAT_LINE_H;
-      g.fillStyle = col;
-      steps.forEach((acc, st) => {
-        if (!acc) return;
-        const x = X(i * bs + (st * bs) / STEPS);
-        const w = Math.max(2, (bs / STEPS) * B.pps - 1);
-        drawCell(g, x, y + 2, w, BEAT_LINE_H - 5, acc, rolls[st] ?? 1);
-      });
+      const bar = { t0: i * bs, bs, until: Infinity };
+      drawLane(g, k, col, bar, y + 1, BEAT_LINE_H - 2, steps, rolls);
       B.hits.push({
         x: a,
         y,

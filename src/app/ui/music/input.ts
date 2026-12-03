@@ -69,6 +69,7 @@ import {
   hitLine,
   redraw,
   type Hit,
+  flashRow,
 } from './board';
 import { hear, musicActions, musicDrag, musicEdit } from './actions';
 import { musicNotice } from './Hints';
@@ -819,6 +820,8 @@ export function attachBoardInput(
       if (z - a < 0.1) return;
       const id = musicEdit('Add rhythm', (x) => addRhythm(x, part, a, z, 'pulse'));
       if (id) selectMusic({ kind: 'moment', id });
+      // (S3) a new grid pulse grows the row: flash it so its cells are found
+      if (id && tempo) flashRow('rhythm');
     } else if (d.row === 'level') {
       const r = B.rows.find((x) => x.id === 'level');
       if (!r) return;
