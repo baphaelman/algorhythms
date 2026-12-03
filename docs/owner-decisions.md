@@ -3,6 +3,8 @@
 Technical calls are the integrator's ("no backend stuff, I trust you fully"). This file lists the product, sound and UX questions held for the owner, and the product-visible calls the integrator made, which the owner may veto. The newest entries go at the top of each section. Clear an item from "Needs you" once it is answered or overtaken.
 
 ## Needs you
+- **Your 90210 run** (the phase 2 bar, 2026-12-03): make the verse in ≤ 15 min on https://baphaelman.github.io/algorhythms/ with the local kit `gallery/notes/editor/owner-90210-run/README.md` (cheat sheet, `90210-start.algorhythms.json`, `90210-lead.mid`). Send times per step and what got in the way; optionally Save as file into that folder for a comparison. Agents: F 25 min → F2 19.5 → F3 12.2 → F4 11.2 (no regressions).
+- **Listen: "Lantern Tide"** (G1, an original 2½-min piece made in the editor): the live link is in local `gallery/notes/editor/runs/2026-12-03-original-agent-1/share-link.txt`.
 - **Old-editor features the new editor dropped** (2026-12-03; not on the map's Drop list; full list in `docs/build-log.md`, phase 2 E): marquee multi-select and ⌘-click; copy/cut/paste of moments (range copy/paste stays); the key-carry offer after a key change; Freeze; the piano ruler (play live with the mouse; typing and MIDI stay); note points; octave drag; per-note weight; the numeral hint; typed shift sequences, pulse order and rests; Walk over Key/Chord; the long-press touch menu; Roll and per-hit syllables; the loop band's edge drags (the ruler drag sets the range); panning past the song end on the Music board; Hover sound. Integrator's recommendation: bring back multi-select, copy/paste of moments and key-carry as one small follow-up; leave the rest out.
 - **Tide Pools after the Nearest fix** (2026-12-03): its Pad channel now sounds every chord tone (F6 at 50 s gains A, B♭6 at 80 s gains D; Gm7 at 90 s and Dm7 at 105 s take the 5th for the 7th). Listen on the live site.
 - **Agent song test, run 1** (2026-12-02): "Harbour Lights", 24 bars; report `prototype/line-editor/runs/2026-12-02-harbour-lights/report.md`, song `song.json` there (Song → File → Load song…). Its bugs, top suggestions and smaller items are built into v7, at your request. Brief for more runs: `prototype/line-editor/AGENT-BRIEF.md`.
@@ -15,7 +17,7 @@ Dropped 2026-12-01 as overtaken: "your reorganization of the screens" (phase 1 i
 
 ## Ideas waiting (owner, 2026-12-01: one focus at a time)
 New ideas go here, not straight into PLAN as a milestone. They're picked up only when they serve the current phase, or when the current phase is done.
-- (empty)
+- **All the songs look the same** (owner, 2026-12-03: "all the songs look the same also"; "add a note to do it later"). Each piece's poster/video/editor picture should have its own look. Later, after the video fixes.
 
 ## Owner notes for phases 1 and 2 (given 2026-12-01, written 2026-11-27; owner: "take it all with a grain of salt")
 General:
