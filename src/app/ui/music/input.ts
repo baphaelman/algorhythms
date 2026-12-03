@@ -1336,6 +1336,7 @@ function spanScope(s: MusicSel): string | null {
   if (!s) return null;
   if (s.kind === 'channel' || s.kind === 'beat') return s.part;
   if (s.kind === 'span') return s.part ?? null;
+  if (s.kind === 'section') return null;
   return musicActions.partOf(s.id);
 }
 
