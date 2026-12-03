@@ -70,6 +70,7 @@ import { musicNotice } from './Hints';
 import type { Block } from './model';
 import { DRAW_LENS, drawChannel } from './draw';
 import { snapT } from './snap';
+import { splitAtPlayhead } from './MelodyTools';
 import { strokeNotes } from './stroke';
 import { KB, boardKey } from './keyboard';
 import { TOUCH_SLOP } from '../../touch';
@@ -1008,6 +1009,15 @@ export function attachMusicKeys(): () => void {
     if (e.key === 'v' || e.key === 'V') {
       setTool('select');
       return;
+    }
+    // S: Split here (a selected melody, at the playhead; I1)
+    if ((e.key === 's' || e.key === 'S') && !e.shiftKey) {
+      const tune = tuneSel(s);
+      if (tune) {
+        e.preventDefault();
+        splitAtPlayhead(tune.id);
+        return;
+      }
     }
     if (st.tool === 'draw' && /^[1-5]$/.test(e.key)) {
       e.preventDefault();

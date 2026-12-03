@@ -13,3 +13,4 @@ export * from './channels';
 export * from './sections';
 export * from './ranges';
 export * from './song';
+export * from './midi-import';

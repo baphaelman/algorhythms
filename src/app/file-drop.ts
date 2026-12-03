@@ -8,13 +8,22 @@
 import { useExportSurface } from './export-surface';
 import { openFile } from './store';
 import { cancelExport, openWatch } from './ui/export-state';
+import { isMidiFile, openMidiFile } from './ui/music/MidiImport';
+import { goScreen } from './ui/TopBar';
 
 /** Menu → Open's file types. */
 export const OPEN_ACCEPT =
-  '.json,.algorhythms.json,application/json,.png,image/png,.svg,image/svg+xml,.mp4,video/mp4,.jpg,.jpeg,image/jpeg';
+  '.json,.algorhythms.json,application/json,.png,image/png,.svg,image/svg+xml,.mp4,video/mp4,.jpg,.jpeg,image/jpeg,.mid,.midi,audio/midi,audio/x-midi';
 
-/** Opens a file; one that carries a piece in a picture or video opens the watch view. */
+/**
+ * Opens a file; one that carries a piece in a picture or video opens the watch view. A MIDI file
+ * imports into the open piece (phase 2 I1): on Music, asking which channel.
+ */
 export function openAnyFile(file: File): Promise<boolean> {
+  if (isMidiFile(file)) {
+    if (useExportSurface.getState().surface !== null) goScreen('music');
+    return openMidiFile(file).then(() => true);
+  }
   return openFile(file, {
     onOpen: (media) => {
       // The old piece's workspace goes without restoring its playhead onto the new piece.
