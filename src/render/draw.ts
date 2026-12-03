@@ -883,7 +883,8 @@ function drawLines(
   // (No layer for a hidden future, unless a highlight shows it.)
   const gh =
     t < tR && style.futureOpacity < 1 && (ghost || hl)
-      ? ghostOf(g, voices, view, sf, hl ? HW : LW, dpr)
+      ? // The whole pool: bundles index their members by pool index (a layer's subset crashed).
+        ghostOf(g, compiled.voices, view, sf, hl ? HW : LW, dpr)
       : null;
   const ghGradient = gh ? pitchGradient(gh.layer.g, style, view) : null;
   const futureA = style.futureOpacity * dim;

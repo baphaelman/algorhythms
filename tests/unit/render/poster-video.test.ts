@@ -409,3 +409,35 @@ describe('drawing over the poster', () => {
     if (end?.type === 'label') expect(s).toContain(end.runs[0].text.replace(/&/g, '&amp;'));
   });
 });
+
+describe('Over the poster with Ahead on a poster with layers and merges (V-B crash fix)', () => {
+  it('draws Night Sleeper (its poster parts, strands merging ahead) at every ahead amount', () => {
+    const file = join(
+      import.meta.dirname,
+      '../../../examples/experiments/night-sleeper.algorhythms.json',
+    );
+    const p = parsePiece(JSON.parse(readFileSync(file, 'utf8')));
+    if (!p.ok) throw new Error(p.errors.join('; '));
+    const NS = p.piece;
+    const C = compile(NS);
+    const L = layoutPoster({
+      compiled: C,
+      piece: NS,
+      ...(NS.poster ? { doc: NS.poster } : {}),
+      look: { ...EXPORT_LOOK, hud: [] },
+      base: {
+        rows: NS.poster?.rows ?? 1,
+        size: { w: NS.poster?.size?.w ?? 3840, h: NS.poster?.size?.h ?? 2160 },
+      },
+    });
+    for (const future of ['dimmed', 'full'] as const) {
+      const look = { ...EXPORT_LOOK, future, futureOpacity: 0.3 };
+      const o = frameOpts(L, { style: style({ look }) });
+      // Before the merges at ~52 s (strands ahead), and through them.
+      for (const t of [40, 46.5, 50, 52.4]) {
+        const svg = new SvgContext(1280, 720);
+        expect(() => drawPosterFrame(asCtx2D(svg), C, o, L, t)).not.toThrow();
+      }
+    }
+  }, 20_000);
+});
