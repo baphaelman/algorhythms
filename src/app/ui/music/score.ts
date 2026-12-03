@@ -45,7 +45,7 @@ export type ScoreLight =
 
 export interface ScoreInput {
   compiled: CompiledScore;
-  cam: { start: number; window: number };
+  cam: { start: number; window: number; pitchRange?: [number, number] };
   tokens: ThemeTokens;
   dark: boolean;
   colors: LineColors;

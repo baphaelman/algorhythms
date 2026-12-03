@@ -16,6 +16,7 @@ import {
   clampStart,
   clampWindow,
   DEFAULT_FUTURE_OPACITY,
+  drawLiveLines,
   formatTime,
   keyName,
   levelAt,
@@ -28,8 +29,10 @@ import {
   type View,
 } from '../../../render';
 import { composeView } from '../../compose-view';
+import { live as liveEngine } from '../../live';
+import { LiveTrailBuffer } from '../../live-trail';
 import { live, writeText } from '../../dom';
-import { blockRamp } from '../../music';
+import { barSec, blockRamp, hasTempo, keyAtT, pName, songEnd, STEPS, tuneNotes } from '../../music';
 import { useMusic, type MusicSel } from '../../music-selection';
 import { useScreenSync } from '../../screen-sync';
 import { currentTime, loopRegion, usePlayer } from '../../store';
@@ -54,6 +57,7 @@ import {
   type LaidBlock,
   type StripColors,
   type TimelineBlock,
+  MONO,
 } from '../timeline';
 import { musicModel, type MusicModel, type Strip } from './model';
 import { drawBoardScore, type ScoreBox, type ScoreLight } from './score';
@@ -79,7 +83,7 @@ export interface StripRow {
   open: boolean;
 }
 export interface RowBox {
-  id: 'rhythm' | 'level';
+  id: 'rhythm' | 'level' | 'beat' | 'other';
   label: string;
   y: number;
   h: number;
@@ -89,6 +93,14 @@ export interface BlockData {
   id: MomentId;
   strip: string;
 }
+
+/** Drawn over the score: Draw's ghost note and stroke; a note drag's frozen pitch range. */
+export const O = {
+  ghost: null as null | { t: number; p: number },
+  stroke: null as null | { t: number; p: number }[],
+  /** While a note is dragged: the pitch range the score shows (scrolls past its top or bottom). */
+  pitchRange: null as [number, number] | null,
+};
 
 /** The board as last drawn (pointer handlers and hooks read it). */
 export const B = {
@@ -160,10 +172,15 @@ function layout(W: number, H: number, m: MusicModel, focus: string | null): void
   });
   const top = y + 2;
   const rows: { id: RowBox['id']; label: string; h: number }[] = [];
-  if (fp !== null) {
+  const ch = m.channels.find((c) => c.part === fp);
+  if (ch) {
     rows.push({ id: 'rhythm', label: 'Rhythm', h: 14 });
     rows.push({ id: 'level', label: 'Volume', h: 24 });
+    if (ch.drum && hasTempo(m.mu.piece)) {
+      rows.push({ id: 'beat', label: 'Beat', h: 16 + ch.voices.length * 9 });
+    }
   }
+  if (m.mu.model.other.length) rows.push({ id: 'other', label: 'Other', h: 14 });
   const rowsH = rows.reduce((a, r) => a + r.h + 2, 0);
   B.score = { x: B.G, y: top, w: Math.max(1, W - B.G), h: Math.max(120, H - top - rowsH - 2) };
   y = B.score.y + B.score.h + 2;
@@ -195,6 +212,12 @@ function copyOf(m: Moment): MomentId | undefined {
 
 /** What the score lights for the selection. */
 function lightOf(m: MusicModel, sel: MusicSel): ScoreLight {
+  // Compose: the moment a detail step places flashes with the selection
+  const flash = composeView.flash;
+  if (flash) {
+    const id = selId(sel);
+    return { kind: 'ids', ids: new Set(id ? [flash, id] : [flash]) };
+  }
   if (!sel) return { kind: 'none' };
   if (sel.kind === 'channel') {
     const ch = m.channels.find((c) => c.part === sel.part);
@@ -257,6 +280,21 @@ function drawBand(g: CanvasRenderingContext2D, k: StripColors, sel: MusicSel): v
       hover: B.hover,
     }),
   );
+  // the song's end: drag to change the length
+  const se = X(songEnd(piece, compiled));
+  if (se >= B.G - 1 && se <= B.W + 1) {
+    g.fillStyle = k.accent;
+    g.fillRect(se - 1, 0, 2, BAND.ruler);
+    B.hits.push({
+      x: se - 4,
+      y: 0,
+      w: 8,
+      h: BAND.ruler,
+      kind: 'end',
+      cursor: 'ew-resize',
+      tip: 'Song end · drag',
+    });
+  }
 }
 
 /** A block's label forms: its name, whole-word prefixes, then the chord's root. */
@@ -305,6 +343,9 @@ function drawStrips(
     }
     g.fillStyle = k.paper;
     g.fillRect(B.G, y, B.W - B.G, h);
+    // + (step entry) sits after the last block of an open strip; the last block stops short of it
+    const lastZ = s.blocks.length ? s.blocks[s.blocks.length - 1]!.z : 0;
+    const px = r.open ? Math.min(B.W - 22, X(lastZ) + 4) : Infinity;
     const blocks: TimelineBlock[] = s.blocks.map((b) => {
       const ramp = blockRamp(piece, b);
       const label = m.blockLabel(b.m, b.at);
@@ -323,6 +364,10 @@ function drawStrips(
         data: { id: b.ids[0]!, strip: s.id } satisfies BlockData,
       };
     });
+    const lastB = blocks[blocks.length - 1];
+    if (lastB && r.open && lastB.end !== undefined && X(lastB.end) > px - 2) {
+      lastB.end = Math.max(lastB.start + 1e-3, T(px - 2));
+    }
     const until = Math.max(axisEnd(), ...s.blocks.map((b) => b.z));
     let hits: Hit[];
     if (r.open) {
@@ -367,8 +412,47 @@ function drawStrips(
       B.drawn.push({ key: L.block.key, ids, x0: L.a, x1: L.z, tick: L.tick });
       hit.data = L.block.data as BlockData;
       hit.tip = `${s.label} · ${L.tip}`;
+      hit.cursor = r.open ? 'grab' : 'pointer';
     }
     B.hits.push(...hits);
+    if (r.open) {
+      // every block but the first: its left edge moves its start (the one before it gets longer)
+      hits.forEach((hit, i) => {
+        if (i === 0) return;
+        const L = B.drawn[B.drawn.length - hits.length + i]!;
+        B.hits.push({
+          x: L.x0 - 4,
+          y,
+          w: 8,
+          h,
+          kind: 'blockEdge',
+          data: hit.data,
+          cursor: 'ew-resize',
+        });
+      });
+      g.fillStyle = k.paper;
+      g.fillRect(px, y + 1, 17, h - 2);
+      g.strokeStyle = k.rule;
+      g.lineWidth = 1;
+      g.strokeRect(px + 0.5, y + 1.5, 16, h - 3);
+      g.font = `12px ${MONO}`;
+      g.fillStyle = k.ink2;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('+', px + 8.5, y + h / 2);
+      g.textAlign = 'left';
+      B.hits.push({
+        x: px,
+        y,
+        w: 18,
+        h,
+        kind: 'addChord',
+        data: s.id,
+        cursor: 'pointer',
+        tip: 'Add a chord (one bar after the last)',
+        hk: 'add:' + s.id,
+      });
+    }
   }
 }
 
@@ -383,9 +467,6 @@ function regionLabel(m: Moment): string {
 }
 
 export const LEVEL_MAX = 1.5;
-function levelY(r: RowBox, v: number): number {
-  return r.y + r.h - 3 - (Math.min(v, LEVEL_MAX) / LEVEL_MAX) * (r.h - 6);
-}
 
 function drawRows(
   g: CanvasRenderingContext2D,
@@ -395,96 +476,320 @@ function drawRows(
   sel: MusicSel,
 ): void {
   const ch = m.channels.find((c) => c.part === fp);
-  const { compiled } = usePlayer.getState();
-  const on = selId(sel);
   for (const r of B.rows) {
     g.fillStyle = k.paper;
     g.fillRect(B.G, r.y, B.W - B.G, r.h);
     const lab = r.label.toUpperCase();
-    drawGutter(g, [lab, lab.slice(0, 4)], 4, B.G - 8, r.y + r.h / 2, k.ink2);
+    if (r.id === 'beat') drawGutter(g, [lab], 4, B.G - 8, r.y + 7, k.ink2);
+    else drawGutter(g, [lab, lab.slice(0, 4)], 4, B.G - 8, r.y + r.h / 2, k.ink2);
+    B.hits.push({
+      x: B.G,
+      y: r.y,
+      w: B.W - B.G,
+      h: r.h,
+      kind: 'row',
+      data: { row: r.id, part: fp },
+    });
+    if (r.id === 'other') drawOtherRow(g, k, m, r, sel);
     if (!ch) continue;
-    const rows = m.rows(ch.part);
-    if (r.id === 'rhythm') {
-      if (!rows.rhythm.length)
-        drawLabel(g, 'rhythm', ['Hold'], B.G, B.W, r.y + r.h / 2, k.ink2, '9.5px');
-      for (const mo of rows.rhythm) {
-        const until = 'until' in mo && typeof mo.until === 'number' ? mo.until : mo.at;
-        const a = X(mo.at);
-        const z = X(until);
-        if (z < B.G || a > B.W) continue;
-        const hk = 'reg:' + mo.id;
-        drawHeld(g, k, B.G, B.W, r.y + 1, r.h - 2, {
-          a,
-          z: z + 1,
-          on: on === mo.id,
-          hover: B.hover === hk,
-          alpha: 0.14,
-        });
-        const xa = Math.max(B.G, a);
-        drawLabel(
-          g,
-          'rhythm',
-          wordForms(regionLabel(mo)),
-          xa,
-          Math.min(B.W, z),
-          r.y + r.h / 2,
-          on === mo.id ? k.accent : k.ink,
-          '9.5px',
-        );
-        B.hits.push({
-          x: xa,
-          y: r.y,
-          w: z - xa,
-          h: r.h,
-          kind: 'region',
-          data: { id: mo.id },
-          tip: regionLabel(mo),
-          hk,
-          cursor: 'pointer',
-        });
-      }
-    } else {
-      // the channel's level: its loudest line sounding at t
-      const vs = ch.voices.map((i) => compiled.voices[i]).filter((v) => v !== undefined);
-      const lvl = (t: number): number => {
-        let mx = 0;
-        for (const v of vs) if (pitchAt(v, t) !== null) mx = Math.max(mx, levelAt(v, t));
-        return mx;
-      };
-      g.strokeStyle = k.rule;
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(B.G, levelY(r, 1) + 0.5);
-      g.lineTo(B.W, levelY(r, 1) + 0.5);
-      g.stroke();
-      g.strokeStyle = ch.color || k.ink;
-      g.lineWidth = 1.4;
-      g.beginPath();
-      for (let x = B.G; x <= B.W; x += 3) {
-        const y = levelY(r, lvl(T(x)));
-        if (x === B.G) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.stroke();
-      g.lineWidth = 1;
-      for (const mo of rows.level) {
-        if (mo.type !== 'level') continue;
-        const x1 = X(mo.at + mo.over);
-        const y = levelY(r, mo.gain);
-        g.fillStyle = on === mo.id ? k.accent : k.ink;
-        g.fillRect(x1 - 3, y - 3, 6, 6);
-        B.hits.push({
-          x: x1 - 6,
-          y: y - 6,
-          w: 12,
-          h: 12,
-          kind: 'levelPt',
-          data: { id: mo.id },
-          cursor: 'pointer',
-        });
-      }
-    }
+    if (r.id === 'rhythm') drawRhythmRow(g, k, m, r, ch.part, sel);
+    else if (r.id === 'level') drawLevelRow(g, k, m, r, ch, sel);
+    else if (r.id === 'beat') drawBeatRow(g, k, r, ch, sel);
   }
+}
+
+function drawRhythmRow(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  m: MusicModel,
+  r: RowBox,
+  part: string,
+  sel: MusicSel,
+): void {
+  const on = selId(sel);
+  const list = m.rows(part).rhythm;
+  if (!list.length) {
+    drawLabel(
+      g,
+      'rhythm',
+      ['Hold · click to add a rhythm', 'Hold'],
+      B.G,
+      B.W,
+      r.y + r.h / 2,
+      k.ink2,
+      '9.5px',
+    );
+  }
+  for (const mo of list) {
+    const until = 'until' in mo && typeof mo.until === 'number' ? mo.until : mo.at;
+    const a = X(mo.at);
+    const z = X(until);
+    if (z < B.G || a > B.W) continue;
+    const hk = 'reg:' + mo.id;
+    drawHeld(g, k, B.G, B.W, r.y + 1, r.h - 2, {
+      a,
+      z: z + 1,
+      on: on === mo.id,
+      hover: B.hover === hk,
+      alpha: 0.14,
+    });
+    const xa = Math.max(B.G, a);
+    drawLabel(
+      g,
+      'rhythm',
+      wordForms(regionLabel(mo)),
+      xa,
+      Math.min(B.W, z),
+      r.y + r.h / 2,
+      on === mo.id ? k.accent : k.ink,
+      '9.5px',
+    );
+    B.hits.push({
+      x: xa,
+      y: r.y,
+      w: z - xa,
+      h: r.h,
+      kind: 'region',
+      data: { id: mo.id },
+      tip: `${regionLabel(mo)} · ${timeLabel(mo.at, tempoOf(m.mu.piece))}`,
+      hk,
+      cursor: 'grab',
+    });
+    B.hits.push({
+      x: z - 4,
+      y: r.y,
+      w: 8,
+      h: r.h,
+      kind: 'regionEnd',
+      data: { id: mo.id },
+      cursor: 'ew-resize',
+    });
+  }
+}
+
+export function levelY(r: { y: number; h: number }, v: number): number {
+  return r.y + r.h - 3 - (Math.min(v, LEVEL_MAX) / LEVEL_MAX) * (r.h - 6);
+}
+
+function drawLevelRow(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  m: MusicModel,
+  r: RowBox,
+  ch: { part: string; voices: number[]; color: string },
+  sel: MusicSel,
+): void {
+  const { compiled } = usePlayer.getState();
+  const on = selId(sel);
+  // the channel's level: its loudest line sounding at t
+  const vs = ch.voices.map((i) => compiled.voices[i]).filter((v) => v !== undefined);
+  const lvl = (t: number): number => {
+    let mx = 0;
+    for (const v of vs) if (pitchAt(v, t) !== null) mx = Math.max(mx, levelAt(v, t));
+    return mx;
+  };
+  g.strokeStyle = k.rule;
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(B.G, levelY(r, 1) + 0.5);
+  g.lineTo(B.W, levelY(r, 1) + 0.5);
+  g.stroke();
+  g.strokeStyle = ch.color || k.ink;
+  g.lineWidth = 1.4;
+  g.beginPath();
+  for (let x = B.G; x <= B.W; x += 3) {
+    const y = levelY(r, lvl(T(x)));
+    if (x === B.G) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.stroke();
+  g.lineWidth = 1;
+  const tp = tempoOf(m.mu.piece);
+  const rows = m.rows(ch.part);
+  for (const mo of rows.level) {
+    if (mo.type !== 'level') continue;
+    const x0 = X(mo.at);
+    const x1 = X(mo.at + mo.over);
+    const y = levelY(r, mo.gain);
+    g.fillStyle = on === mo.id ? k.accent : k.ink;
+    g.fillRect(x1 - 3, y - 3, 6, 6);
+    g.globalAlpha = 0.5;
+    g.fillRect(x0 - 0.5, y - 4, 1, 8);
+    g.globalAlpha = 1;
+    B.hits.push({
+      x: x1 - 6,
+      y: y - 6,
+      w: 12,
+      h: 12,
+      kind: 'levelPt',
+      data: { id: mo.id },
+      cursor: 'move',
+      tip: `Volume ${Math.round(mo.gain * 100)}% · ${timeLabel(mo.at, tp)}`,
+    });
+  }
+  // sound changes: a diamond and the sound's name
+  const snd = rows.sound;
+  snd.forEach((mo, i) => {
+    if (mo.type !== 'timbre') return;
+    const x = X(mo.at);
+    if (x < B.G - 60 || x > B.W) return;
+    const sOn = on === mo.id;
+    g.fillStyle = sOn ? k.accent : k.ink2;
+    g.beginPath();
+    g.moveTo(x, r.y + 2);
+    g.lineTo(x + 4, r.y + 6);
+    g.lineTo(x, r.y + 10);
+    g.lineTo(x - 4, r.y + 6);
+    g.fill();
+    const nx = snd[i + 1];
+    const right = Math.min(B.W, nx ? X(nx.at) - 4 : B.W);
+    const text = drawLabel(
+      g,
+      'sound',
+      [mo.preset],
+      x + 4,
+      right,
+      r.y + 7,
+      sOn ? k.accent : k.ink2,
+      '9px',
+      2,
+    );
+    g.font = `9px ${MONO}`;
+    B.hits.push({
+      x: x - 6,
+      y: r.y,
+      w: text ? g.measureText(text).width + 14 : 12,
+      h: 12,
+      kind: 'sound',
+      data: { id: mo.id },
+      cursor: 'pointer',
+      tip: `Sound · ${mo.preset} · ${timeLabel(mo.at, tp)}`,
+    });
+  });
+}
+
+/** The BEAT row: each bar's pattern, and under it the hits of each drum line (click toggles). */
+function drawBeatRow(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  r: RowBox,
+  ch: { part: string; voices: number[]; color: string },
+  sel: MusicSel,
+): void {
+  const { piece, compiled } = usePlayer.getState();
+  const d = piece.drums?.[ch.part];
+  const bs = barSec(piece);
+  if (!(bs > 0)) return;
+  const nb = Math.ceil(songEnd(piece, compiled) / bs - 1e-6);
+  const selBars = sel?.kind === 'beat' && sel.part === ch.part ? sel : null;
+  const col = ch.color || k.accent;
+  for (let i = 0; i < nb; i++) {
+    const a = X(i * bs);
+    const z = X((i + 1) * bs);
+    if (z < B.G || a > B.W) continue;
+    const pid = d?.bars[i] ?? null;
+    const pat = pid !== null ? d?.patterns[pid] : undefined;
+    const on = selBars !== null && i >= selBars.a && i <= selBars.b;
+    g.strokeStyle = on ? k.accent : k.rule;
+    g.lineWidth = 1;
+    g.strokeRect(a + 1.5, r.y + 1.5, Math.max(1, z - a - 3), 12);
+    if (pat) {
+      g.fillStyle = col;
+      g.globalAlpha = 0.18;
+      g.fillRect(a + 2, r.y + 2, Math.max(1, z - a - 4), 11);
+      g.globalAlpha = 1;
+    }
+    drawLabel(
+      g,
+      'beat',
+      pat ? [`${pid} · ${pat.name}`, pid!] : ['–'],
+      a + 1,
+      z - 1,
+      r.y + 8,
+      pat ? k.ink : k.ink2,
+      '9px',
+      3,
+    );
+    B.hits.push({
+      x: a,
+      y: r.y,
+      w: z - a,
+      h: 14,
+      kind: 'beatBar',
+      data: { part: ch.part, bar: i },
+      cursor: 'pointer',
+      tip: pat ? `Bar ${i + 1} · ${pid} · ${pat.name}` : `Bar ${i + 1} · no beat`,
+    });
+    if (!pat) continue;
+    ch.voices.forEach((vi, j) => {
+      const vid = piece.voices[vi]?.id ?? '';
+      const steps = pat.rows[vid] ?? [];
+      const y = r.y + 16 + j * 9;
+      g.fillStyle = col;
+      steps.forEach((acc, st) => {
+        if (!acc) return;
+        const x = X(i * bs + (st * bs) / STEPS);
+        g.globalAlpha = 0.4 + 0.6 * acc;
+        g.fillRect(x, y, Math.max(2, (bs / STEPS) * B.pps - 1), 6);
+      });
+      g.globalAlpha = 1;
+      B.hits.push({
+        x: a,
+        y,
+        w: z - a,
+        h: 9,
+        kind: 'drumCell',
+        data: { part: ch.part, bar: i, voice: vid },
+        cursor: 'pointer',
+      });
+    });
+  }
+  ch.voices.forEach((vi, j) => {
+    const n = piece.voices[vi]?.name ?? 'drum';
+    drawGutter(g, [n, n.slice(0, 5)], 4, B.G - 8, r.y + 19 + j * 9, k.ink2, '8.5px');
+  });
+}
+
+/** Moments this editor shows but can't edit (read-only fields in the panel). */
+function drawOtherRow(
+  g: CanvasRenderingContext2D,
+  k: StripColors,
+  m: MusicModel,
+  r: RowBox,
+  sel: MusicSel,
+): void {
+  const os = m.mu.model.other;
+  const on = selId(sel);
+  const tp = tempoOf(m.mu.piece);
+  os.forEach((mo, i) => {
+    const x = X(mo.at);
+    if (x < B.G - 40 || x > B.W) return;
+    const c = on === mo.id ? k.accent : k.ink2;
+    g.fillStyle = c;
+    g.fillRect(x, r.y + 2, 1.5, r.h - 4);
+    const nx = os[i + 1];
+    drawLabel(
+      g,
+      'other',
+      [mo.type],
+      x,
+      Math.min(B.W, nx ? X(nx.at) : B.W),
+      r.y + r.h / 2,
+      c,
+      '9px',
+      3,
+    );
+    B.hits.push({
+      x: x - 3,
+      y: r.y,
+      w: 44,
+      h: r.h,
+      kind: 'other',
+      data: { id: mo.id },
+      cursor: 'pointer',
+      tip: `${mo.type} · ${timeLabel(mo.at, tp)} · read only here`,
+    });
+  });
 }
 
 function drawOverlays(
@@ -493,28 +798,101 @@ function drawOverlays(
   m: MusicModel,
   sel: MusicSel,
 ): void {
-  if (sel?.kind !== 'note') return;
-  const { compiled } = usePlayer.getState();
+  const { compiled, piece } = usePlayer.getState();
   const sc = B.score;
   g.save();
   g.beginPath();
   g.rect(sc.x, sc.y, sc.w, sc.h);
   g.clip();
-  const h = m.heldOf(sel.id);
-  if (h) {
-    g.fillStyle = k.accent;
-    g.globalAlpha = 0.9;
-    g.fillRect(X(h.a), sc.y + sc.h - 4, Math.max(2, X(h.b) - X(h.a)), 2);
-    g.globalAlpha = 1;
+  if (sel?.kind === 'note') {
+    const h = m.heldOf(sel.id);
+    if (h) {
+      g.fillStyle = k.accent;
+      g.globalAlpha = 0.9;
+      g.fillRect(X(h.a), sc.y + sc.h - 4, Math.max(2, X(h.b) - X(h.a)), 2);
+      g.globalAlpha = 1;
+    }
+    const v = compiled.voices[sel.voice];
+    const p = v ? pitchAt(v, sel.t) : null;
+    if (p !== null) {
+      g.strokeStyle = k.accent;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(X(sel.t), Yp(p), 6, 0, Math.PI * 2);
+      g.stroke();
+      g.lineWidth = 1;
+    }
   }
-  const v = compiled.voices[sel.voice];
-  const p = v ? pitchAt(v, sel.t) : null;
-  if (p !== null) {
+  // a selected melody: its note handles (the first moves the whole melody; a copy's only pitch)
+  const id = selId(sel);
+  const mo = id ? piece.moments.find((x) => x.id === id) : undefined;
+  if (mo?.type === 'tune' && B.view) {
+    const copy = !!mo.copy;
+    const noteSel = sel?.kind === 'moment' ? sel.note : undefined;
+    for (const n of tuneNotes(compiled, mo)) {
+      if (n.rest) continue;
+      const x = X(n.t0);
+      const x1 = X(n.t1);
+      const y = Yp(n.p);
+      if (x1 < sc.x - 8 || x > sc.x + sc.w + 8) continue;
+      const on = noteSel === n.i;
+      g.fillStyle = n.i === 0 && !copy ? k.accent : k.ink;
+      g.strokeStyle = k.paper;
+      g.lineWidth = 1;
+      g.fillRect(x - 3.5, y - 3.5, 7, 7);
+      g.strokeRect(x - 3.5, y - 3.5, 7, 7);
+      if (on) {
+        g.strokeStyle = k.accent;
+        g.strokeRect(x - 6, y - 6, 12, 12);
+      }
+      B.hits.push({
+        x: x - 6,
+        y: y - 6,
+        w: 12,
+        h: 12,
+        kind: 'tuneNote',
+        data: { id: mo.id, i: n.i },
+        cursor: copy ? 'ns-resize' : 'move',
+        tip: `${pName(n.p, keyAtT(compiled, n.t0))} · drag: pitch${copy ? '' : ' and time'}`,
+      });
+      if (!copy && x1 - x > 14) {
+        // the note's end: drag for its length
+        g.fillStyle = k.ink2;
+        g.fillRect(x1 - 2, y - 3, 2, 6);
+        B.hits.push({
+          x: x1 - 4,
+          y: y - 5,
+          w: 7,
+          h: 10,
+          kind: 'tuneLen',
+          data: { id: mo.id, i: n.i },
+          cursor: 'ew-resize',
+          tip: 'Drag for the note’s length',
+        });
+      }
+    }
+  }
+  if (O.ghost && B.view) {
+    const { t, p } = O.ghost;
+    g.fillStyle = k.accent;
+    g.globalAlpha = 0.5;
+    g.fillRect(X(t) - 1, Yp(p) - 3, 10, 6);
+    g.globalAlpha = 1;
+    g.font = `10px ${MONO}`;
+    g.textBaseline = 'middle';
+    g.fillText(pName(p, keyAtT(compiled, t)), X(t) + 12, Yp(p));
+  }
+  if (O.stroke?.length && B.view) {
     g.strokeStyle = k.accent;
-    g.lineWidth = 1.5;
+    g.lineWidth = 3;
+    g.globalAlpha = 0.7;
     g.beginPath();
-    g.arc(X(sel.t), Yp(p), 6, 0, Math.PI * 2);
+    O.stroke.forEach((q, i) => {
+      if (i) g.lineTo(X(q.t), Yp(q.p));
+      else g.moveTo(X(q.t), Yp(q.p));
+    });
     g.stroke();
+    g.globalAlpha = 1;
     g.lineWidth = 1;
   }
   g.restore();
@@ -620,6 +998,9 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
   });
   const ro = new ResizeObserver(() => (dirty = true));
   ro.observe(canvas.parentElement ?? canvas);
+  const trail = new LiveTrailBuffer();
+  let wasLive = false;
+  let lastFlash: string | null = null;
   let lastT = NaN;
   let lastReveal: number | undefined;
   let raf = 0;
@@ -629,11 +1010,31 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     const { piece, compiled, view, transport } = usePlayer.getState();
     const t = currentTime();
     const playing = transport.status === 'playing';
-    if (t !== lastT || composeView.reveal !== lastReveal) {
+    if (t !== lastT || composeView.reveal !== lastReveal || composeView.flash !== lastFlash) {
       lastT = t;
       lastReveal = composeView.reveal;
+      lastFlash = composeView.flash;
       dirty = true;
     }
+    // the live instrument: a new trail per session; while live every frame samples and redraws
+    const liveOn = liveEngine.active;
+    if (liveOn !== wasLive) {
+      wasLive = liveOn;
+      if (liveOn) {
+        const ids = liveEngine.voiceIds;
+        trail.reset(
+          ids.length,
+          ids.map((id) =>
+            Math.max(
+              0,
+              piece.voices.findIndex((v) => v.id === id),
+            ),
+          ),
+        );
+      }
+      dirty = true;
+    }
+    if (liveOn && trail.sample(liveEngine)) dirty = true;
     // the transport's readouts (the old score loop wrote them)
     writeText(live.time, formatTime(t));
     writeText(live.duration, formatTime(compiled.duration));
@@ -689,7 +1090,9 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       dpr,
       {
         compiled,
-        cam: { start: B.start, window: B.window },
+        cam: O.pitchRange
+          ? { start: B.start, window: B.window, pitchRange: O.pitchRange }
+          : { start: B.start, window: B.window },
         tokens,
         dark,
         colors: view.colors,
@@ -705,6 +1108,21 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
       },
       light,
     );
+    if (liveOn && B.view) {
+      g.save();
+      g.beginPath();
+      g.rect(B.score.x, B.score.y, B.score.w, B.score.h);
+      g.clip();
+      g.translate(B.score.x, B.score.y);
+      drawLiveLines(g, B.view, trail, {
+        tokens,
+        dark,
+        colors: view.colors,
+        oklch,
+        customColors: piece.voices.map((v) => v.color),
+      });
+      g.restore();
+    }
     B.hits.push({ ...B.score, kind: 'score' });
     drawBand(g, k, ms.sel);
     drawStrips(g, k, m, ms.sel);

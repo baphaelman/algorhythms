@@ -11,6 +11,7 @@
 import { create } from 'zustand';
 import type { MomentId } from '../core/types';
 import { select as selectIds, useEditor } from './editor/history';
+import { selectChannel, useScreenSync } from './screen-sync';
 import { onLoadPiece, usePlayer } from './store';
 
 export type MusicSel =
@@ -18,8 +19,14 @@ export type MusicSel =
   | { kind: 'channel'; part: string }
   /** A point on a line: `voice` (pool index) at `t`, owned by moment `id`. */
   | { kind: 'note'; voice: number; id: MomentId; t: number }
-  | { kind: 'moment'; id: MomentId }
-  | { kind: 'span'; a: number; b: number };
+  /** A moment; on a melody, `note` is the selected note's index (its handle). */
+  | { kind: 'moment'; id: MomentId; note?: number }
+  | { kind: 'span'; a: number; b: number }
+  /** Bars `a`…`b` (0-based) on a drum channel's BEAT row. */
+  | { kind: 'beat'; part: string; a: number; b: number };
+
+/** The board's tool: Select, or Draw (melodies, D). */
+export type MusicTool = 'select' | 'draw';
 
 export interface MusicCam {
   start: number;
@@ -37,6 +44,11 @@ export interface MusicState {
   hz: boolean;
   /** The panel shows (`\` toggles). */
   panel: boolean;
+  tool: MusicTool;
+  /** The channel Draw writes on (null: the focused channel's, or the first melody channel). */
+  drawPart: string | null;
+  /** Draw's note length: beats with a tempo, else half-seconds. */
+  drawLen: number;
 }
 
 const HZ_KEY = 'algorhythms.music.hz';
@@ -54,6 +66,9 @@ export const useMusic = create<MusicState>()(() => ({
   cam: { start: 0, window: 30, fit: true },
   hz: storedHz(),
   panel: true,
+  tool: 'select',
+  drawPart: null,
+  drawLen: 1,
 }));
 
 /** The single part a moment's target names, or null (all, several parts, odd selectors). */
@@ -72,13 +87,25 @@ function partOf(id: MomentId): string | null {
 /** Selects; a channel, or a moment or note on one channel, focuses that channel. */
 export function selectMusic(sel: MusicSel): void {
   let focus = useMusic.getState().focus;
-  if (sel?.kind === 'channel') focus = sel.part;
+  if (sel?.kind === 'channel' || sel?.kind === 'beat') focus = sel.part;
   if (sel?.kind === 'moment' || sel?.kind === 'note') focus = partOf(sel.id) ?? focus;
   useMusic.setState({ sel, focus });
+  // the shared selected channel (Poster's layer, Video's highlight)
+  syncing = true;
+  selectChannel(sel?.kind === 'channel' ? sel.part : sel ? focus : null);
+  syncing = false;
   const ids = sel?.kind === 'moment' || sel?.kind === 'note' ? [sel.id] : [];
   mirroring = true;
   selectIds(ids);
   mirroring = false;
+}
+
+export function setTool(tool: MusicTool): void {
+  useMusic.setState({ tool });
+}
+
+export function setDraw(patch: { drawPart?: string | null; drawLen?: number }): void {
+  useMusic.setState(patch);
 }
 
 export function setFocus(part: string | null): void {
@@ -103,6 +130,19 @@ export function setCam(cam: MusicCam): void {
 }
 
 let mirroring = false;
+let syncing = false;
+
+// A channel selected on another screen (a poster layer) selects it here.
+useScreenSync.subscribe((s, prev) => {
+  if (syncing || s.channel === prev.channel) return;
+  const cur = useMusic.getState().sel;
+  if (s.channel === null) {
+    if (cur?.kind === 'channel') useMusic.setState({ sel: null });
+    return;
+  }
+  if (cur?.kind === 'channel' && cur.part === s.channel) return;
+  useMusic.setState({ sel: { kind: 'channel', part: s.channel }, focus: s.channel });
+});
 
 // Undo and redo restore the history's selection: a moment that is no longer the selected one
 // comes back here as that moment; a selection the piece lost clears.
@@ -122,7 +162,7 @@ usePlayer.subscribe((s, prev) => {
   const { sel, focus } = useMusic.getState();
   const parts = new Set(s.piece.voices.map((v) => v.part ?? ''));
   const patch: Partial<MusicState> = {};
-  if (sel?.kind === 'channel' && !parts.has(sel.part)) patch.sel = null;
+  if ((sel?.kind === 'channel' || sel?.kind === 'beat') && !parts.has(sel.part)) patch.sel = null;
   if (
     (sel?.kind === 'moment' || sel?.kind === 'note') &&
     !s.piece.moments.some((m) => m.id === sel.id)
@@ -134,5 +174,11 @@ usePlayer.subscribe((s, prev) => {
 });
 
 onLoadPiece(() => {
-  useMusic.setState({ sel: null, focus: null, cam: { start: 0, window: 30, fit: true } });
+  useMusic.setState({
+    sel: null,
+    focus: null,
+    cam: { start: 0, window: 30, fit: true },
+    tool: 'select',
+    drawPart: null,
+  });
 });
