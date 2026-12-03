@@ -51,10 +51,14 @@ body,
   height: 100%;
 }
 
-/* no rubber-band bounce of the whole page on a trackpad (S1: the editor never moves vertically) */
+/*
+ * No rubber-band bounce of the whole page on a trackpad (S1: the editor never moves vertically),
+ * and no sideways swipe turning the browser's page (S3; Safari: no-swipe-nav.ts).
+ */
 html,
 body {
   overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 body {

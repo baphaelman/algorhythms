@@ -7,7 +7,7 @@ import { addChannel, addDrums, barSec, drumRows, emptySong, music, prepare } fro
 import { pitchAt } from '../../../core/query';
 import { useMusic } from '../../music-selection';
 import { loadPiece, usePlayer } from '../../store';
-import { B, X, Yp, boardLabels } from './board';
+import { B, FLASH, X, Yp, boardLabels } from './board';
 import { boardStyle } from './score';
 import { opacityAt, supportsOklch, tokensOf } from '../../../render';
 import { KB } from './keyboard';
@@ -102,6 +102,8 @@ export interface MusicHooks {
   pulseBar(part: string, bar: number): { x: number; y: number };
   /** The page point of a grid pulse's cell: ruler bar (1-based), step 1–16. */
   pulseCell(part: string, bar: number, step: number): { x: number; y: number };
+  /** (S3) The row flashing now ('rhythm' after Rate → Grid), or ''. */
+  flash(): string;
 }
 
 declare global {
@@ -307,6 +309,7 @@ export function installMusicHooks(canvas: HTMLCanvasElement): () => void {
       const w = barSec(usePlayer.getState().piece) * B.pps;
       return client(X(dataOf(h).t ?? 0) + ((step - 0.5) / 16) * w, h.y + h.h / 2);
     },
+    flash: () => (FLASH.row && performance.now() - FLASH.from < FLASH.ms ? FLASH.row : ''),
   };
   window.__music = hooks;
   return () => {
