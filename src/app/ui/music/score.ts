@@ -58,6 +58,8 @@ export interface ScoreInput {
   bars?: { bpm?: number; meter?: number };
   /** Hz on the guides (the renderer's labels); off: the board writes "A4" itself. */
   hz: boolean;
+  /** Compose's pen: lines drawn only up to this time (watching the composer). */
+  reveal?: number;
 }
 
 /** The style the board draws with (the e2e compares it with a plain `drawScore`). */
@@ -77,6 +79,7 @@ export function boardStyle(s: ScoreInput): ScoreStyle {
     bars: s.bars,
     markers: false,
     sections: false,
+    reveal: s.reveal,
   };
 }
 

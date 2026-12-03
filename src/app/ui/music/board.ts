@@ -27,6 +27,7 @@ import {
   type ThemeTokens,
   type View,
 } from '../../../render';
+import { composeView } from '../../compose-view';
 import { live, writeText } from '../../dom';
 import { blockRamp } from '../../music';
 import { useMusic, type MusicSel } from '../../music-selection';
@@ -620,6 +621,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
   const ro = new ResizeObserver(() => (dirty = true));
   ro.observe(canvas.parentElement ?? canvas);
   let lastT = NaN;
+  let lastReveal: number | undefined;
   let raf = 0;
 
   const frame = (): void => {
@@ -627,8 +629,9 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     const { piece, compiled, view, transport } = usePlayer.getState();
     const t = currentTime();
     const playing = transport.status === 'playing';
-    if (t !== lastT) {
+    if (t !== lastT || composeView.reveal !== lastReveal) {
       lastT = t;
+      lastReveal = composeView.reveal;
       dirty = true;
     }
     // the transport's readouts (the old score loop wrote them)
@@ -698,6 +701,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
           transport.status === 'idle' ? 1 : (piece.view.futureOpacity ?? DEFAULT_FUTURE_OPACITY),
         bars: piece.view.gridBpm ? { bpm: piece.view.gridBpm, meter: piece.view.meter } : undefined,
         hz: ms.hz,
+        reveal: composeView.reveal,
       },
       light,
     );
