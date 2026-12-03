@@ -742,3 +742,27 @@ CI run 47069824814 (main a9d27eb) failed only on Firefox and WebKit.
   - **Tests:** unit tests in `address.test.ts`; e2e `address.spec` "a reload right after an edit … keeps the edit".
 - **`video-dialog` 353 (left as is):** WebKit Cancel took 3609 ms against its 3000 ms bound, and passed on retry. This is its first miss in ~60 main runs since the bound was set (2026-11-23). No code on the Cancel path changed in phase 2. A loaded CI runner.
 - **Merged phase2 at 687f419 (H2).** Channel spans carry grid Pulses: a rhythm that starts later (copy from mid-span, a cut's or split's tail) gets its grid shifted with it (`drums.ts shiftGrid`: whole bars keep the patterns, a mid-bar start re-cells them); `joinPulses` joins grid Pulses only when the first ends on a bar, merging their grids (`joinGrids`; equal patterns share an id). Fade-in jumps stay out of clips (derive writes them for pasted points). Tests in `h3-rhythm.test.ts` ("channel spans carry …").
+
+## Phase 2 F2: the 90210 rerun (2026-12-03, branch `p2-f2`)
+F's 90210 verse made again on main dbbd9d2 (H1–H3), through the UI only, from F's start file. Full report (local, gitignored): `gallery/notes/editor/runs/2026-12-03-90210-agent-2/report.md`, with `log.md`, `actions.log`, the shots, the steps, the final piece and `compare.ts`.
+- **Result:** about **19.5 min** of estimated person time, against the 15-min bar; F's run took about 25. Per step (target / F / F2):
+  1. 1 / 3 / 1;
+  2. 3 / not possible / 3;
+  3. 2 / 7 / 4;
+  4. 2 / 7 / 4.5;
+  5. 1 / 1 / 1;
+  6. 4 / 4 / 5;
+  7. 2 / 1.5 / 0.75.
+- **Matches the gallery's part 1 on every check:** chords 18/18, chord tones 18/18 (5 lines), lead 100/100, 808 64/64, sine 50/50 audible, pad rhythm 72/72, kick 28/28, clap 10/10, hats 166/166 (+12 from rolls). Every line stays in range.
+- **Top blockers:**
+  1. Melodies are still drawn note by note (~8.5 min in steps 3–4). Fix: paste note-name text, or import a `.mid` onto a channel.
+  2. A pitch jump inside a stroke writes an in-between note. Fix: a cell takes the pitch the pointer has at the cell's centre.
+  3. The `+ Channel` menu runs off the screen with 8 channels, and Space in the kit picker plays the song.
+  4. Plays on covers the whole melody, with no way to start it from a bar.
+  5. Owning a grid Pulse bar changes later bars, because the cycle period grows.
+- **Smaller bugs:**
+  - the bar panel counts bars from the Pulse's start;
+  - Ramp rounds 0.05 beats to 0;
+  - a button reads "Make these bars its own";
+  - a 2-line channel with no chords still follows the Song.
+- **Committed:** this entry only. The existing hooks were enough.
