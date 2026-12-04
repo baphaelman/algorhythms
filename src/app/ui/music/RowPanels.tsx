@@ -59,6 +59,7 @@ import {
   setRhythmUntil,
   setSound,
   setTuneGlide,
+  setTuneLand,
   setWander,
   SHIFTS,
   singlePart,
@@ -680,6 +681,20 @@ export function TunePanel({ mo, note, m }: { mo: TuneMoment; note?: number; m: M
               max={0.8}
               step={0.01}
               {...glide}
+            />
+            <Seg<string>
+              label="Notes arrive"
+              testId="tune-land"
+              value={mo.glide?.land ? 'on' : 'after'}
+              options={[
+                { id: 'on', label: 'On the beat', title: 'Each note arrives on its beat' },
+                {
+                  id: 'after',
+                  label: 'After the beat',
+                  title: 'Each note slides in from its beat',
+                },
+              ]}
+              onChange={(v) => musicEdit('Slide', (x) => setTuneLand(x, mo.id, v === 'on'))}
             />
             <Seg<string>
               label="Repeated notes"
