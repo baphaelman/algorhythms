@@ -10,7 +10,7 @@
  * Music state and `currentTime()` each frame and redraws only while playing or after a change.
  */
 
-import { activeAt, keyAt, pitchAt } from '../../../core/query';
+import { audibleAt, keyAt, pitchAt } from '../../../core/query';
 import type { CompiledScore, Moment, MomentId, Piece } from '../../../core/types';
 import {
   clampStart,
@@ -1449,7 +1449,7 @@ export function startBoard(canvas: HTMLCanvasElement, parts: HTMLElement | null)
     if (live.status) {
       writeText(
         live.status,
-        `${keyLabel(keyAt(compiled, t))} · ${activeAt(compiled, t).length} / ${compiled.voices.length} lines`,
+        `${keyLabel(keyAt(compiled, t))} · ${audibleAt(compiled, t)} / ${compiled.voices.length} lines`,
       );
     }
     // Compose for me, watched: the board follows the composer's pen as compose.ts steers the
