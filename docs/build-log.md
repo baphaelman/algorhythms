@@ -958,3 +958,6 @@ Product calls: `docs/owner-decisions.md`, "(S4)".
 
 
 **Audible line count (2026-12-03).** The video readout's LINES and the editor meter now use `audibleAt` (core/query): lines alive with life × level ≥ 0.05, held 150 ms after they go quiet; pulse envelopes are ignored so pulsing chords don't flicker. `levelAt`/`lifeLevel` moved to `core/level.ts` (render/level re-exports); frame-0 video goldens re-pinned.
+
+**S5 groove/melodic roles (2026-12-03).** `app/music/role.ts channelRole` (groove: drums, bass/sub/808-like names, range top ≤ 55) sets `glide.land: true` on new melodies of groove channels (layNotesD, MIDI lanes, Plays on, + Line); `copyNotes` keeps a copy's own `land` unless its source sets one, so old copies are untouched.
+Panel: Melody → "Notes arrive" (`tune-land`, `setTuneLand`). Tests: unit `s5-roles.test.ts`, e2e `music-h3.spec` (S5).

@@ -21,6 +21,7 @@ import {
   type Music,
 } from './context';
 import { EDITOR_FADES } from './fades';
+import { newTuneGlide } from './role';
 import { joinGap, layNotesD, setTuneTimeline, uniqueVoiceId, type TimedNote } from './melody';
 
 /** One track and channel of a file that has notes: what Import asks to choose between. */
@@ -291,6 +292,8 @@ export function importMidiD(
         notes: [],
         ...EDITOR_FADES,
       };
+      const g = newTuneGlide(p, name);
+      if (g) m.glide = g;
       setTuneTimeline(m, seg);
       p.moments.push(m);
       info.melodies++;

@@ -33,6 +33,7 @@ import {
 } from './context';
 import { copyFades, EDITOR_FADES } from './fades';
 import { inScale, mod, tonicPc } from './theory';
+import { newTuneGlide } from './role';
 
 /** A tune note on the time axis, with its sounding pitch (NaN for rests). */
 export interface TNote {
@@ -204,6 +205,8 @@ export function layNotesD(
     notes: [],
     ...EDITOR_FADES,
   };
+  const g = newTuneGlide(p, part);
+  if (g) m.glide = g;
   setTuneTimeline(m, notes);
   p.moments.push(m);
   return { id: m.id, made: true };
@@ -347,6 +350,12 @@ export const setTuneGlide = (mu: Music, id: string, length: Seconds): Piece =>
     const m = tuneIn(d, id);
     if (m) m.glide = { stagger: 0, jitter: 0, ...m.glide, length };
   });
+/** On the beat (`land`: each note arrives on its start) or after it (the glide starts there). */
+export const setTuneLand = (mu: Music, id: string, land: boolean): Piece =>
+  apply(mu, (d) => {
+    const m = tuneIn(d, id);
+    if (m) m.glide = { ...m.glide, land };
+  });
 /**
  * Re-strike (on: the default, `strike` absent): a note at the pitch of the note before it
  * re-attacks. Off (`strike: false`) holds repeats as one sound. Copies follow their melody.
@@ -401,6 +410,8 @@ export const setPlaysOn = (
       notes: [],
       copy: { of: srcId, shift },
     };
+    const g = newTuneGlide(p, part);
+    if (g) m.glide = g;
     if (!p.voices.some((x) => (x.part ?? '') === part && x.melody)) m.line = 'high';
     p.moments.splice(p.moments.indexOf(src) + 1, 0, m);
     copyNotes(p, d.score, m, src);
@@ -437,6 +448,8 @@ export const addMelodyLine = (mu: Music, id: string): Made =>
       notes: [],
       copy: { of: id, shift: 'below' },
     };
+    const g = newTuneGlide(p, name);
+    if (g) c.glide = g;
     p.moments.splice(p.moments.indexOf(m) + 1, 0, c);
     copyNotes(p, d.score, c, m);
     return c.id;
@@ -446,8 +459,11 @@ export const addMelodyLine = (mu: Music, id: string): Made =>
 export function copyNotes(p: Piece, score: CompiledScore | null, c: TuneMoment, src: TuneMoment) {
   if (!c.copy) return;
   c.at = src.at;
+  // a copy keeps its own land (its channel's role, S5) unless its source sets one
+  const land = c.glide?.land;
   if (src.glide) c.glide = clone(src.glide);
   else delete c.glide;
+  if (land !== undefined && src.glide?.land === undefined) c.glide = { ...c.glide, land };
   if (src.writtenIn) c.writtenIn = src.writtenIn;
   else delete c.writtenIn;
   if (src.strike === false) c.strike = false;

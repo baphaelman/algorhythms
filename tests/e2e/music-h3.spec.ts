@@ -1,7 +1,8 @@
 /**
  * Phase 2 H3 on the Music screen: a chord channel's Pulse grid (a click on or off, I2: Shift soft; a bar
  * made its own), rolls (Alt-click) on the grid and the BEAT row, Make drums from channels, a
- * Volume point's Ramp in beats, Fade in and exact At, and a melody's Re-strike switch. Nothing
+ * Volume point's Ramp in beats, Fade in and exact At, a melody's Re-strike switch and (S5) its
+ * On the beat / After the beat switch. Nothing
  * plays (no Play), so it runs on every engine.
  */
 
@@ -17,6 +18,7 @@ interface Mo {
   from?: number;
   fromOf?: string;
   strike?: boolean;
+  glide?: { land?: boolean };
   copy?: unknown;
   beat?: {
     patterns: Record<string, { rows: Record<string, number[]>; rolls?: Record<string, number[]> }>;
@@ -255,4 +257,35 @@ test('a melody’s Re-strike: on by default, Hold keeps repeats as one sound', a
   await strike.getByRole('button', { name: 'Re-strike' }).click();
   await settle(page);
   expect((await tune()).strike).toBeUndefined();
+});
+
+test('(S5) a melody on the bass lands on the beat; the switch moves it after', async ({ page }) => {
+  await newSong(page, ['pad', 'bass']);
+  await plus(page);
+  await page.keyboard.press('d');
+  await page.getByTestId('music-draw-part').selectOption('Bass');
+  const pts = await page.evaluate(
+    (bar) =>
+      [0.1, 0.6, 1.1].map((f, i) => (window as unknown as Win).__music.at(f * bar, 38 + i * 2)),
+    BAR,
+  );
+  await page.mouse.move(pts[0]!.x, pts[0]!.y);
+  await page.mouse.down();
+  for (const q of pts.slice(1)) await page.mouse.move(q.x, q.y, { steps: 6 });
+  await page.mouse.up();
+  await settle(page);
+  const tune = async () => (await piece(page)).moments.find((m) => m.type === 'tune' && !m.copy)!;
+  expect((await tune()).glide?.land).toBe(true);
+  const land = page.getByTestId('tune-land');
+  await expect(land.getByRole('button', { name: 'On the beat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await land.getByRole('button', { name: 'After the beat' }).click();
+  await settle(page);
+  expect((await tune()).glide?.land).toBe(false);
+  await expect(land.getByRole('button', { name: 'After the beat' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
