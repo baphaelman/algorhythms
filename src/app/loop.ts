@@ -10,7 +10,7 @@
  */
 
 import { keyLabel } from './music/theory';
-import { activeAt, keyAt } from '../core/query';
+import { audibleAt, keyAt } from '../core/query';
 import type { CompiledScore, MomentId, Piece, Seconds } from '../core/types';
 import {
   DEFAULT_FUTURE_OPACITY,
@@ -354,7 +354,7 @@ export function startScoreLoop(canvas: HTMLCanvasElement, tip?: HTMLElement | nu
       }
     }
     if (live.status) {
-      const active = activeAt(compiled, t).length;
+      const active = audibleAt(compiled, t);
       writeText(
         live.status,
         `${keyLabel(keyAt(compiled, t))} · ${active} / ${compiled.voices.length} lines`,

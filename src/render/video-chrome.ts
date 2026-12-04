@@ -6,7 +6,7 @@
  * Pure layout and drawing; posters never use any of it.
  */
 
-import { activeAt, chordAt, keyAt } from '../core/query';
+import { audibleAt, chordAt, keyAt } from '../core/query';
 import type { CompiledScore, Key, Seconds } from '../core/types';
 import type { Ctx2D } from './draw';
 import { DEFAULT_MONO } from './draw';
@@ -235,7 +235,7 @@ export function readoutValues(
     { label: 'SECTION', value: sectionAt(compiled, style, t).toUpperCase() || '—' },
     { label: 'CHORD', value: chordAt(compiled, t)?.label ?? '—' },
     { label: 'KEY', value: keySpelled(keyAt(compiled, t)) },
-    { label: 'LINES', value: `${activeAt(compiled, t).length} / ${compiled.voices.length}` },
+    { label: 'LINES', value: `${audibleAt(compiled, t)} / ${compiled.voices.length}` },
   ];
 }
 

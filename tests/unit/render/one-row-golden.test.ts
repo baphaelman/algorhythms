@@ -79,17 +79,18 @@ const FRAMES = [0, 900, 2400, 5000];
 
 /**
  * SVG hashes per case for FRAMES: pinned at a3a68ec, re-pinned in phase 1 O5 (the HUD's "notes"
- * → "lines") and for the video look (V-B, 2026-12-03: brighter, room, readout, title blocks).
+ * → "lines") and for the video look (V-B, 2026-12-03: brighter, room, readout, title blocks), and for the readout's audible line
+ * count (2026-12-03; frame 0 only).
  */
 const GOLDEN: Record<string, string[]> = {
-  follow: ['400272c6294289cb', '4e7f2d1d82de8ece', 'dfb63fdf07931687', 'bc7be7700dc173f5'],
-  whole: ['9311236fff61232c', 'ab0d068cb70cb9e9', '1125f92c971f70e2', '32df64a95ea1296b'],
-  auto: ['6805d5e2c98afec3', 'a289431b766d9b5e', '5ec863665ad81bfc', '32df64a95ea1296b'],
-  portrait: ['d1b9fd9eeb5848a7', 'a1f5e126dfc91578', 'dde0dea5138fb95c', 'd73141fb4acf7e0a'],
-  square: ['e2b2199b415340c8', '36e266dfef3608f8', 'b74aed00559e83eb', '82b9ac333be92eed'],
-  keys: ['17a19a53f67ae403', '45d40ed68c82bf6c', '38c0bb38a7c1bad7', '5d253f78c3366ac7'],
-  section: ['74846dba35167a24', '0ede92fdc011099c', 'a710bb7590a7ac55', 'a710bb7590a7ac55'],
-  look: ['ff5b33a13c8582de', '0c7793600b8fffec', '294fac5821dfdfcd', '944552a948957d73'],
+  follow: ['c29c99b5f4256b8f', '4e7f2d1d82de8ece', 'dfb63fdf07931687', 'bc7be7700dc173f5'],
+  whole: ['b89d8894f2f08597', 'ab0d068cb70cb9e9', '1125f92c971f70e2', '32df64a95ea1296b'],
+  auto: ['2d1f839ff6b9d063', 'a289431b766d9b5e', '5ec863665ad81bfc', '32df64a95ea1296b'],
+  portrait: ['0dd20f0946e95887', 'a1f5e126dfc91578', 'dde0dea5138fb95c', 'd73141fb4acf7e0a'],
+  square: ['a7a6b04651c870ca', '36e266dfef3608f8', 'b74aed00559e83eb', '82b9ac333be92eed'],
+  keys: ['8195fcaa3fc44916', '45d40ed68c82bf6c', '38c0bb38a7c1bad7', '5d253f78c3366ac7'],
+  section: ['d1267b817e2302e9', '0ede92fdc011099c', 'a710bb7590a7ac55', 'a710bb7590a7ac55'],
+  look: ['8311aab79857d5ff', '0c7793600b8fffec', '294fac5821dfdfcd', '944552a948957d73'],
   bookends: ['902eb781c323cd96', 'df2b021a6ae466b4', 'ad405df72d34f4c4', 'c084d393381f35ad'],
 };
 /** The thumbnail: the video look's title block (V-B), outlined in the background's colour. */

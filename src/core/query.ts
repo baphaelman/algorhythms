@@ -10,6 +10,7 @@
  *   at most `maxStep` seconds. Gaps between lives are marked with a [t, NaN] break.
  */
 
+import { levelAt, lifeLevel } from './level';
 import { evalSegment, evalSegmentMotion, rampShape } from './segment';
 import type {
   CompiledScore,
@@ -147,6 +148,35 @@ export function activeAt(score: CompiledScore, t: Seconds): number[] {
   const out: number[] = [];
   for (const v of score.voices) if (lifeAt(v, t)) out.push(v.index);
   return out;
+}
+
+/** A line counts as audible while life fades × level is at least this (about −26 dB). */
+export const AUDIBLE_LEVEL = 0.05;
+/** A line stays counted this long after it goes quiet, so short gaps don't flicker the count. */
+export const AUDIBLE_HOLD: Seconds = 0.15;
+const HOLD_STEPS = 6;
+
+function audibleVoice(v: CompiledVoice, t: Seconds): boolean {
+  const life = lifeAt(v, t);
+  return life !== null && lifeLevel(life, t) * levelAt(v, t) >= AUDIBLE_LEVEL;
+}
+
+/**
+ * How many lines you can hear at t (the "lines" readouts): alive with life × level ≥
+ * AUDIBLE_LEVEL at t or at any 25 ms step of the AUDIBLE_HOLD before it. Pulse envelopes are
+ * ignored (a pulsing line counts while its pulse runs). Allocation-free.
+ */
+export function audibleAt(score: CompiledScore, t: Seconds): number {
+  let n = 0;
+  for (const v of score.voices) {
+    for (let k = 0; k <= HOLD_STEPS; k++) {
+      if (audibleVoice(v, t - (AUDIBLE_HOLD * k) / HOLD_STEPS)) {
+        n++;
+        break;
+      }
+    }
+  }
+  return n;
 }
 
 /** The key in effect at t (the last key entry with entry.t ≤ t). */
