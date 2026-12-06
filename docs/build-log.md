@@ -961,3 +961,8 @@ Product calls: `docs/owner-decisions.md`, "(S4)".
 
 **S5 groove/melodic roles (2026-12-03).** `app/music/role.ts channelRole` (groove: drums, bass/sub/808-like names, range top ≤ 55) sets `glide.land: true` on new melodies of groove channels (layNotesD, MIDI lanes, Plays on, + Line); `copyNotes` keeps a copy's own `land` unless its source sets one, so old copies are untouched.
 Panel: Melody → "Notes arrive" (`tune-land`, `setTuneLand`). Tests: unit `s5-roles.test.ts`, e2e `music-h3.spec` (S5).
+
+## T1: echo follows tempo, new Pulse defaults (2026-12-05)
+- **Echo:** `setTempo`/`setTempoOn`/`emptySong(true)` call `retimeEcho` (song.ts), inside the same `apply`, so one undo step. A tempo change keeps `mix.delay.time` in beats (`retimeDelay`, mix-edit.ts); within 0.5 % of a `DELAY_BEATS` value it lands on that value exactly (0.703 s at 64 → 0.625 s at 72), else it scales; µs rounding, clamped 0.02–2 s. Tempo on from none, and a new song, snap to the nearest note value (`snapDelayToBeat`, sharing `delayTimeAt`'s loop): a new song's echo is now an eighth (0.357 s at 84) instead of 0.375 s. Turning the tempo off leaves the delay.
+- The mix has one delay time (no per-section ones). Other `gridBpm` writers build new pieces (`video-template.ts`, `compose-directed.ts` with its own delay); none changes the tempo of an existing piece, so nothing else routes through it. A composed piece's delay is only rescaled (kept in beats) if the user later changes its tempo. Built-in songs are unchanged.
+- **Pulse:** a new Pulse (and arpeggio, same code: `music/rows.ts`) starts at decay 0.5, floor 0.3; the old editor's `textureMoment('pulse')` (editor/rows.ts, used only by tests now) agrees.

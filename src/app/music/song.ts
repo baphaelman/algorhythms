@@ -1,5 +1,6 @@
 // Song settings (prototype v9 panel): title, mood (mode), key note, tempo and no tempo, length.
 import { newPiece } from '../../core/defaults';
+import { retimeDelay, snapDelayToBeat } from '../editor/mix-edit';
 import type { Key, Piece, Seconds } from '../../core/types';
 import { apply, barSec, clamp, hasTempo, songEnd, type Music } from './context';
 import { scaleOfMood, tonicName, tonicPc, type MoodId } from './theory';
@@ -24,17 +25,32 @@ export const setTonic = (mu: Music, pc: number): Piece =>
 /** Tempo in bpm (30–240). */
 export const setTempo = (mu: Music, bpm: number): Piece =>
   apply(mu, (d) => {
+    const was = d.p.view.gridBpm;
     d.p.view.gridBpm = clamp(Math.round(bpm), 30, 240);
     d.p.view.meter ??= 4;
+    retimeEcho(d.p, was);
   });
 /** Tempo on (90 bpm, 4/4 unless set) or off (seconds; no bars, no drums). */
 export const setTempoOn = (mu: Music, on: boolean): Piece =>
   apply(mu, (d) => {
     if (on) {
+      const was = d.p.view.gridBpm;
       d.p.view.gridBpm ??= 90;
       d.p.view.meter ??= 4;
+      retimeEcho(d.p, was);
     } else delete d.p.view.gridBpm;
   });
+/**
+ * The echo follows the tempo (phase 2 T1): from tempo `was` to the piece's, the master delay keeps
+ * its length in beats; switched on from no tempo, it lands on the nearest note value.
+ */
+export function retimeEcho(p: Piece, was: number | undefined): void {
+  const bpm = p.view.gridBpm;
+  if (!bpm || bpm === was) return;
+  const time = p.mix.delay.time;
+  const t = was ? retimeDelay(time, was, bpm) : snapDelayToBeat(time, bpm);
+  if (t !== time) p.mix = { ...p.mix, delay: { ...p.mix.delay, time: t } };
+}
 /** The song's length in bars (with a tempo) or seconds. */
 export const setLength = (mu: Music, n: number): Piece =>
   apply(mu, (d) => {
@@ -124,8 +140,10 @@ export function emptySong(tempo: boolean, seed = 20261202, now?: string): Piece 
   p.moments = [];
   p.timbres = {};
   p.view = { ...p.view, meter: 4, colors: 'custom', window: 20 };
-  if (tempo) p.view.gridBpm = 84;
-  else delete p.view.gridBpm;
+  if (tempo) {
+    p.view.gridBpm = 84;
+    retimeEcho(p, undefined);
+  } else delete p.view.gridBpm;
   p.end = { ...p.end, at: tempo ? (60 / 84) * 4 * 8 : 24 };
   return p;
 }

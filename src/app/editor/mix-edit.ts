@@ -176,20 +176,46 @@ export function delayTimeAt(
 ): number {
   const raw = rawValueOf(DELAY_TIME, pos);
   const beat = alt ? null : beatStep(view);
-  if (beat !== null) {
-    let best = 0;
-    let bestDist = Infinity;
-    for (const { beats } of DELAY_BEATS) {
-      const t = Math.round(beats * beat * 1e6) / 1e6;
-      const dist = Math.abs(Math.log(t / raw));
-      if (t >= DELAY_TIME.min && t <= DELAY_TIME.max && dist < bestDist) {
-        best = t;
-        bestDist = dist;
-      }
+  const best = beat === null ? 0 : nearestNoteValue(raw, beat);
+  return best > 0 ? best : roundFor(DELAY_TIME, raw);
+}
+
+/** The `DELAY_BEATS` note value nearest `time` (log distance) at `beat` s, in range, to 1 µs; 0 if none. */
+function nearestNoteValue(time: number, beat: number): number {
+  let best = 0;
+  let bestDist = Infinity;
+  for (const { beats } of DELAY_BEATS) {
+    const t = Math.round(beats * beat * 1e6) / 1e6;
+    const dist = Math.abs(Math.log(t / time));
+    if (t >= DELAY_TIME.min && t <= DELAY_TIME.max && dist < bestDist) {
+      best = t;
+      bestDist = dist;
     }
-    if (best > 0) return best;
   }
-  return roundFor(DELAY_TIME, raw);
+  return best;
+}
+
+const delayClamp = (t: number): number =>
+  Math.max(DELAY_TIME.min, Math.min(DELAY_TIME.max, Math.round(t * 1e6) / 1e6));
+
+/** A delay time put on the nearest note value of `DELAY_BEATS` at `bpm` (tempo switched on, new song). */
+export function snapDelayToBeat(time: number, bpm: number): number {
+  const best = nearestNoteValue(time, 60 / bpm);
+  return best > 0 ? best : delayClamp(time);
+}
+
+/**
+ * A delay time kept the same number of beats when the tempo goes from `oldBpm` to `newBpm`;
+ * within 0.5 % of a note value it lands on that value exactly (0.703 s at 64 → 0.625 s at 72).
+ * Clamped to the control's range, to 1 µs.
+ */
+export function retimeDelay(time: number, oldBpm: number, newBpm: number): number {
+  if (!(oldBpm > 0) || !(newBpm > 0) || oldBpm === newBpm) return time;
+  const oldBeat = 60 / oldBpm;
+  for (const { beats } of DELAY_BEATS) {
+    if (Math.abs(time / (beats * oldBeat) - 1) <= 0.005) return delayClamp(beats * (60 / newBpm));
+  }
+  return delayClamp((time * oldBpm) / newBpm);
 }
 
 const trim = (x: number, digits: number): string => String(Number(x.toFixed(digits)));

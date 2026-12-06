@@ -73,8 +73,8 @@ export function rhythmMoment(
     target: { part },
     step: tempo ? beatSec(p) / 2 : 0.25,
     pattern: [1, 0.6],
-    decay: 0.25,
-    floor: 0.08,
+    decay: 0.5,
+    floor: 0.3,
     mode: kind === 'arp' ? 'up' : 'together',
   };
   if (kind === 'arp' && tempo) m.restart = barSec(p);
