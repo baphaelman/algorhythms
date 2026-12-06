@@ -30,6 +30,7 @@ interface PieceLike {
   voices: { part?: string }[];
   meta: { title: string };
   view: { gridBpm?: number };
+  mix: { delay: { time: number } };
 }
 type Pt = { x: number; y: number };
 type Win = {
@@ -221,11 +222,15 @@ test('the Song title and a typed tempo, one undo each', async ({ page }) => {
   await type(page, 'song-title', 'Lantern Tide');
   expect((await piece(page)).meta.title).toBe('Lantern Tide');
   expect(await undoLabel(page)).toBe('Title');
+  // a new song's echo is an eighth (T1); it stays an eighth at the new tempo, in the same undo
+  expect((await piece(page)).mix.delay.time).toBeCloseTo(30 / 84, 6);
   await type(page, 'song-tempo-exact', '72');
   expect((await piece(page)).view.gridBpm).toBe(72);
+  expect((await piece(page)).mix.delay.time).toBeCloseTo(30 / 72, 6);
   expect(await undoLabel(page)).toBe('Tempo');
   await undo(page);
   expect((await piece(page)).view.gridBpm).toBe(84);
+  expect((await piece(page)).mix.delay.time).toBeCloseTo(30 / 84, 6);
   expect((await piece(page)).meta.title).toBe('Lantern Tide');
 });
 

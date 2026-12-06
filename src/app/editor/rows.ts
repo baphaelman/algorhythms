@@ -712,8 +712,8 @@ export function textureMoment(
       type: 'pulse',
       step: r6(beat / 2),
       pattern: [1, 0.45, 0.7, 0.45],
-      decay: 0.3,
-      floor: 0,
+      decay: 0.5,
+      floor: 0.3,
       mode: 'together',
     };
   }
