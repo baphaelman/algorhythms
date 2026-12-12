@@ -4,7 +4,7 @@ AlgoRhythms is a free, open-source website that is both an **instrument** and a 
 
 ## Status
 
-Early development. Milestone M0 (scaffold, shared contracts and the AudioWorklet build pipeline) is built but not yet deployed; the site is a placeholder page that plays a test tone. See [PLAN.md](PLAN.md) for the design and the milestone plan (§15).
+**Live: [play it in your browser](https://baphaelman.github.io/algorhythms/).** You can compose, play and export pieces today. It is still in active development, so expect rough edges and the occasional bug. See [PLAN.md](PLAN.md) for the design and the milestone plan (§15).
 
 ## Development
 
