@@ -2,7 +2,7 @@
 
 **PLAN.md is the spec.** Read the sections your task names before writing code. If you must deviate from it, record the deviation and the reason in `docs/build-log.md` and mention it in your final report. Never change PLAN.md yourself; the integrator owns it.
 
-**If you are the integrator,** read `docs/integrator-handoff.md` before doing anything else (the `/integrator` command does this).
+**If you are the integrator,** read `docs/integrator-handoff.md` before doing anything else and follow its "Starting a session" steps (Claude's `/integrator` command points there).
 
 **Be concise:** in reports, build-log entries, commit messages and code comments. Say what matters, and skip the narration.
 
@@ -19,7 +19,7 @@ The integrator continues the work with a fresh agent.
 - The **owner** decides product questions (PLAN.md §2, §16).
 - The **integrator** (one long-lived T3 thread) assigns milestones and verifies their acceptance criteria. It does not write code. It never starts a new milestone until it has mapped it out (scope, builder split, open questions) and the owner approves.
 - **Builder agents** (the integrator's `delegate_task` children) write all the code, each within the directories its task gives it.
-- **Composers** (their own threads, talking to the owner directly) make pieces with the instrument. Read `gallery/README.md` ("When you compose a piece") and `docs/composing.md` first; experimental composers also read `gallery/experimental-composer.md`. A piece meant for the app goes on its own branch; the integrator merges it.
+- **Composers** (their own threads, talking to the owner directly) make pieces with the instrument. Start with "Starting as a composer" in `docs/composing.md` (Claude's `/composer` skill points there): it lists what to read (`gallery/README.md`, `gallery/experimental-composer.md`) and the owner's deliverables. A piece meant for the app goes on its own branch; the integrator merges it.
   - **"Recreate X" (an existing song's sounds) is editor work, not a composer piece** (owner, 2026-11-27). Build it the way the editor does, with a share link; drive the real editor (headless, muted) to find friction, and keep a running notes file ranked by impact to hand the owner (e.g. `gallery/notes/editor/90210-synths-editor-notes.md`).
 
 ## Naming

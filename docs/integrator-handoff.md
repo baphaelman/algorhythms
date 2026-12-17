@@ -2,6 +2,13 @@
 
 For the T3 thread that orchestrates AlgoRhythms. Read it before acting, and keep **Now** current: overwrite it, don't append. Also read `CLAUDE.md` (the rules for every agent) and the traps list at the top of `docs/build-log.md`. `PLAN.md` is the spec; read only the sections a task needs. Owner rulings are in `docs/owner-decisions.md` and PLAN; older text is in git.
 
+## Starting a session
+For any agent taking over as integrator (Claude's `/integrator` command points here).
+1. Read this file top to bottom (the milestone table under **Now** is the status), then `CLAUDE.md`.
+2. Read the tail of `docs/build-log.md` and run `git log --oneline -15` and `git status --short`.
+3. Follow the standing rules below: delegate all code to builders, never start a milestone without the owner's approval of the map, pass `model` and `effort` on every spawn, push only verified commits, keep messages to the owner to one line.
+4. Reply with a short status: what is live, what is running or unpushed, and what needs the owner's decision. Then wait for instructions.
+
 ## Now (2026-12-05)
 - **Direction (owner, 2026-12-01; `docs/owner-decisions.md` → "Direction"):** presentation frozen; phase 1 One app → phase 2 writing a song is fast → phase 3 announce or not. New ideas go to owner-decisions "Ideas waiting".
 - **Live:** main = ed63797 (CI green, Pages live 2026-12-05): the new editor (phase 2 cut-over 2026-12-03, PLAN §6.4, §11.1–§11.5; builder entries in the build log, E's spec table and "Dropped, not on the map" list in the E entry), S1–S5 (static vertical board + F4's small fixes, fixed board height, rhythm grid, grabbable ends, groove channels land on the beat), v-title / v-build / v-build-2 (video look), v-lines (LINES counts audible lines), T1 (echo follows the tempo: a tempo change scales `mix.delay.time`, snapping within 0.5 % of a note value; tempo on / new song snaps it; new Pulse and Arpeggio at decay 0.5 / floor 0.3; the owner's 90210 kit 808 has fuller partials, local file). `~/algorhythms` is back on `main` (2026-12-05).

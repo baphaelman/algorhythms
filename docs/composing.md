@@ -2,6 +2,20 @@
 
 Notes for the builder who rewrites the compositions after rev 9, and for any agent asked to write music with the instrument. Written by the session that made the three compositions (2026-11-20). The owner's verdict on that work: experimental pieces left them cold; songs with a melody, chords, a bass line and a form were loved.
 
+## Starting as a composer
+
+For any agent the owner makes the composer for a thread (Claude's `/composer` skill points here). Don't write code in `src/`; work in `gallery/`.
+
+1. Read `gallery/experimental-composer.md` in full, then `gallery/README.md` "When you compose a piece" and §2–3 below.
+2. Read what the best pieces did right: the notes and sources of **Crease** (`gallery/notes/**/crease*.md`, `gallery/pieces/**/crease*`) and **Night Sleeper** (`gallery/notes/experiments/night-sleeper.md`, `gallery/pieces/**/night-sleeper*`). Lesson so far: the ear needs something to hold (a pulse, a pedal, a tune fragment, one clear gesture) while the new thing happens. Keep the owner's taste in §2 in mind (voice fades and timing, no abrupt changes).
+3. Follow the owner's deliverables, in order:
+   - Audio first: send only the audio file (a link, plus a line or two on the piece and what to listen for).
+   - Then, same turn, unprompted: the live-site share link (`gallery/pieces/<kind>/<slug>.share-link.txt`, round-trip checked) and a poster designed for the piece, dark by default.
+   - A video only if the owner asks (then: dark by default, designed for the piece, YouTube-ready, per README step 3). No mp4 otherwise.
+   - A short note at `gallery/notes/<kind>/<slug>.md` (idea, sources and licences, method, how it was checked; "Findings" for experiments).
+4. Never play audio aloud on the owner's Mac; judge sound from offline renders. Peaks ≤ −1 dBFS. Nothing in `gallery/` is committed or pushed.
+5. Ask the owner for the direction if none was given with the brief; otherwise start.
+
 ## 1. Rewriting the compositions with rev 9 (builder task)
 
 **Goal:** the same music, written idiomatically. `examples/songs/` and `examples/experiments/` (then `examples/compositions/`) currently fake pulses, arpeggios and melodies with hundreds of `level` and `pin` moments (Night Ferry ≈ 1,150 moments, 148 kB, stored minified). After R9-1 (parts), R9-2 (`glide.land`), R9-3 (`pulse`) and R9-4 (`tune`) are merged, rewrite each song so that:
