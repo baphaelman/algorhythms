@@ -73,12 +73,14 @@ The integrator continues the work with a fresh agent.
 - **`~/algorhythms` stays on `main`.** Don't switch its branch, and don't commit in it: T3 starts new worktrees from whatever it has checked out, and other sessions merge there. Any session that commits works in its own worktree (`git worktree add -b <branch> <path> main`), builders and composers included. The integrator merges in a scratchpad worktree and moves `main` with `git update-ref`.
 - The remote is `origin`: https://github.com/baphaelman/algorhythms, which is public. The site deploys to https://baphaelman.github.io/algorhythms/ from `main`.
 - **Only the integrator pushes.** Builders commit locally and never push.
-- Commit as Claude (owner, 2026-11-22; earlier commits keep the old placeholder author, and are never rewritten):
-  `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit …`
-  Don't change the git config.
-- End commit messages with a trailer that names **your own** model, for example:
+- Commit under your own agent's name (owner, 2026-12-16; earlier commits keep their authors and are never rewritten). Don't change the git config:
+  - Claude: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit …`
+  - Codex: `git -c user.name="Codex" -c user.email="noreply@openai.com" commit …`
+  - Gemini (Antigravity): `git -c user.name="Gemini" -c user.email="noreply@google.com" commit …`
+- End commit messages with a trailer that names **your own** model and that email, for example:
   - `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
-  - `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
+  - `Co-Authored-By: GPT-6.3 Astra <noreply@openai.com>`
+  - `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`
 
 ## Status
 Milestone state and the current work: `docs/integrator-handoff.md` → "Now". Finished milestones: PLAN.md §15.
