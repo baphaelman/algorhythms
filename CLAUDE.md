@@ -20,11 +20,15 @@ The integrator continues the work with a fresh agent.
 - The **integrator** (one long-lived T3 thread) assigns milestones and verifies their acceptance criteria. It does not write code. It never starts a new milestone until it has mapped it out (scope, builder split, open questions) and the owner approves.
 - **Builder agents** (the integrator's `delegate_task` children) write all the code, each within the directories its task gives it.
 - **Composers** (their own threads, talking to the owner directly) make pieces with the instrument. Read `gallery/README.md` ("When you compose a piece") and `docs/composing.md` first; experimental composers also read `gallery/experimental-composer.md`. A piece meant for the app goes on its own branch; the integrator merges it.
+  - **"Recreate X" (an existing song's sounds) is editor work, not a composer piece** (owner, 2026-11-27). Build it the way the editor does, with a share link; drive the real editor (headless, muted) to find friction, and keep a running notes file ranked by impact to hand the owner (e.g. `gallery/notes/editor/90210-synths-editor-notes.md`).
 
 ## Naming
 - The product name is **AlgoRhythms**: plural, with that capitalisation, everywhere.
 - In identifiers, use `algorhythms`: the package name, the `format: 'algorhythms'` field, `.algorhythms.json` files.
 - The old singular "AlgoRhythm" must not appear anywhere.
+
+## Look
+- **An instrument, a sci-fi control panel** (owner, 2026-12-02). Any new UI, prototype or artifact uses the app's tokens (`--paper`, `--ink`, `--rule`, `--accent`, `--panel`, system mono) and that panel language: monospace, hairline rules, square corners, uppercase letter-spaced labels, key/value readouts (Hz, bar:beat), LED toggles, joined segmented controls. Plain words are fine, but terse and in mono, never cute. Rounded tinted tiles, big sans-serif titles, friendly copy ("Try this") and mood cards read as "kiddy software".
 
 ## Environment
 - Homebrew is not on the default PATH. Start every shell command with `eval "$(/opt/homebrew/bin/brew shellenv)"`, or use absolute paths.

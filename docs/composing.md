@@ -33,6 +33,21 @@ Notes for the builder who rewrites the compositions after rev 9, and for any age
 
 **Write music first, then translate.** Decide key, tempo, meter and form (intro, A, A′, B, A″, coda), the chord progression with explicit voicings, a singable melody, and a bass line, on a beat grid. Only then map them to moments. Every piece the owner liked was made this way; the "interesting" technical pieces (Shepard rise, overtone builds, 32-voice glissando fans) were not liked.
 
+**The owner's taste (2026-11-23 to 11-26).** Music first (melody, harmony, phrasing, form); interesting comes on top: "Experimental doesn't mean disregard music… making it sound good, if interesting, is the priority." Experimental composers may stray.
+- **Liked:**
+  - Switchyard: interlocking pulses with different cycle lengths, planed by `shift`; "lots of voices making calls, taking turns, like Mr Sandman"; its bells fading in and out, hinting at the tune to come.
+  - Crease and Night Sleeper: "closer to what I've wanted than anything so far".
+  - Level-gated rhythm and polyrhythmic walks.
+  - Bells that come in often (calls, sparkle), and a solid bass (a pulsing upright under a walking bass).
+  - "Vocal chops": one-bar chords with all notes at once, used rhythmically like a hip-hop beat, in groups (one or three) with breaks between, the ends drawn out.
+- **Disliked:**
+  - Sour passing notes: the road travelled must be safe, not just the destination.
+  - Abrupt changes: a melody suddenly appearing after a chord transition, rhythm switching at once, hard cuts into or out of fast pulsing. Tease the next idea in and change the rhythm gradually.
+  - An arpeggiated gliding chord as the backbone ("sounds too finicky", Hanabi): get a good groove going first.
+  - Fast bouncy chords or quick arpeggios over a dark chord: mood comes from the instruments and the pace.
+  - Too many line crossings: when lines cross, make them all cross at one point. Size each transition to its gesture, not the default.
+- **North star:** "Listen to this algorithm" (Nebula, https://www.youtube.com/watch?v=TnSs5w5F5YA): not to copy, but "something interesting with my tools". The owner means to post on YouTube eventually.
+
 **Voicing and registers.**
 - Give each part its own register and keep them apart: chords about 48–70, melody above (68–90), bass below 52, ornaments above the melody. With distinct notes, a melody landing on a pitch another line holds used to merge into it and die; parts fix that, but separate registers still sound clearer.
 - Voice-lead chords by hand: keep common tones, move other voices by a step or two. Four chord voices are plenty.
